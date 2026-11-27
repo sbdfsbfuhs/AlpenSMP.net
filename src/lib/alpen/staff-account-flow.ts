@@ -30,6 +30,10 @@ export function requiresPersonalStaffEmail(email: string, emailVerified: boolean
   return !emailVerified || isInternalStaffEmail(email);
 }
 
+export function needsStaffEmailReauthentication(message: string) {
+  return /melde dich erneut an|aktuelles konto-passwort|wiederhole den vorgang/i.test(message);
+}
+
 export function canCompleteFirstStaffPasswordSetup(input: {
   email: string;
   emailVerified: boolean;

@@ -72,7 +72,11 @@ function getGoogleAuth() {
   if (!googleAuth) {
     googleAuth = new GoogleAuth({
       credentials: getServiceAccount(),
-      scopes: ["https://www.googleapis.com/auth/cloud-platform"],
+      scopes: [
+        "https://www.googleapis.com/auth/cloud-platform",
+        "https://www.googleapis.com/auth/userinfo.email",
+        "https://www.googleapis.com/auth/firebase.database",
+      ],
     });
   }
   return googleAuth;

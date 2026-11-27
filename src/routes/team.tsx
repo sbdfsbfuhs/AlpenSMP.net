@@ -20,7 +20,10 @@ import {
   STAFF_PASSWORD_RESET_COOLDOWN_MS,
 } from "@/lib/alpen/staff-email-cooldown";
 import { securityJson } from "@/lib/alpen/security";
-import { requiresPersonalStaffEmail } from "@/lib/alpen/staff-account-flow";
+import {
+  needsStaffEmailReauthentication,
+  requiresPersonalStaffEmail,
+} from "@/lib/alpen/staff-account-flow";
 
 const AbsenceBoard = lazy(() => import("@/components/site/staff-extra").then((m) => ({ default: m.AbsenceBoard })));
 const BanGuideEditor = lazy(() => import("@/components/site/staff-extra").then((m) => ({ default: m.BanGuideEditor })));
@@ -617,12 +620,12 @@ function Login({
       setEmailSetupPassword("");
       setEmailSetupMfaCode("");
     } catch (verificationError) {
-      setEmailSetupRequirePassword(true);
-      setEmailSetupError(
+      const message =
         verificationError instanceof Error
           ? verificationError.message
-          : "Der Bestätigungslink konnte nicht gesendet werden.",
-      );
+          : "Der Bestätigungslink konnte nicht gesendet werden.";
+      setEmailSetupRequirePassword(needsStaffEmailReauthentication(message));
+      setEmailSetupError(message);
     } finally {
       if (!preserveSetupSession) clearFirebaseAccessToken();
       setEmailSetupBusy(false);

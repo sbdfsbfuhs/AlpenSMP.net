@@ -8,6 +8,7 @@ import {
   isNewStaffAccountAwaitingPasswordSetup,
   normalizeRecoveryEmail,
   normalizeStaffEmail,
+  needsStaffEmailReauthentication,
   requiresPersonalStaffEmail,
   temporaryStaffPassword,
 } from "./staff-account-flow.ts";
@@ -120,6 +121,19 @@ describe("staff account email recovery", () => {
     assert.equal(requiresPersonalStaffEmail("member@example.com", true), false);
     assert.equal(requiresPersonalStaffEmail("member@example.com", false), true);
     assert.equal(requiresPersonalStaffEmail("member@staff.alpensmp.net", true), true);
+  });
+
+  it("only requests the existing password when Firebase actually requires reauthentication", () => {
+    assert.equal(
+      needsStaffEmailReauthentication(
+        "Der Einrichtungsstatus des Staff-Kontos konnte nicht sicher geprüft werden.",
+      ),
+      false,
+    );
+    assert.equal(
+      needsStaffEmailReauthentication("Bitte melde dich erneut an und wiederhole den Vorgang."),
+      true,
+    );
   });
 
   it("allows first-password setup only for the verified, active account that still requires it", () => {
