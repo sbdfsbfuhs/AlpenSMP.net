@@ -173,7 +173,7 @@ export function Accounts({ note, actor }: { note: (text: string) => void; actor:
               }}
             >
               <p className="text-sm text-muted">
-                Die Person meldet sich zuerst mit Teamname und Einrichtungscode an. Danach hinterlegt und bestätigt sie ihre persönliche E-Mail-Adresse, stimmt der erforderlichen Staff-Aktivitätserfassung zu und setzt ein eigenes Passwort. Der Teamname allein gewährt keinen Zugang.
+                Die Person meldet sich mit Teamname und Startcode an, bestätigt ihre persönliche E-Mail-Adresse und setzt ein eigenes Passwort. Danach meldet sie sich damit an und schließt die kurze Sicherheitsprüfung ab. Der Teamname allein gewährt keinen Zugang.
               </p>
               {setupCredential ? (
                 <SetupCodeNotice
@@ -329,7 +329,7 @@ function StreamerAccount({ note, actor }: { note: (text: string) => void; actor:
       }}
     >
       <p className="text-sm text-muted">
-        Die Rolle ist fest auf Streamer gesetzt. Die Person meldet sich mit Teamname und Einrichtungscode an und richtet danach ihre persönliche E-Mail-Adresse und ihr eigenes Passwort ein.
+        Die Rolle ist fest auf Streamer gesetzt. Die Person meldet sich mit Teamname und Startcode an, bestätigt ihre persönliche E-Mail-Adresse und setzt ein eigenes Passwort.
       </p>
       {setupCredential ? (
         <SetupCodeNotice
@@ -378,11 +378,11 @@ function SetupCodeNotice({
       <div>
         <h3 id="setup-code-heading" className="font-semibold">Einrichtungscode für {credential.username} ({credential.role})</h3>
         <p className="mt-1 text-sm text-muted">
-          Nur jetzt sichtbar und nicht per E-Mail versendet. Teile ihn direkt mit der richtigen Person. Nach dem eigenen Passwort ist dieser Code ungültig.
+          Nur jetzt sichtbar und nicht per E-Mail versendet. Kopiere ihn und teile ihn direkt mit der richtigen Person. Nach dem eigenen Passwort ist dieser Code ungültig.
         </p>
       </div>
       <label className="block text-sm font-medium">
-        Einmaliger Startcode
+        Startcode (8 Zeichen)
         <input className="field mt-1 font-mono" value={credential.code} readOnly autoComplete="off" onFocus={(event) => event.currentTarget.select()} />
       </label>
       {copyError ? <p className="text-sm text-ember" role="alert">{copyError}</p> : null}

@@ -170,7 +170,7 @@ describe("staff account email recovery", () => {
   it("generates an unpredictable one-time password without exposing it in the account flow", () => {
     const first = temporaryStaffPassword();
     const second = temporaryStaffPassword();
-    assert.match(first, /^Alpen![a-f0-9]{64}$/);
+    assert.match(first, /^[A-Za-z0-9_-]{8}$/);
     assert.notEqual(first, second);
   });
 });

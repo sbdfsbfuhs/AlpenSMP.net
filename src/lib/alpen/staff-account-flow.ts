@@ -71,6 +71,7 @@ export function isNewStaffAccountAwaitingPasswordSetup(input: {
 }
 
 export function temporaryStaffPassword() {
-  const bytes = globalThis.crypto.getRandomValues(new Uint8Array(32));
-  return `Alpen!${Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("")}`;
+  const bytes = globalThis.crypto.getRandomValues(new Uint8Array(6));
+  const binary = Array.from(bytes, (byte) => String.fromCharCode(byte)).join("");
+  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
