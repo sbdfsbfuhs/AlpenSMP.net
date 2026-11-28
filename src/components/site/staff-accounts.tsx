@@ -143,7 +143,7 @@ export function Accounts({ note, actor }: { note: (text: string) => void; actor:
           <details className="card card-still overflow-hidden">
             <summary className="cursor-pointer p-4">
               <span className="block font-semibold">Team-Account anlegen</span>
-              <span className="mt-1 block text-sm text-muted">Teamname und Rolle festlegen; die Person richtet E-Mail und Passwort selbst ein.</span>
+              <span className="mt-1 block text-sm text-muted">Teamname und Rolle festlegen; die Person richtet ihren Zugang mit einem Startcode selbst ein.</span>
             </summary>
             <form
               className="space-y-4 border-t border-line p-4 sm:p-5"
@@ -173,7 +173,7 @@ export function Accounts({ note, actor }: { note: (text: string) => void; actor:
               }}
             >
               <p className="text-sm text-muted">
-                Trage hier die persönliche E-Mail ein. Die Person erhält einen sicheren Passwort-Link, setzt ihr eigenes Passwort und wird danach zur Anmeldung weitergeleitet. Anschließend bestätigt sie die Aktivitätseinwilligung und den Minecraft-Namen. Der Teamname allein gewährt keinen Zugang.
+                Gib hier nur den Teamnamen ein, keine E-Mail-Adresse. Nach dem Anlegen erhältst du einen einmaligen Startcode. Die Person meldet sich mit Teamname und Startcode an, bestätigt ihre persönliche E-Mail-Adresse und legt dann ihr eigenes Passwort fest. Hier wird keine E-Mail versendet.
               </p>
               {setupCredential ? (
                 <SetupCodeNotice
@@ -183,12 +183,13 @@ export function Accounts({ note, actor }: { note: (text: string) => void; actor:
                 />
               ) : null}
               <label className="block text-sm font-medium">
-                Teamname
-                <input className="field mt-1" placeholder="Name im Team" value={username} onChange={(event) => {
+                Teamname (keine E-Mail-Adresse)
+                <input className="field mt-1" placeholder="z. B. Alex_123" value={username} onChange={(event) => {
                   setUsername(event.target.value);
                   setFormError("");
                   setDuplicateAuthName(false);
                 }} required autoComplete="off" />
+                <span className="mt-1 block text-xs text-muted">2–24 Zeichen: Buchstaben, Zahlen, Punkt, Unterstrich oder Bindestrich.</span>
               </label>
               {actor.role === "owner" ? (
                 <label className="block text-sm font-medium">
@@ -329,7 +330,7 @@ function StreamerAccount({ note, actor }: { note: (text: string) => void; actor:
       }}
     >
       <p className="text-sm text-muted">
-        Die Rolle ist fest auf Streamer gesetzt. Trage die persönliche E-Mail ein; die Person erhält einen Passwort-Link und richtet danach ihr eigenes Passwort ein.
+        Gib hier nur den Teamnamen ein, keine E-Mail-Adresse. Die Person meldet sich nach dem Anlegen mit Teamname und Startcode an, bestätigt ihre persönliche E-Mail-Adresse und legt dann ihr eigenes Passwort fest. Hier wird keine E-Mail versendet.
       </p>
       {setupCredential ? (
         <SetupCodeNotice
@@ -339,8 +340,9 @@ function StreamerAccount({ note, actor }: { note: (text: string) => void; actor:
         />
       ) : null}
       <label className="block text-sm font-medium">
-        Teamname
-        <input className="field mt-1" placeholder="Name im Team" value={username} onChange={(event) => setUsername(event.target.value)} required autoComplete="off" />
+        Teamname (keine E-Mail-Adresse)
+        <input className="field mt-1" placeholder="z. B. Alex_123" value={username} onChange={(event) => setUsername(event.target.value)} required autoComplete="off" />
+        <span className="mt-1 block text-xs text-muted">2–24 Zeichen: Buchstaben, Zahlen, Punkt, Unterstrich oder Bindestrich.</span>
       </label>
       <label className="flex items-start gap-2 text-sm">
         <input className="mt-1" type="checkbox" checked={notify} onChange={(event) => setNotify(event.target.checked)} />
@@ -378,7 +380,7 @@ function SetupCodeNotice({
       <div>
         <h3 id="setup-code-heading" className="font-semibold">Einrichtungscode für {credential.username} ({credential.role})</h3>
         <p className="mt-1 text-sm text-muted">
-          Nur jetzt sichtbar und nicht per E-Mail versendet. Kopiere ihn und teile ihn direkt mit der richtigen Person. Nach dem eigenen Passwort ist dieser Code ungültig.
+          Dieser Code wird nicht per E-Mail versendet. Teile ihn sicher mit der Person: Sie meldet sich mit Teamname und Startcode an, bestätigt ihre persönliche E-Mail-Adresse und legt ihr Passwort fest. Danach ist der Code ungültig.
         </p>
       </div>
       <label className="block text-sm font-medium">
