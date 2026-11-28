@@ -1,10 +1,11 @@
-import { createHash } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { isIP } from "node:net";
 import { getRequest } from "@tanstack/react-start/server";
 import { GoogleAuth } from "google-auth-library";
 import { SITE } from "@/lib/alpen/site";
 import { STAFF_PASSWORD_RESET_COOLDOWN_MS } from "./staff-email-cooldown.ts";
 import {
+  canManageStaffEmailSetup,
   isNewStaffAccountAwaitingPasswordSetup,
   normalizeRecoveryEmail,
   normalizeStaffEmail,
@@ -237,6 +238,10 @@ export async function sendStaffPasswordReset(emailValue: string) {
   const ip = getClientIp();
   if (!allowPasswordResetRequest(email, ip)) return;
 
+  await sendPasswordResetLink(email, ip, true);
+}
+
+async function sendPasswordResetLink(email: string, ip: string, hideMissingUser: boolean) {
   try {
     const actionUrl = await requestFirebaseActionLink({
       requestType: "PASSWORD_RESET",
@@ -246,9 +251,145 @@ export async function sendStaffPasswordReset(emailValue: string) {
     });
     await sendWithResend("password-reset", email, actionUrl);
   } catch (error) {
-    if (error instanceof FirebaseActionError && error.code === "EMAIL_NOT_FOUND") return;
+    if (hideMissingUser && error instanceof FirebaseActionError && error.code === "EMAIL_NOT_FOUND") return;
     if (error instanceof FirebaseActionError) throw publicFirebaseActionError(error);
     throw error;
+  }
+}
+
+export async function setStaffEmailAndSendSetupLink(input: {
+  idToken: string;
+  username: string;
+  email: string;
+}) {
+  const username = input.username.trim().toLowerCase().replace(/\s+/g, "");
+  if (!/^[a-z0-9._-]{2,24}$/.test(username)) {
+    throw new Error("Der Teamname ist ungültig.");
+  }
+  const email = normalizeRecoveryEmail(input.email);
+  const actor = await lookupFirebaseUser(input.idToken);
+  if (!actor.emailVerified) throw new Error("Bitte melde dich erneut an.");
+
+  const accessToken = await getAccessToken();
+  const actorLink = await readStaffSetupRecord(
+    `staffByUid/${encodeURIComponent(actor.uid)}`,
+    accessToken,
+  );
+  if (!isRecord(actorLink) || typeof actorLink.username !== "string") {
+    throw new Error("Nur ein aktives Owner- oder Buildmanager-Konto darf diese Einrichtung ausführen.");
+  }
+  const actorUsername = actorLink.username.toLowerCase();
+  const actorAccount = await readStaffSetupRecord(
+    `staffUsers/${encodeURIComponent(actorUsername)}`,
+    accessToken,
+  );
+  if (
+    !/^[a-z0-9._-]{2,24}$/i.test(actorUsername) ||
+    !isRecord(actorAccount) ||
+    actorAccount.uid !== actor.uid ||
+    actorAccount.role !== actorLink.role ||
+    actorAccount.disabled === true ||
+    actorLink.disabled === true ||
+    (
+      actorAccount.ownerUntil != null &&
+      (!Number.isFinite(Number(actorAccount.ownerUntil)) || Number(actorAccount.ownerUntil) <= Date.now())
+    )
+  ) {
+    throw new Error("Nur ein aktives Owner- oder Buildmanager-Konto darf diese Einrichtung ausführen.");
+  }
+
+  const targetAccount = await readStaffSetupRecord(
+    `staffUsers/${encodeURIComponent(username)}`,
+    accessToken,
+  );
+  if (!isRecord(targetAccount) || typeof targetAccount.uid !== "string" || typeof targetAccount.role !== "string") {
+    throw new Error("Das Staff-Konto ist unvollständig und kann nicht eingerichtet werden.");
+  }
+  const targetLink = await readStaffSetupRecord(
+    `staffByUid/${encodeURIComponent(targetAccount.uid)}`,
+    accessToken,
+  );
+  if (
+    !isRecord(targetLink) ||
+    targetLink.username !== username ||
+    targetLink.role !== targetAccount.role ||
+    targetLink.disabled === true ||
+    targetAccount.disabled === true
+  ) {
+    throw new Error("Das Staff-Konto ist pausiert oder nicht sicher verknüpft.");
+  }
+  if (
+    !canManageStaffEmailSetup({
+      actorRole: typeof actorLink.role === "string" ? actorLink.role : undefined,
+      actorAccountRole: typeof actorAccount.role === "string" ? actorAccount.role : undefined,
+      targetRole: targetAccount.role,
+    })
+  ) {
+    throw new Error("Du darfst dieses Staff-Konto nicht einrichten.");
+  }
+  if (actorUsername === username) {
+    throw new Error("Du kannst deine eigene E-Mail nicht über diese Einrichtung ändern.");
+  }
+
+  const ip = getClientIp();
+  if (!allowPasswordResetRequest(email, ip)) {
+    throw new Error("Zu viele Passwort-Link-Anfragen. Bitte warte eine Minute und versuche es erneut.");
+  }
+
+  const accountPath = `staffUsers/${encodeURIComponent(username)}`;
+  const linkPath = `staffByUid/${encodeURIComponent(targetAccount.uid)}`;
+  const previousAccount = {
+    email: targetAccount.email ?? null,
+    mustChangePw: targetAccount.mustChangePw ?? null,
+    passwordSetupPending: targetAccount.passwordSetupPending ?? null,
+  };
+  const previousLinkEmail = targetLink.email ?? null;
+
+  await patchStaffSetupRecord(
+    accountPath,
+    { email, mustChangePw: false, passwordSetupPending: true },
+    accessToken,
+  );
+  try {
+    await patchStaffSetupRecord(linkPath, { email }, accessToken);
+  } catch (error) {
+    const rollbackError = await patchStaffSetupRecord(accountPath, previousAccount, accessToken)
+      .then(() => "")
+      .catch((rollback) => rollback instanceof Error ? rollback.message : "unbekannter Fehler");
+    if (rollbackError) {
+      throw new Error(`E-Mail konnte nicht gespeichert werden; die Wiederherstellung schlug ebenfalls fehl (${rollbackError}).`);
+    }
+    throw error;
+  }
+
+  try {
+    await updateFirebaseAccountForPasswordSetup(targetAccount.uid, email, accessToken);
+  } catch (error) {
+    const rollbackErrors: string[] = [];
+    try {
+      await patchStaffSetupRecord(accountPath, previousAccount, accessToken);
+    } catch (rollbackError) {
+      rollbackErrors.push(rollbackError instanceof Error ? rollbackError.message : "Teamkonto");
+    }
+    try {
+      await patchStaffSetupRecord(linkPath, { email: previousLinkEmail }, accessToken);
+    } catch (rollbackError) {
+      rollbackErrors.push(rollbackError instanceof Error ? rollbackError.message : "UID-Verknüpfung");
+    }
+    if (rollbackErrors.length) {
+      throw new Error(
+        `Firebase konnte die Konto-Einrichtung nicht vorbereiten (${error instanceof Error ? error.message : "unbekannter Fehler"}). Die Datenbank-Wiederherstellung schlug ebenfalls fehl (${rollbackErrors.join(", ")}).`,
+      );
+    }
+    throw error;
+  }
+
+  try {
+    await sendPasswordResetLink(email, ip, false);
+  } catch (error) {
+    throw new Error(
+      `E-Mail-Adresse ist gespeichert. Der Passwort-Link konnte nicht gesendet werden: ${error instanceof Error ? error.message : "unbekannter Fehler"}. Du kannst ihn nach einer Minute erneut senden.`,
+    );
   }
 }
 
@@ -303,6 +444,81 @@ async function readStaffSetupRecord(path: string, accessToken: string) {
     return await response.json() as unknown;
   } catch {
     throw new Error("Firebase lieferte einen ungültigen Einrichtungsstatus.");
+  }
+}
+
+async function patchStaffSetupRecord(
+  path: string,
+  value: Record<string, unknown>,
+  accessToken: string,
+) {
+  let response: Response;
+  try {
+    response = await fetch(new URL(`${path}.json`, `${SITE.fb}/`), {
+      method: "PATCH",
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(value),
+      signal: AbortSignal.timeout(10_000),
+    });
+  } catch {
+    throw new Error("Firebase konnte die Staff-Einrichtung nicht speichern.");
+  }
+  if (!response.ok) {
+    console.error("[Staff-E-Mail] Firebase-Einrichtung konnte nicht gespeichert werden.", response.status);
+    throw new Error("Firebase konnte die Staff-Einrichtung nicht speichern.");
+  }
+}
+
+async function updateFirebaseAccountForPasswordSetup(
+  uid: string,
+  email: string,
+  accessToken: string,
+) {
+  let response: Response;
+  try {
+    response = await fetch(
+      `https://identitytoolkit.googleapis.com/v1/projects/${encodeURIComponent(PROJECT_ID)}/accounts:update`,
+      {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          localId: uid,
+          email,
+          emailVerified: true,
+          password: randomBytes(32).toString("base64url"),
+          validSince: String(Math.floor(Date.now() / 1000)),
+        }),
+        signal: AbortSignal.timeout(10_000),
+      },
+    );
+  } catch {
+    throw new Error("Firebase konnte die sichere Passwort-Einrichtung nicht vorbereiten.");
+  }
+  if (!response.ok) {
+    let code = "FIREBASE_ERROR";
+    try {
+      const payload = await response.json() as IdentityErrorPayload;
+      code = payload.error?.message?.split(/\s|:/, 1)[0] || code;
+    } catch {
+      // Keep the generic Firebase error code when the response is not JSON.
+    }
+    if (code === "EMAIL_EXISTS") {
+      throw new Error("Diese E-Mail-Adresse ist bereits einem anderen Firebase-Konto zugeordnet.");
+    }
+    if (response.status === 403 || response.status === 401) {
+      console.error("[Staff-E-Mail] Firebase-Konto-Aktualisierung wurde abgelehnt.", response.status);
+      throw new Error(
+        "Die sichere Konto-Einrichtung ist serverseitig nicht berechtigt. Bitte die Firebase-Authentication-Admin-Berechtigung des E-Mail-Servicekontos prüfen.",
+      );
+    }
+    console.error("[Staff-E-Mail] Firebase-Konto konnte nicht aktualisiert werden.", response.status, code);
+    throw new Error("Firebase konnte die sichere Passwort-Einrichtung nicht vorbereiten.");
   }
 }
 

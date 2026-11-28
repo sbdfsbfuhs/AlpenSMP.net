@@ -11,6 +11,12 @@ const emailVerificationInput = z.object({
   newEmail: z.string().email().max(254),
 });
 
+const staffSetupInput = z.object({
+  idToken: z.string().min(20).max(8192),
+  username: z.string().regex(/^[a-z0-9._-]{2,24}$/i),
+  email: z.string().email().max(254),
+});
+
 const requestPasswordResetServer = createServerFn({ method: "POST" })
   .validator((input: unknown) => passwordResetInput.parse(input))
   .handler(async ({ data }) => {
@@ -30,8 +36,26 @@ const requestEmailVerificationServer = createServerFn({ method: "POST" })
     return sendStaffEmailVerification(data);
   });
 
+const setupStaffEmailServer = createServerFn({ method: "POST" })
+  .validator((input: unknown) => staffSetupInput.parse(input))
+  .handler(async ({ data }) => {
+    const { assertSameSiteRequest } = await import("@/lib/auth/isolation.server");
+    assertSameSiteRequest();
+    const { setStaffEmailAndSendSetupLink } = await import("./staff-email.server");
+    await setStaffEmailAndSendSetupLink(data);
+    return { ok: true };
+  });
+
 export function requestStaffPasswordReset(email: string) {
   return requestPasswordResetServer({ data: { email } });
+}
+
+export function setupStaffEmail(input: {
+  idToken: string;
+  username: string;
+  email: string;
+}) {
+  return setupStaffEmailServer({ data: input });
 }
 
 export function requestStaffEmailVerification(input: {

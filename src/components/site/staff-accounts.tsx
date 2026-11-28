@@ -61,7 +61,7 @@ function useBuilderPresence(names: string[]) {
 }
 
 export function Accounts({ note, actor }: { note: (text: string) => void; actor: StaffSession }) {
-  const users = useLive<{ role?: string; email?: string; mustChangePw?: boolean; uid?: string; disabled?: boolean; lastLogin?: number }>(
+  const users = useLive<{ role?: string; email?: string; mustChangePw?: boolean; passwordSetupPending?: boolean; uid?: string; disabled?: boolean; lastLogin?: number }>(
     "staffUsers",
     true,
     actor.role === "buildmanager" ? BUILDER_DIRECTORY_QUERY : undefined,
@@ -173,7 +173,7 @@ export function Accounts({ note, actor }: { note: (text: string) => void; actor:
               }}
             >
               <p className="text-sm text-muted">
-                Die Person meldet sich mit Teamname und Startcode an, bestätigt ihre persönliche E-Mail-Adresse und setzt ein eigenes Passwort. Danach meldet sie sich damit an und schließt die kurze Sicherheitsprüfung ab. Der Teamname allein gewährt keinen Zugang.
+                Trage hier die persönliche E-Mail ein. Die Person erhält einen sicheren Passwort-Link, setzt ihr eigenes Passwort und wird danach zur Anmeldung weitergeleitet. Anschließend bestätigt sie die Aktivitätseinwilligung und den Minecraft-Namen. Der Teamname allein gewährt keinen Zugang.
               </p>
               {setupCredential ? (
                 <SetupCodeNotice
@@ -329,7 +329,7 @@ function StreamerAccount({ note, actor }: { note: (text: string) => void; actor:
       }}
     >
       <p className="text-sm text-muted">
-        Die Rolle ist fest auf Streamer gesetzt. Die Person meldet sich mit Teamname und Startcode an, bestätigt ihre persönliche E-Mail-Adresse und setzt ein eigenes Passwort.
+        Die Rolle ist fest auf Streamer gesetzt. Trage die persönliche E-Mail ein; die Person erhält einen Passwort-Link und richtet danach ihr eigenes Passwort ein.
       </p>
       {setupCredential ? (
         <SetupCodeNotice
@@ -403,7 +403,7 @@ function AccountCard({
   events,
 }: {
   name: string;
-  item: { role?: string; email?: string; mustChangePw?: boolean; uid?: string; disabled?: boolean; lastLogin?: number };
+  item: { role?: string; email?: string; mustChangePw?: boolean; passwordSetupPending?: boolean; uid?: string; disabled?: boolean; lastLogin?: number };
   actor: StaffSession;
   note: (text: string) => void;
   lastSeen?: number;
@@ -467,7 +467,7 @@ function AccountCard({
             <h3 className={`font-semibold${item.disabled ? " text-red-300" : ""}`}>{name}</h3>
             <span className="rounded-full border border-line px-2 py-0.5 text-xs capitalize">{item.role || "helper"}</span>
             {item.disabled ? <span className="rounded-full bg-red-500/15 px-2 py-0.5 text-xs text-red-300">Pausiert</span> : null}
-            {item.mustChangePw || !personalEmail ? <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-xs text-amber-200">Einrichtung offen</span> : null}
+            {item.mustChangePw || item.passwordSetupPending || !personalEmail ? <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-xs text-amber-200">Einrichtung offen</span> : null}
           </div>
           <p className="mt-1 break-all text-muted">{personalEmail || "Persönliche E-Mail noch nicht eingerichtet"}</p>
         </div>
@@ -527,6 +527,9 @@ function AccountCard({
             ) : null}
             <div className="space-y-3 rounded-lg border border-line p-3">
               <h5 className="font-medium">E-Mail und Zugang</h5>
+              <p className="text-sm text-muted">
+                Beim Senden wird das bisherige Passwort ungültig. Nur wer Zugriff auf diese E-Mail hat, kann ein neues Passwort setzen.
+              </p>
               <label className="block text-sm font-medium">
                 Persönliche E-Mail-Adresse
                 <input className="field mt-1" type="email" placeholder="name@example.com" value={email} onChange={(event) => setEmail(event.target.value)} autoComplete="email" />

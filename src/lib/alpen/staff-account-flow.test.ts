@@ -4,6 +4,7 @@ import { describe, it } from "node:test";
 import {
   internalStaffEmail,
   isInternalStaffEmail,
+  canManageStaffEmailSetup,
   canCompleteFirstStaffPasswordSetup,
   isNewStaffAccountAwaitingPasswordSetup,
   normalizeRecoveryEmail,
@@ -133,6 +134,33 @@ describe("staff account email recovery", () => {
     assert.equal(
       needsStaffEmailReauthentication("Bitte melde dich erneut an und wiederhole den Vorgang."),
       true,
+    );
+  });
+
+  it("limits owner email setup to owners and buildmanager email setup to builders", () => {
+    assert.equal(
+      canManageStaffEmailSetup({ actorRole: "owner", actorAccountRole: "owner", targetRole: "helper" }),
+      true,
+    );
+    assert.equal(
+      canManageStaffEmailSetup({
+        actorRole: "buildmanager",
+        actorAccountRole: "buildmanager",
+        targetRole: "builder",
+      }),
+      true,
+    );
+    assert.equal(
+      canManageStaffEmailSetup({
+        actorRole: "buildmanager",
+        actorAccountRole: "buildmanager",
+        targetRole: "admin",
+      }),
+      false,
+    );
+    assert.equal(
+      canManageStaffEmailSetup({ actorRole: "helper", actorAccountRole: "owner", targetRole: "helper" }),
+      false,
     );
   });
 

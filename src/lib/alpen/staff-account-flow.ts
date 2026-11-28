@@ -34,6 +34,19 @@ export function needsStaffEmailReauthentication(message: string) {
   return /melde dich erneut an|aktuelles konto-passwort|wiederhole den vorgang/i.test(message);
 }
 
+export function canManageStaffEmailSetup(input: {
+  actorRole?: string;
+  actorAccountRole?: string;
+  targetRole?: string;
+}) {
+  return (input.actorRole === "owner" && input.actorAccountRole === "owner")
+    || (
+      input.actorRole === "buildmanager"
+      && input.actorAccountRole === "buildmanager"
+      && input.targetRole === "builder"
+    );
+}
+
 export function canCompleteFirstStaffPasswordSetup(input: {
   email: string;
   emailVerified: boolean;

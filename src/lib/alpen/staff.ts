@@ -13,6 +13,7 @@ import {
   signInEmail,
   type FirebaseLogin,
 } from "@/lib/alpen/fb-auth";
+import { setupStaffEmail } from "@/lib/alpen/staff-email";
 import { isMoved, loadPath, relayDetail, SecurityDenied, SecurityDown } from "@/lib/alpen/security";
 import {
   isMinecraftPlayersResponse,
@@ -488,7 +489,7 @@ export async function savePassword(username: string, password: string) {
   if (!password) throw new Error("Passwort fehlt");
   const name = staffName(username);
   await changeOwnPassword(password);
-  await fbUpdate(`staffUsers/${name}`, { mustChangePw: false });
+  await fbUpdate(`staffUsers/${name}`, { mustChangePw: false, passwordSetupPending: false });
 }
 
 export async function completeFirstStaffPasswordSetup(
@@ -875,96 +876,17 @@ export async function setStaffEmail(username: string, value: string, actor: stri
   if (actorRole !== "owner" && !(actorRole === "buildmanager" && row.role === "builder")) {
     throw new Error("Buildmanager dürfen nur Builder-Accounts verwalten.");
   }
-  if (row.email?.trim().toLowerCase() === email && row.uid) {
-    await fbRemove(`staffGate/${name}`);
-    await sendPasswordResetEmail(email);
-    await logStaff(actor, "Passwort-Setup-Link gesendet", name, name);
-    return;
-  }
-
-  const token = await ensureIdToken();
-  if (!token) throw new Error("Bitte neu anmelden. Die Sitzung ist abgelaufen.");
-  const oldLink = row.uid ? await fbGet<Record<string, unknown>>(`staffByUid/${row.uid}`) : null;
-  if (row.uid && !oldLink) {
-    throw new Error(
-      "Die bestehende UID-Verknüpfung fehlt. Bitte den Account prüfen, bevor die E-Mail geändert wird.",
-    );
-  }
-  const keep = window.sessionStorage.getItem("alpen-fb-token");
-  const created = await createFirebaseUser(email, temporaryStaffPassword());
-  if (keep) window.sessionStorage.setItem("alpen-fb-token", keep);
-  const role = row.role || "helper";
-  let linkWriteAttempted = false;
-  let oldLinkUpdateAttempted = false;
-  let staffUserUpdateAttempted = false;
+  if (!row.uid) throw new Error("Account fehlt oder ist nicht mit Firebase verknüpft.");
+  const idToken = await ensureIdToken();
+  if (!idToken) throw new Error("Bitte neu anmelden. Die Sitzung ist abgelaufen.");
+  await fbRemove(`staffGate/${name}`);
+  await setupStaffEmail({ idToken, username: name, email });
   try {
-    linkWriteAttempted = true;
-    await fbSet(`staffByUid/${created.uid}`, { username: name, email, role, disabled: true });
-    if (row.uid && oldLink) {
-      oldLinkUpdateAttempted = true;
-      await fbUpdate(`staffByUid/${row.uid}`, { disabled: true, replacedBy: created.uid });
-    }
-    staffUserUpdateAttempted = true;
-    await fbUpdate(`staffUsers/${name}`, { email, uid: created.uid, mustChangePw: false });
-    await fbUpdate(`staffByUid/${created.uid}`, { disabled: Boolean(row.disabled) });
-    await fbRemove(`staffGate/${name}`);
-  } catch (error) {
-    const rollbackErrors: string[] = [];
-    if (staffUserUpdateAttempted) {
-      try {
-        await fbSet(`staffUsers/${name}`, row);
-      } catch (rollbackError) {
-        rollbackErrors.push(rollbackError instanceof Error ? rollbackError.message : "Teamkonto");
-      }
-    }
-    if (oldLinkUpdateAttempted && row.uid && oldLink) {
-      try {
-        await fbSet(`staffByUid/${row.uid}`, oldLink);
-      } catch (rollbackError) {
-        rollbackErrors.push(
-          rollbackError instanceof Error ? rollbackError.message : "Bisherige UID-Verknüpfung",
-        );
-      }
-    }
-    if (linkWriteAttempted) {
-      try {
-        await fbRemove(`staffByUid/${created.uid}`);
-      } catch (rollbackError) {
-        rollbackErrors.push(
-          rollbackError instanceof Error ? rollbackError.message : "Neue UID-Verknüpfung",
-        );
-      }
-    }
-    try {
-      await deleteFirebaseUser(created.idToken);
-    } catch (rollbackError) {
-      rollbackErrors.push(
-        rollbackError instanceof Error ? rollbackError.message : "Neuer Firebase-Account",
-      );
-    }
-    const detail = error instanceof Error ? error.message : "Unbekannter Fehler";
-    if (rollbackErrors.length) {
-      throw new Error(
-        `E-Mail konnte nicht vollständig gespeichert werden: ${detail}. Wiederherstellung unvollständig (${rollbackErrors.join(", ")}); bitte die Kontoverknüpfung prüfen.`,
-      );
-    }
-    throw new Error(`E-Mail konnte nicht vollständig gespeichert werden: ${detail}`);
-  }
-  try {
-    await sendPasswordResetEmail(email);
-  } catch (error) {
-    throw new Error(
-      error instanceof Error
-        ? `E-Mail ist gespeichert, aber der Passwort-Link konnte nicht gesendet werden: ${error.message}`
-        : "E-Mail ist gespeichert, aber der Passwort-Link konnte nicht gesendet werden.",
-    );
-  }
-  try {
-    await logStaff(actor, "E-Mail-Adresse aktualisiert", name, name);
+    await logStaff(actor, "Passwort-Einrichtungslink gesendet", "Persönliche E-Mail eingerichtet", name);
   } catch (error) {
     const detail = error instanceof Error ? error.message : "unbekannter Fehler";
     throw new Error(
-      `E-Mail ist gespeichert und der Passwort-Link wurde angefordert. Das Sicherheitsprotokoll konnte nicht aktualisiert werden (${detail}). Bitte die Sicherheits-API aktualisieren; speichere die E-Mail nicht erneut.`,
+      `E-Mail ist gespeichert und der Passwort-Link wurde gesendet. Das Sicherheitsprotokoll konnte nicht aktualisiert werden (${detail}).`,
     );
   }
 }
@@ -1119,6 +1041,7 @@ export async function loginStaff(
           email: signed.email,
           uid: signed.uid,
           mfaEnabled: signed.mfaEnabled,
+          passwordSetupPending: false,
         }),
       "Der Login-Zeitpunkt konnte nicht gespeichert werden.",
     ),
