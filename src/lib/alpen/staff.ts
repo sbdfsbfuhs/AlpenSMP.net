@@ -895,14 +895,14 @@ export async function setStaffEmail(username: string, value: string, actor: stri
   if (!idToken) throw new Error("Bitte neu anmelden. Die Sitzung ist abgelaufen.");
   await fbRemove(`staffGate/${name}`);
   await setupStaffEmail({ idToken, username: name, email });
+  let auditWarning: string | undefined;
   try {
     await logStaff(actor, "Passwort-Einrichtungslink gesendet", "Persönliche E-Mail eingerichtet", name);
   } catch (error) {
     const detail = error instanceof Error ? error.message : "unbekannter Fehler";
-    throw new Error(
-      `E-Mail ist gespeichert und der Passwort-Link wurde gesendet. Das Sicherheitsprotokoll konnte nicht aktualisiert werden (${detail}).`,
-    );
+    auditWarning = `E-Mail ist gespeichert und der Passwort-Link wurde gesendet. Das Sicherheitsprotokoll konnte nicht aktualisiert werden (${detail}).`;
   }
+  return { auditWarning };
 }
 
 export async function removeStaffAccount(username: string, actor: string, actorRole: string) {

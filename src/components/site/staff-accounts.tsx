@@ -16,7 +16,11 @@ import {
   type ModItem,
   type StaffSession,
 } from "@/lib/alpen/staff";
-import { internalStaffEmail, isInternalStaffEmail } from "@/lib/alpen/staff-account-flow";
+import {
+  internalStaffEmail,
+  isInternalStaffEmail,
+  normalizeRecoveryEmail,
+} from "@/lib/alpen/staff-account-flow";
 
 const BUILDER_DIRECTORY_QUERY = { orderBy: "role", equalTo: "builder" } as const;
 
@@ -74,6 +78,7 @@ export function Accounts({ note, actor }: { note: (text: string) => void; actor:
   const warns = useLive<ModItem>("warns", actor.role !== "buildmanager");
   const notes = useLive<ModItem>("notes", actor.role !== "buildmanager");
   const [username, setUsername] = useState("");
+  const [inviteEmail, setInviteEmail] = useState("");
   const [role, setRole] = useState("helper");
   const [setupCredential, setSetupCredential] = useState<{ username: string; role: string; code: string } | null>(null);
   const [formError, setFormError] = useState("");
@@ -143,7 +148,7 @@ export function Accounts({ note, actor }: { note: (text: string) => void; actor:
           <details className="card card-still overflow-hidden">
             <summary className="cursor-pointer p-4">
               <span className="block font-semibold">Team-Account anlegen</span>
-              <span className="mt-1 block text-sm text-muted">Teamname und Rolle festlegen; die Person richtet ihren Zugang mit einem Startcode selbst ein.</span>
+              <span className="mt-1 block text-sm text-muted">Teamname und Rolle festlegen; optional direkt einen Passwort-Link per E-Mail senden.</span>
             </summary>
             <form
               className="space-y-4 border-t border-line p-4 sm:p-5"
@@ -152,6 +157,13 @@ export function Accounts({ note, actor }: { note: (text: string) => void; actor:
                 setFormError("");
                 setDuplicateAuthName(false);
                 setSetupCredential(null);
+                let normalizedInviteEmail = "";
+                try {
+                  if (inviteEmail.trim()) normalizedInviteEmail = normalizeRecoveryEmail(inviteEmail);
+                } catch (err) {
+                  setFormError(err instanceof Error ? err.message : "Bitte eine gültige persönliche E-Mail-Adresse eingeben.");
+                  return;
+                }
                 const accountRole = actor.role === "buildmanager" ? "builder" : role;
                 void createStaffAccount({
                   username,
@@ -159,9 +171,30 @@ export function Accounts({ note, actor }: { note: (text: string) => void; actor:
                   createdBy: actor.username,
                   actorRole: actor.role,
                 })
-                  .then(({ setupCode, auditWarning }) => {
+                  .then(async ({ setupCode, auditWarning }) => {
+                    const accountName = username.trim();
                     setUsername("");
                     setFormError("");
+                    if (normalizedInviteEmail) {
+                      setInviteEmail("");
+                      try {
+                        const { auditWarning: emailAuditWarning } = await setStaffEmail(
+                          accountName,
+                          normalizedInviteEmail,
+                          actor.username,
+                          actor.role,
+                        );
+                        note([
+                          `Account angelegt. Passwort-Link an ${normalizedInviteEmail} gesendet.`,
+                          auditWarning,
+                          emailAuditWarning,
+                        ].filter(Boolean).join(" "));
+                      } catch (err) {
+                        const message = err instanceof Error ? err.message : "Unbekannter Fehler";
+                        setFormError(`Account angelegt, aber die Einladungs-E-Mail konnte nicht gesendet werden: ${message} Öffne den Account in der Liste, um die E-Mail zu speichern oder den Link erneut zu senden.`);
+                      }
+                      return;
+                    }
                     setSetupCredential({ username: username.trim(), role: accountRole, code: setupCode });
                     note(auditWarning || "Account angelegt. Den Einrichtungscode bitte sicher direkt weitergeben.");
                   })
@@ -173,7 +206,7 @@ export function Accounts({ note, actor }: { note: (text: string) => void; actor:
               }}
             >
               <p className="text-sm text-muted">
-                Gib hier nur den Teamnamen ein, keine E-Mail-Adresse. Nach dem Anlegen erhältst du einen einmaligen Startcode. Die Person meldet sich mit Teamname und Startcode an, bestätigt ihre persönliche E-Mail-Adresse und legt dann ihr eigenes Passwort fest. Hier wird keine E-Mail versendet.
+                Trage den Teamnamen ein. Wenn du eine persönliche E-Mail-Adresse angibst, erhält die Person direkt einen Link zum Einrichten ihres Passworts. Ohne E-Mail erhältst du stattdessen einen Startcode zur Weitergabe.
               </p>
               {setupCredential ? (
                 <SetupCodeNotice
@@ -183,7 +216,22 @@ export function Accounts({ note, actor }: { note: (text: string) => void; actor:
                 />
               ) : null}
               <label className="block text-sm font-medium">
-                Teamname (keine E-Mail-Adresse)
+                E-Mail-Adresse des Teammitglieds (optional)
+                <input
+                  className="field mt-1"
+                  type="email"
+                  placeholder="name@example.com"
+                  value={inviteEmail}
+                  onChange={(event) => {
+                    setInviteEmail(event.target.value);
+                    setFormError("");
+                  }}
+                  autoComplete="email"
+                />
+                <span className="mt-1 block text-xs text-muted">Der Passwort-Link wird direkt nach dem Anlegen gesendet. Leer lassen, um einen Startcode zu erhalten.</span>
+              </label>
+              <label className="block text-sm font-medium">
+                Teamname
                 <input className="field mt-1" placeholder="z. B. Alex_123" value={username} onChange={(event) => {
                   setUsername(event.target.value);
                   setFormError("");
@@ -303,6 +351,7 @@ export function Accounts({ note, actor }: { note: (text: string) => void; actor:
 
 function StreamerAccount({ note, actor }: { note: (text: string) => void; actor: StaffSession }) {
   const [username, setUsername] = useState("");
+  const [inviteEmail, setInviteEmail] = useState("");
   const [notify, setNotify] = useState(true);
   const [error, setError] = useState("");
   const [setupCredential, setSetupCredential] = useState<{ username: string; role: string; code: string } | null>(null);
@@ -314,6 +363,13 @@ function StreamerAccount({ note, actor }: { note: (text: string) => void; actor:
         event.preventDefault();
         setError("");
         setSetupCredential(null);
+        let normalizedInviteEmail = "";
+        try {
+          if (inviteEmail.trim()) normalizedInviteEmail = normalizeRecoveryEmail(inviteEmail);
+        } catch (err) {
+          setError(err instanceof Error ? err.message : "Bitte eine gültige persönliche E-Mail-Adresse eingeben.");
+          return;
+        }
         void createStaffAccount({ username, role: "streamer", createdBy: actor.username, actorRole: actor.role })
           .then(async ({ setupCode, auditWarning }) => {
             const name = username.trim().toLowerCase().replace(/\s+/g, "");
@@ -323,6 +379,26 @@ function StreamerAccount({ note, actor }: { note: (text: string) => void; actor:
               /* Hinweis-Flag ist optional, der Account steht. */
             }
             setUsername("");
+            if (normalizedInviteEmail) {
+              setInviteEmail("");
+              try {
+                const { auditWarning: emailAuditWarning } = await setStaffEmail(
+                  name,
+                  normalizedInviteEmail,
+                  actor.username,
+                  actor.role,
+                );
+                note([
+                  `Streamer-Account angelegt. Passwort-Link an ${normalizedInviteEmail} gesendet.`,
+                  auditWarning,
+                  emailAuditWarning,
+                ].filter(Boolean).join(" "));
+              } catch (err) {
+                const message = err instanceof Error ? err.message : "Unbekannter Fehler";
+                setError(`Streamer-Account angelegt, aber die Einladungs-E-Mail konnte nicht gesendet werden: ${message} Öffne den Account in der Liste, um die E-Mail zu speichern oder den Link erneut zu senden.`);
+              }
+              return;
+            }
             setSetupCredential({ username: username.trim(), role: "streamer", code: setupCode });
             note(auditWarning || "Streamer-Account angelegt. Den Einrichtungscode bitte sicher direkt weitergeben.");
           })
@@ -330,7 +406,7 @@ function StreamerAccount({ note, actor }: { note: (text: string) => void; actor:
       }}
     >
       <p className="text-sm text-muted">
-        Gib hier nur den Teamnamen ein, keine E-Mail-Adresse. Die Person meldet sich nach dem Anlegen mit Teamname und Startcode an, bestätigt ihre persönliche E-Mail-Adresse und legt dann ihr eigenes Passwort fest. Hier wird keine E-Mail versendet.
+        Trage den Teamnamen ein. Wenn du eine persönliche E-Mail-Adresse angibst, erhält die Person direkt einen Link zum Einrichten ihres Passworts. Ohne E-Mail erhältst du stattdessen einen Startcode zur Weitergabe.
       </p>
       {setupCredential ? (
         <SetupCodeNotice
@@ -340,7 +416,22 @@ function StreamerAccount({ note, actor }: { note: (text: string) => void; actor:
         />
       ) : null}
       <label className="block text-sm font-medium">
-        Teamname (keine E-Mail-Adresse)
+        E-Mail-Adresse des Teammitglieds (optional)
+        <input
+          className="field mt-1"
+          type="email"
+          placeholder="name@example.com"
+          value={inviteEmail}
+          onChange={(event) => {
+            setInviteEmail(event.target.value);
+            setError("");
+          }}
+          autoComplete="email"
+        />
+        <span className="mt-1 block text-xs text-muted">Der Passwort-Link wird direkt nach dem Anlegen gesendet. Leer lassen, um einen Startcode zu erhalten.</span>
+      </label>
+      <label className="block text-sm font-medium">
+        Teamname
         <input className="field mt-1" placeholder="z. B. Alex_123" value={username} onChange={(event) => setUsername(event.target.value)} required autoComplete="off" />
         <span className="mt-1 block text-xs text-muted">2–24 Zeichen: Buchstaben, Zahlen, Punkt, Unterstrich oder Bindestrich.</span>
       </label>
@@ -544,8 +635,13 @@ function AccountCard({
                 className="btn-ghost w-full"
                 onClick={() =>
                   void setStaffEmail(name, email, actor.username, actor.role)
-                    .then(() => {
-                      note(email.trim().toLowerCase() === item.email?.trim().toLowerCase() ? "Passwort-Link gesendet" : "E-Mail gespeichert. Passwort-Link wurde gesendet.");
+                    .then(({ auditWarning }) => {
+                      note([
+                        email.trim().toLowerCase() === item.email?.trim().toLowerCase()
+                          ? "Passwort-Link gesendet"
+                          : "E-Mail gespeichert. Passwort-Link wurde gesendet.",
+                        auditWarning,
+                      ].filter(Boolean).join(" "));
                     })
                     .catch((err) => note(err instanceof Error ? err.message : "E-Mail konnte nicht gespeichert werden"))
                 }
