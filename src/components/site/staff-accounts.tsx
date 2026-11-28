@@ -511,12 +511,15 @@ function AccountCard({
                 </select>
                 <button type="button" className="btn-ghost" onClick={() => {
                   if (role === "owner" && !window.confirm("Diese Person wird Owner und darf alles.")) return;
-                  void setStaffRole(name, role, actor.username, actor.role).then(async () => {
+                  void setStaffRole(name, role, actor.username, actor.role).then(async ({ auditWarning }) => {
                     try {
                       await syncMinecraftStaffActivity();
-                      note("Rolle gespeichert; Minecraft-Zuordnung synchronisiert.");
+                      note([auditWarning, "Rolle gespeichert; Minecraft-Zuordnung synchronisiert."].filter(Boolean).join(" "));
                     } catch (error) {
-                      note(`Rolle gespeichert, aber Minecraft-Zuordnung nicht synchronisiert: ${error instanceof Error ? error.message : "unbekannter Fehler"}`);
+                      note([
+                        auditWarning,
+                        `Rolle gespeichert, aber Minecraft-Zuordnung nicht synchronisiert: ${error instanceof Error ? error.message : "unbekannter Fehler"}`,
+                      ].filter(Boolean).join(" "));
                     }
                   }).catch((err) => note(err instanceof Error ? err.message : "Fehlgeschlagen"));
                 }}>

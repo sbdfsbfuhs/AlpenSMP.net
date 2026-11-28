@@ -767,7 +767,21 @@ export async function setStaffRole(username: string, role: string, actor: string
     disabled: row.disabled === true,
     lateDays: lateDays(row.lateDays),
   });
-  await logStaff(actor, "Rolle geändert", `${name} · ${role}`, name);
+  let auditWarning: string | undefined;
+  try {
+    await logStaff(actor, "Rolle geändert", `${name} · ${safeRole}`, name);
+  } catch (error) {
+    const rawDetail = error instanceof Error ? error.message : "unbekannter Fehler";
+    let detail = rawDetail;
+    try {
+      const response = JSON.parse(rawDetail) as { error?: unknown };
+      if (typeof response.error === "string") detail = response.error;
+    } catch {
+      detail = rawDetail;
+    }
+    auditWarning = `Rolle wurde gespeichert, aber der Audit-Eintrag konnte nicht gespeichert werden: ${detail}`;
+  }
+  return { auditWarning };
 }
 
 export async function setStaffPaused(username: string, paused: boolean, actor: string, actorRole: string) {
