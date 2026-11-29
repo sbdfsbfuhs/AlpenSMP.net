@@ -261,6 +261,7 @@ export async function setStaffEmailAndSendSetupLink(input: {
   idToken: string;
   username: string;
   email: string;
+  rollbackOnSendFailure?: boolean;
 }) {
   const username = input.username.trim().toLowerCase().replace(/\s+/g, "");
   if (!/^[a-z0-9._-]{2,24}$/.test(username)) {
@@ -387,6 +388,11 @@ export async function setStaffEmailAndSendSetupLink(input: {
   try {
     await sendPasswordResetLink(email, ip, false);
   } catch (error) {
+    if (input.rollbackOnSendFailure) {
+      throw new Error(
+        `Der Passwort-Link konnte nicht gesendet werden: ${error instanceof Error ? error.message : "unbekannter Fehler"}.`,
+      );
+    }
     throw new Error(
       `E-Mail-Adresse ist gespeichert. Der Passwort-Link konnte nicht gesendet werden: ${error instanceof Error ? error.message : "unbekannter Fehler"}. Du kannst ihn nach einer Minute erneut senden.`,
     );

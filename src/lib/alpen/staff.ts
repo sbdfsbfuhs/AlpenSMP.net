@@ -612,10 +612,14 @@ export async function createStaffAccount(input: {
   role: string;
   createdBy: string;
   actorRole: string;
+  inviteEmail?: string;
 }) {
   const name = staffName(input.username);
   const email = internalStaffEmail(name);
   const role = asRole(input.role);
+  const inviteEmail = input.inviteEmail
+    ? normalizeRecoveryEmail(input.inviteEmail)
+    : undefined;
   if (input.actorRole !== "owner" && !(input.actorRole === "buildmanager" && role === "builder")) {
     throw new Error("Buildmanager dürfen nur Builder-Accounts anlegen.");
   }
@@ -653,6 +657,14 @@ export async function createStaffAccount(input: {
       lateDays: 3,
     });
     await fbRemove(`staffGate/${name}`);
+    if (inviteEmail) {
+      await setupStaffEmail({
+        idToken: token,
+        username: name,
+        email: inviteEmail,
+        rollbackOnSendFailure: true,
+      });
+    }
     accountLinked = true;
   } catch (err) {
     if (keep) window.sessionStorage.setItem("alpen-fb-token", keep);

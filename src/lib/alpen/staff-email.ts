@@ -15,6 +15,7 @@ const staffSetupInput = z.object({
   idToken: z.string().min(20).max(8192),
   username: z.string().regex(/^[a-z0-9._-]{2,24}$/i),
   email: z.string().email().max(254),
+  rollbackOnSendFailure: z.boolean().optional(),
 });
 
 const requestPasswordResetServer = createServerFn({ method: "POST" })
@@ -54,6 +55,7 @@ export function setupStaffEmail(input: {
   idToken: string;
   username: string;
   email: string;
+  rollbackOnSendFailure?: boolean;
 }) {
   return setupStaffEmailServer({ data: input });
 }

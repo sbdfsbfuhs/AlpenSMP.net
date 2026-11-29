@@ -170,6 +170,7 @@ export function Accounts({ note, actor }: { note: (text: string) => void; actor:
                   role: accountRole,
                   createdBy: actor.username,
                   actorRole: actor.role,
+                  inviteEmail: normalizedInviteEmail || undefined,
                 })
                   .then(async ({ setupCode, auditWarning }) => {
                     const accountName = username.trim();
@@ -177,22 +178,10 @@ export function Accounts({ note, actor }: { note: (text: string) => void; actor:
                     setFormError("");
                     if (normalizedInviteEmail) {
                       setInviteEmail("");
-                      try {
-                        const { auditWarning: emailAuditWarning } = await setStaffEmail(
-                          accountName,
-                          normalizedInviteEmail,
-                          actor.username,
-                          actor.role,
-                        );
-                        note([
-                          `Account angelegt. Passwort-Link an ${normalizedInviteEmail} gesendet.`,
-                          auditWarning,
-                          emailAuditWarning,
-                        ].filter(Boolean).join(" "));
-                      } catch (err) {
-                        const message = err instanceof Error ? err.message : "Unbekannter Fehler";
-                        setFormError(`Account angelegt, aber die Einladungs-E-Mail konnte nicht gesendet werden: ${message} Öffne den Account in der Liste, um die E-Mail zu speichern oder den Link erneut zu senden.`);
-                      }
+                      note([
+                        `Account angelegt. Passwort-Link an ${normalizedInviteEmail} gesendet.`,
+                        auditWarning,
+                      ].filter(Boolean).join(" "));
                       return;
                     }
                     setSetupCredential({ username: username.trim(), role: accountRole, code: setupCode });
@@ -200,7 +189,11 @@ export function Accounts({ note, actor }: { note: (text: string) => void; actor:
                   })
                   .catch((err) => {
                     const message = err instanceof Error ? err.message : "Anlegen fehlgeschlagen";
-                    setFormError(message);
+                    setFormError(
+                      normalizedInviteEmail
+                        ? `Der Account wurde nicht angelegt: Die Einladungs-E-Mail konnte nicht gesendet werden. ${message}`
+                        : message,
+                    );
                     setDuplicateAuthName(/bereits registriert/i.test(message));
                   });
               }}
@@ -370,7 +363,13 @@ function StreamerAccount({ note, actor }: { note: (text: string) => void; actor:
           setError(err instanceof Error ? err.message : "Bitte eine gültige persönliche E-Mail-Adresse eingeben.");
           return;
         }
-        void createStaffAccount({ username, role: "streamer", createdBy: actor.username, actorRole: actor.role })
+        void createStaffAccount({
+          username,
+          role: "streamer",
+          createdBy: actor.username,
+          actorRole: actor.role,
+          inviteEmail: normalizedInviteEmail || undefined,
+        })
           .then(async ({ setupCode, auditWarning }) => {
             const name = username.trim().toLowerCase().replace(/\s+/g, "");
             try {
@@ -381,28 +380,23 @@ function StreamerAccount({ note, actor }: { note: (text: string) => void; actor:
             setUsername("");
             if (normalizedInviteEmail) {
               setInviteEmail("");
-              try {
-                const { auditWarning: emailAuditWarning } = await setStaffEmail(
-                  name,
-                  normalizedInviteEmail,
-                  actor.username,
-                  actor.role,
-                );
-                note([
-                  `Streamer-Account angelegt. Passwort-Link an ${normalizedInviteEmail} gesendet.`,
-                  auditWarning,
-                  emailAuditWarning,
-                ].filter(Boolean).join(" "));
-              } catch (err) {
-                const message = err instanceof Error ? err.message : "Unbekannter Fehler";
-                setError(`Streamer-Account angelegt, aber die Einladungs-E-Mail konnte nicht gesendet werden: ${message} Öffne den Account in der Liste, um die E-Mail zu speichern oder den Link erneut zu senden.`);
-              }
+              note([
+                `Streamer-Account angelegt. Passwort-Link an ${normalizedInviteEmail} gesendet.`,
+                auditWarning,
+              ].filter(Boolean).join(" "));
               return;
             }
             setSetupCredential({ username: username.trim(), role: "streamer", code: setupCode });
             note(auditWarning || "Streamer-Account angelegt. Den Einrichtungscode bitte sicher direkt weitergeben.");
           })
-          .catch((err) => setError(err instanceof Error ? err.message : "Anlegen fehlgeschlagen"));
+          .catch((err) => {
+            const message = err instanceof Error ? err.message : "Anlegen fehlgeschlagen";
+            setError(
+              normalizedInviteEmail
+                ? `Der Streamer-Account wurde nicht angelegt: Die Einladungs-E-Mail konnte nicht gesendet werden. ${message}`
+                : message,
+            );
+          });
       }}
     >
       <p className="text-sm text-muted">
