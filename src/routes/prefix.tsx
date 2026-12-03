@@ -87,7 +87,7 @@ function PrefixPage() {
             </div>
           ) : null}
         </section>
-        <div className="mt-6 grid gap-6 lg:grid-cols-[1fr_0.9fr]">
+        <div className="mt-6 grid gap-6">
         <section className="card card-still p-5">
           <p className="kicker">Schritt 2 · Farbe</p>
           <h2 className="mt-2 text-lg font-semibold">Farbe auswählen</h2>
