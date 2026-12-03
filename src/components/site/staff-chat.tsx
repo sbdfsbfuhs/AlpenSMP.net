@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import type { StaffSession } from "@/lib/alpen/staff";
+import { fbGet, fbPush, fbRemove, type StaffSession } from "@/lib/alpen/staff";
 import { SecurityDenied, SecurityDown, securityJson } from "@/lib/alpen/security";
 
 const TWO_WEEKS = 14 * 24 * 60 * 60 * 1000;
@@ -63,10 +63,12 @@ function ChatThread({ path, user }: { path: string; user: StaffSession }) {
       if (pulling) return;
       pulling = true;
       try {
-        const data = await securityJson<{ messages?: Wire[] }>(`/api/chat/${room}`);
+        const messages = room === "builder"
+          ? firebaseMessages(await fbGet<Record<string, Wire>>("chats/builder"))
+          : (await securityJson<{ messages?: Wire[] }>(`/api/chat/${room}`)).messages;
         const nextPin = room === "team" ? await securityJson<Msg>("/api/chat/pin") : null;
         if (stop) return;
-        setRemote(Array.isArray(data.messages) ? data.messages : []);
+        setRemote(Array.isArray(messages) ? messages : []);
         setRemotePin(nextPin);
         setHint("Verbunden");
       } catch (err) {
@@ -106,10 +108,12 @@ function ChatThread({ path, user }: { path: string; user: StaffSession }) {
     stick.current = true;
     setHint("Sende…");
     try {
-      const saved = await securityJson<Wire>(`/api/chat/${room}`, {
-        method: "POST",
-        body: JSON.stringify({ text: msg.slice(0, 800) }),
-      });
+      const saved = room === "builder"
+        ? await pushBuilderMessage(user.username, msg.slice(0, 800))
+        : await securityJson<Wire>(`/api/chat/${room}`, {
+            method: "POST",
+            body: JSON.stringify({ text: msg.slice(0, 800) }),
+          });
       setRemote((current) => [...current, saved]);
       setText("");
       setHint("Verbunden");
@@ -120,7 +124,11 @@ function ChatThread({ path, user }: { path: string; user: StaffSession }) {
 
   async function removeMessage(id: string) {
     try {
-      await securityJson(`/api/chat/${room}/${encodeURIComponent(id)}`, { method: "DELETE" });
+      if (room === "builder") {
+        await fbRemove(`chats/builder/${encodeURIComponent(id)}`);
+      } else {
+        await securityJson(`/api/chat/${room}/${encodeURIComponent(id)}`, { method: "DELETE" });
+      }
       setRemote((current) => current.filter((item) => item.id !== id));
       setHint("Verbunden");
     } catch (err) {
@@ -276,6 +284,33 @@ function ChatThread({ path, user }: { path: string; user: StaffSession }) {
   );
 }
 
+function firebaseMessages(value: Record<string, Wire> | null): Wire[] {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return [];
+  return Object.entries(value).flatMap(([id, message]) => {
+    if (
+      !message ||
+      typeof message !== "object" ||
+      typeof message.by !== "string" ||
+      typeof message.text !== "string"
+    ) {
+      return [];
+    }
+    return [{
+      id,
+      by: message.by,
+      text: message.text,
+      ...(typeof message.ts === "number" && Number.isFinite(message.ts) ? { ts: message.ts } : {}),
+    }];
+  });
+}
+
+async function pushBuilderMessage(by: string, text: string): Promise<Wire> {
+  const ts = Date.now();
+  const result = await fbPush("chats/builder", { by, text, ts });
+  if (!result?.name) throw new Error("Die Builder-Nachricht wurde nicht gespeichert.");
+  return { id: result.name, by, text, ts };
+}
+
 function dayKey(ts?: number) {
   if (!ts) return "";
   const date = new Date(ts);
@@ -300,5 +335,8 @@ function clock(ts?: number) {
 function chatError(error: unknown) {
   if (error instanceof SecurityDenied) return "Keine Berechtigung für diesen Chat.";
   if (error instanceof SecurityDown) return "Chatserver nicht erreichbar.";
+  if (error instanceof Error && error.message.startsWith("Firebase blockt ")) {
+    return "Firebase hat den Zugriff auf diesen Chat abgelehnt. Bitte Staff-Zugang und Datenbankregeln prüfen.";
+  }
   return "Chat-Anfrage fehlgeschlagen.";
 }

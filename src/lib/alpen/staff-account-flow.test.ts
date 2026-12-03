@@ -7,10 +7,12 @@ import {
   canManageStaffEmailSetup,
   canCompleteFirstStaffPasswordSetup,
   isNewStaffAccountAwaitingPasswordSetup,
+  formatStaffAccountCreationError,
   normalizeRecoveryEmail,
   normalizeStaffEmail,
   needsStaffEmailReauthentication,
   requiresPersonalStaffEmail,
+  staffAccountLookup,
   temporaryStaffPassword,
 } from "./staff-account-flow.ts";
 import { createTicketCode, normalizeTicketCode, ticketAccessIsValid, TICKET_ACCESS_TTL_MS } from "./ticket-access.ts";
@@ -162,6 +164,31 @@ describe("staff account email recovery", () => {
       canManageStaffEmailSetup({ actorRole: "helper", actorAccountRole: "owner", targetRole: "helper" }),
       false,
     );
+  });
+
+  it("checks builder-name availability with the query allowed by Firebase rules", () => {
+    assert.deepEqual(staffAccountLookup("buildmanager", "test4"), {
+      kind: "builder-query",
+      username: "test4",
+      query: { orderBy: "role", equalTo: "builder" },
+    });
+    assert.deepEqual(staffAccountLookup("owner", "test4"), {
+      kind: "direct",
+      path: "staffUsers/test4",
+    });
+  });
+
+  it("preserves setup-check errors instead of mislabeling them as invitation email failures", () => {
+    const detail = "Der Einrichtungsstatus des Staff-Kontos konnte nicht sicher geprüft werden (Firebase HTTP 403).";
+    assert.equal(
+      formatStaffAccountCreationError(detail, "streamer"),
+      `Der Streamer-Account wurde nicht angelegt: ${detail}`,
+    );
+    assert.equal(
+      formatStaffAccountCreationError("Der Passwort-Link konnte nicht gesendet werden: E-Mail abgelehnt.", "team"),
+      "Der Account wurde nicht angelegt: Der Passwort-Link konnte nicht gesendet werden: E-Mail abgelehnt.",
+    );
+    assert.equal(formatStaffAccountCreationError("Existiert schon", "streamer"), "Der Teamname ist bereits vergeben.");
   });
 
   it("allows first-password setup only for the verified, active account that still requires it", () => {

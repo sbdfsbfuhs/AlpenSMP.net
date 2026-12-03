@@ -70,13 +70,18 @@ export function ServerStatusBanner() {
 
 export function HomeLiveCard() {
   const live = useFbValue<LiveStream>("live_streams/active");
-  const [, setTick] = useState(0);
+  const [now, setNow] = useState(Date.now());
   useEffect(() => {
-    const timer = window.setInterval(() => setTick((n) => n + 1), 30000);
+    const timer = window.setInterval(() => setNow(Date.now()), 30000);
     return () => window.clearInterval(timer);
   }, []);
   const destinations = liveStreamDestinations(live);
-  if (!live?.is_live || !destinations.length) return null;
+  const active = Boolean(
+    live?.is_live &&
+    (!live.started_at || live.started_at <= now) &&
+    (!live.ends_at || live.ends_at > now),
+  );
+  if (!live || !active || !destinations.length) return null;
   const left = countdown(live.ends_at);
   return (
     <section id="home-live-card" className="home-live-card" aria-label="Community-Livestream, jetzt live">
@@ -132,8 +137,10 @@ export function LiveDock() {
   const [ready, setReady] = useState(false);
   const [hidden, setHidden] = useState(false);
   const [short, setShort] = useState(false);
+  const [now, setNow] = useState(Date.now());
   useEffect(() => {
     const timer = window.setTimeout(() => setReady(true), 3000);
+    const clockTimer = window.setInterval(() => setNow(Date.now()), 30000);
     const measure = () => setShort(window.innerHeight <= 400);
     measure();
     window.addEventListener("resize", measure);
@@ -144,10 +151,16 @@ export function LiveDock() {
     }
     return () => {
       window.clearTimeout(timer);
+      window.clearInterval(clockTimer);
       window.removeEventListener("resize", measure);
     };
   }, []);
-  if (!ready || hidden || !live?.is_live || !destinations.length) return null;
+  const active = Boolean(
+    live?.is_live &&
+    (!live.started_at || live.started_at <= now) &&
+    (!live.ends_at || live.ends_at > now),
+  );
+  if (!ready || hidden || !live || !active || !destinations.length) return null;
   const primaryDestination = destinations[0]!;
   const platformChoice = destinations.length > 1;
   return (

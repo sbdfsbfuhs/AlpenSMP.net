@@ -85,7 +85,9 @@ export async function relayDetail(path: string, method: string, body?: unknown):
   };
   try {
     let res = await send(token);
-    if (token && res.status === 401 && method === "GET") res = await send(null);
+    if (token && res.status === 401) {
+      if (method === "GET") res = await send(null);
+    }
     if (res.status === 204) return { ok: true, status: 204, error: "", data: null };
     const text = await res.text();
     if (!res.ok) return { ok: false, status: res.status, error: text.slice(0, 180) || "Speichern abgelehnt", data: null };

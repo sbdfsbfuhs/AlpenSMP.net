@@ -3,16 +3,23 @@ import { lazy, Suspense, useCallback, useEffect, useRef, useState, type FormEven
 import { PageHero, Shell } from "@/components/site/shell";
 import { SiteMascot } from "@/components/site/assistant";
 import { StaffChat } from "@/components/site/staff-chat";
+import { StaffWorldTimeConsentGate } from "@/components/site/staff-world-time-consent";
 import { PlayerSearch } from "@/components/site/staff-search";
 import { useLive } from "@/components/site/staff-live";
 import { can, roleLabel, ROLES, asRole, type Role } from "@/lib/alpen/roles";
+import { suggestMinecraftPlayers } from "@/lib/alpen/minecraft";
 import { moveStaffLayoutTab, normalizeStaffLayout, reorderStaffLayoutTab, staffLayoutForView, type StaffLayout } from "@/lib/alpen/staff-layout";
 import {
   clearFirebaseAccessToken,
+  currentLogin,
+  ensureIdToken,
+  expireFirebaseLogin,
+  firebaseTokenExpiresAt,
   FirebaseMfaChallengeRequired,
   hasCurrentFirebaseLogin,
   requestOwnEmailVerification,
   sendPasswordResetEmail,
+  STAFF_AUTH_EXPIRED_EVENT,
 } from "@/lib/alpen/fb-auth";
 import {
   remainingPasswordResetCooldownSeconds,
@@ -199,6 +206,56 @@ function StaffPage() {
   }, []);
 
   useEffect(() => {
+    const onExpired = () => {
+      writeSession(null);
+      setUser(null);
+      setBootstrapError("");
+      setReady(true);
+    };
+    window.addEventListener(STAFF_AUTH_EXPIRED_EVENT, onExpired);
+    return () => window.removeEventListener(STAFF_AUTH_EXPIRED_EVENT, onExpired);
+  }, []);
+
+  useEffect(() => {
+    if (!user) return;
+    let disposed = false;
+    let timer: number | undefined;
+
+    const schedule = (delay: number) => {
+      if (timer !== undefined) window.clearTimeout(timer);
+      timer = window.setTimeout(() => void refreshSession(), delay);
+    };
+    const refreshSession = async () => {
+      try {
+        const token = await ensureIdToken();
+        if (disposed) return;
+        if (!token) {
+          expireFirebaseLogin();
+          return;
+        }
+        const expiresAt = firebaseTokenExpiresAt();
+        schedule(expiresAt === null ? 0 : Math.max(1000, expiresAt - Date.now() - 60_000));
+      } catch (error) {
+        if (disposed) return;
+        const expiresAt = firebaseTokenExpiresAt();
+        if (expiresAt !== null && Date.now() >= expiresAt) {
+          expireFirebaseLogin();
+          return;
+        }
+        console.error("[Staff Center] AUTH-STAFF-002: Sitzung konnte nicht erneuert werden.", error);
+        schedule(15_000);
+      }
+    };
+
+    const expiresAt = firebaseTokenExpiresAt();
+    schedule(expiresAt === null ? 0 : Math.max(1000, expiresAt - Date.now() - 60_000));
+    return () => {
+      disposed = true;
+      if (timer !== undefined) window.clearTimeout(timer);
+    };
+  }, [user?.uid]);
+
+  useEffect(() => {
     const saved = readSession();
     if (!saved) {
       setReady(true);
@@ -234,6 +291,13 @@ function StaffPage() {
         setReady(true);
       })
       .catch((error: unknown) => {
+          if (!currentLogin()) {
+            writeSession(null);
+            setUser(null);
+            setBootstrapError("");
+            setReady(true);
+            return;
+          }
         console.error("[Staff Center] AUTH-STAFF-001: Staff-Zugang konnte nicht verifiziert werden.", error);
         setBootstrapError(`Fehlercode AUTH-STAFF-001: Der Teamzugang konnte nicht verifiziert werden. Bitte Verbindung prüfen und erneut laden.`);
         setUser(null);
@@ -278,12 +342,13 @@ function StaffPage() {
 
   function logout() {
     const name = user?.username;
-    void (name ? fbRemove(`presence/${name}`) : Promise.resolve())
-      .catch(() => undefined)
-      .finally(() => {
-        writeSession(null);
-        setUser(null);
+    writeSession(null);
+    setUser(null);
+    if (name) {
+      void fbRemove(`presence/${name}`).catch((error: unknown) => {
+        console.error("[Staff Center] PRESENCE-STAFF-001: Präsenz konnte beim Abmelden nicht entfernt werden.", error);
       });
+    }
   }
 
   return (
@@ -340,7 +405,9 @@ function StaffPage() {
         {user?.mustChangePw ? (
           <ForcePassword user={user} onDone={setUser} note={note} />
         ) : user ? (
-          <Desk user={user} onLogout={logout} note={note} onProfileChange={updateProfile} />
+          <StaffWorldTimeConsentGate username={user.username} onDecline={logout}>
+            <Desk user={user} onLogout={logout} note={note} onProfileChange={updateProfile} />
+          </StaffWorldTimeConsentGate>
         ) : null}
         {toast ? <p role="status" className="panel-in fixed bottom-6 left-1/2 z-[80] max-w-[calc(100vw-2rem)] -translate-x-1/2 rounded-md bg-brand px-4 py-2 text-sm text-fg shadow-lg">{toast}</p> : null}
       </div>
@@ -485,6 +552,12 @@ function Login({
   const [consentAccepted, setConsentAccepted] = useState(false);
   const [minecraftName, setMinecraftName] = useState("");
   const [verifiedMinecraftName, setVerifiedMinecraftName] = useState("");
+  const [minecraftNameSuggestions, setMinecraftNameSuggestions] = useState<string[]>([]);
+  const [minecraftNameSuggestionsOpen, setMinecraftNameSuggestionsOpen] = useState(false);
+  const [activeMinecraftNameSuggestion, setActiveMinecraftNameSuggestion] = useState(-1);
+  const [loadingMinecraftNameSuggestions, setLoadingMinecraftNameSuggestions] = useState(false);
+  const [minecraftNameSuggestionError, setMinecraftNameSuggestionError] = useState("");
+  const minecraftNameSuggestionRequest = useRef(0);
   const [minecraftNameCheckMessage, setMinecraftNameCheckMessage] = useState("");
   const [checkingMinecraftName, setCheckingMinecraftName] = useState(false);
   const [mfaRequired, setMfaRequired] = useState(false);
@@ -514,6 +587,21 @@ function Login({
   }, []);
 
   useEffect(() => {
+    const [anchor, query = ""] = window.location.hash.slice(1).split("?", 2);
+    if (anchor !== "passwort-vergessen") return;
+    const prefilledEmail = new URLSearchParams(query).get("email");
+    if (prefilledEmail) setRecoveryEmail(prefilledEmail.trim());
+    window.history.replaceState(
+      window.history.state,
+      "",
+      `${window.location.pathname}${window.location.search}#${anchor}`,
+    );
+    window.requestAnimationFrame(() =>
+      document.getElementById(anchor)?.scrollIntoView({ block: "start" }),
+    );
+  }, []);
+
+  useEffect(() => {
     if (!recoveryCooldownUntil) return;
     const timer = window.setInterval(() => {
       const now = Date.now();
@@ -529,6 +617,53 @@ function Login({
     }, 1000);
     return () => window.clearInterval(timer);
   }, [recoveryCooldownUntil]);
+
+  useEffect(() => {
+    const candidate = minecraftName.trim();
+    const requestId = ++minecraftNameSuggestionRequest.current;
+    setLoadingMinecraftNameSuggestions(false);
+    if (!consentRequired || !isValidMinecraftUsername(candidate)) {
+      setMinecraftNameSuggestions([]);
+      setMinecraftNameSuggestionsOpen(false);
+      return;
+    }
+
+    let active = true;
+    const timer = window.setTimeout(() => {
+      if (!active || requestId !== minecraftNameSuggestionRequest.current) return;
+      setLoadingMinecraftNameSuggestions(true);
+      void verifyMinecraftNamePlayed(candidate)
+        .then((result) => {
+          if (!active || requestId !== minecraftNameSuggestionRequest.current) return;
+          const suggestions = result.verified
+            ? result.canonicalName === candidate ? [] : [result.canonicalName]
+            : suggestMinecraftPlayers(candidate, result.suggestions, 5);
+          setMinecraftNameSuggestions(suggestions);
+          setMinecraftNameSuggestionsOpen(suggestions.length > 0);
+          setActiveMinecraftNameSuggestion(-1);
+          setMinecraftNameSuggestionError("");
+        })
+        .catch((cause: unknown) => {
+          if (!active || requestId !== minecraftNameSuggestionRequest.current) return;
+          console.warn("[Staff Center] MINECRAFT-NAME-SUGGESTION-001: Namensvorschläge konnten nicht geladen werden.", cause);
+          setMinecraftNameSuggestions([]);
+          setMinecraftNameSuggestionsOpen(false);
+          setMinecraftNameSuggestionError(
+            "Namensvorschläge konnten nicht geladen werden. Du kannst den Namen weiterhin direkt prüfen.",
+          );
+        })
+        .finally(() => {
+          if (active && requestId === minecraftNameSuggestionRequest.current) {
+            setLoadingMinecraftNameSuggestions(false);
+          }
+        });
+    }, 450);
+
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+    };
+  }, [consentRequired, minecraftName]);
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -644,10 +779,15 @@ function Login({
     setMfaCode("");
   }
 
-  async function checkMinecraftName() {
-    const candidate = minecraftName.trim();
+  async function checkMinecraftName(value = minecraftName) {
+    const candidate = value.trim();
+    minecraftNameSuggestionRequest.current += 1;
+    setLoadingMinecraftNameSuggestions(false);
+    setMinecraftNameSuggestionsOpen(false);
+    setMinecraftNameSuggestionError("");
     setMinecraftNameCheckMessage("");
     setVerifiedMinecraftName("");
+    setMinecraftNameSuggestions([]);
     if (!isValidMinecraftUsername(candidate)) {
       setMinecraftNameCheckMessage("Bitte gib einen gültigen Minecraft-Namen ein.");
       return;
@@ -655,8 +795,14 @@ function Login({
     setCheckingMinecraftName(true);
     try {
       const verified = await verifyMinecraftNamePlayed(candidate);
-      if (!verified) {
-        setMinecraftNameCheckMessage("Dieser Name wurde in den nachweisbaren Serverdaten nicht gefunden.");
+      if (!verified.verified) {
+        setMinecraftNameSuggestions(suggestMinecraftPlayers(candidate, verified.suggestions, 5));
+        setMinecraftNameSuggestionsOpen(verified.suggestions.length > 0);
+        setMinecraftNameCheckMessage(
+          verified.suggestions.length
+            ? "Dieser Name wurde nicht gefunden. Meintest du vielleicht:"
+            : "Dieser Name wurde in den nachweisbaren Serverdaten nicht gefunden.",
+        );
         return;
       }
       setMinecraftName(verified.canonicalName);
@@ -677,6 +823,16 @@ function Login({
     } finally {
       setCheckingMinecraftName(false);
     }
+  }
+
+  function chooseMinecraftNameSuggestion(suggestion: string) {
+    setMinecraftName(suggestion);
+    setVerifiedMinecraftName("");
+    setMinecraftNameSuggestions([]);
+    setMinecraftNameSuggestionsOpen(false);
+    setActiveMinecraftNameSuggestion(-1);
+    setMinecraftNameSuggestionError("");
+    setMinecraftNameCheckMessage("");
   }
 
   async function recover(event: FormEvent) {
@@ -849,19 +1005,88 @@ function Login({
             </p>
             <label className="block text-sm">
               Minecraft-Name
-              <input
-                className="field mt-1"
-                value={minecraftName}
-                onChange={(event) => {
-                  setMinecraftName(event.target.value);
-                  setVerifiedMinecraftName("");
-                  setMinecraftNameCheckMessage("");
-                }}
-                autoComplete="off"
-                maxLength={16}
-                required
-              />
+              <div className="relative mt-1">
+                <input
+                  id="staff-minecraft-name"
+                  className="field"
+                  value={minecraftName}
+                  onChange={(event) => {
+                    setMinecraftName(event.target.value);
+                    setVerifiedMinecraftName("");
+                    setMinecraftNameSuggestions([]);
+                    setMinecraftNameSuggestionsOpen(isValidMinecraftUsername(event.target.value.trim()));
+                    setActiveMinecraftNameSuggestion(-1);
+                    setMinecraftNameSuggestionError("");
+                    setMinecraftNameCheckMessage("");
+                  }}
+                  onFocus={() => setMinecraftNameSuggestionsOpen(minecraftNameSuggestions.length > 0)}
+                  onBlur={() => window.setTimeout(() => setMinecraftNameSuggestionsOpen(false), 100)}
+                  onKeyDown={(event) => {
+                    if (event.key === "Escape") {
+                      setMinecraftNameSuggestionsOpen(false);
+                    } else if (event.key === "ArrowDown" && minecraftNameSuggestionsOpen && minecraftNameSuggestions.length) {
+                      event.preventDefault();
+                      setActiveMinecraftNameSuggestion((current) => (current + 1) % minecraftNameSuggestions.length);
+                    } else if (event.key === "ArrowUp" && minecraftNameSuggestionsOpen && minecraftNameSuggestions.length) {
+                      event.preventDefault();
+                      setActiveMinecraftNameSuggestion((current) =>
+                        current <= 0 ? minecraftNameSuggestions.length - 1 : current - 1,
+                      );
+                    } else if (
+                      event.key === "Enter"
+                      && minecraftNameSuggestionsOpen
+                      && activeMinecraftNameSuggestion >= 0
+                    ) {
+                      event.preventDefault();
+                      const suggestion = minecraftNameSuggestions[activeMinecraftNameSuggestion];
+                      if (suggestion) chooseMinecraftNameSuggestion(suggestion);
+                    }
+                  }}
+                  autoComplete="off"
+                  maxLength={16}
+                  role="combobox"
+                  aria-autocomplete="list"
+                  aria-expanded={minecraftNameSuggestionsOpen && minecraftNameSuggestions.length > 0}
+                  aria-controls="staff-minecraft-name-suggestions"
+                  aria-activedescendant={
+                    activeMinecraftNameSuggestion >= 0
+                      ? `staff-minecraft-name-option-${activeMinecraftNameSuggestion}`
+                      : undefined
+                  }
+                  disabled={checkingMinecraftName}
+                  required
+                />
+                {minecraftNameSuggestionsOpen && minecraftNameSuggestions.length ? (
+                  <ul
+                    id="staff-minecraft-name-suggestions"
+                    role="listbox"
+                    className="absolute z-20 mt-1 max-h-56 w-full overflow-auto rounded-md border border-line bg-surface p-1 shadow-xl"
+                  >
+                    {minecraftNameSuggestions.map((suggestion, index) => (
+                      <li key={suggestion}>
+                        <button
+                          id={`staff-minecraft-name-option-${index}`}
+                          type="button"
+                          role="option"
+                          aria-selected={activeMinecraftNameSuggestion === index}
+                          className={`w-full rounded px-3 py-2 text-left text-sm ${activeMinecraftNameSuggestion === index ? "bg-brand/15 text-fg" : "text-muted hover:bg-surface-2 hover:text-fg"}`}
+                          onMouseDown={(event) => event.preventDefault()}
+                          onClick={() => chooseMinecraftNameSuggestion(suggestion)}
+                        >
+                          {suggestion}
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
+              </div>
             </label>
+            {loadingMinecraftNameSuggestions ? (
+              <p className="mt-2 text-xs text-muted" role="status">Suche passende Servernamen…</p>
+            ) : null}
+            {minecraftNameSuggestionError ? (
+              <p className="mt-2 text-xs text-amber-200" role="status">{minecraftNameSuggestionError}</p>
+            ) : null}
             <div className="flex flex-wrap items-center gap-3">
               <button
                 className="btn-ghost"
@@ -891,9 +1116,12 @@ function Login({
                 Ich willige ein, dass meine aktive Nutzung des Staff-Centers, meine aktive und AFK-
                 Minecraft-Zeit sowie Zähler meiner öffentlichen Nachrichten und verwendeten privaten
                 Nachrichten-Befehle erfasst, meinem Konto zugeordnet und für die Teamverwaltung
-                ausgewertet werden. Nachrichteninhalte und Empfänger werden nicht gespeichert.
-                Private Befehle werden als Versuche gezählt, nicht als bestätigte Zustellungen. Ich
-                kann die Einwilligung für die Zukunft über die Kontakt-E-Mail widerrufen.
+                ausgewertet werden. Meine aktuelle Minecraft-Welt wird nur solange angezeigt, wie
+                ich online bin. Nachrichteninhalte und Empfänger werden nicht gespeichert.
+                Private Befehle werden als Versuche gezählt, nicht als bestätigte Zustellungen.
+                Für den Zugang zum Staff-Center ist zusätzlich die Freigabe zur Erfassung meiner
+                Minecraft-Spielzeit je Welt erforderlich. Ich kann diese Einwilligung über „Mein
+                Konto“ widerrufen; dadurch endet mein Staff-Center-Zugang bis zu einer erneuten Freigabe.
               </span>
             </label>
           </div>
@@ -903,9 +1131,9 @@ function Login({
           {busy ? "Prüfe…" : "Rein"}
         </button>
       </form>
-      <form className="card card-still p-6" onSubmit={recover}>
+      <form id="passwort-vergessen" className="card card-still p-6 scroll-mt-24" onSubmit={recover}>
         <h2 className="text-lg font-semibold">Passwort vergessen?</h2>
-        <p className="mt-2 text-sm text-muted">Wir senden einen Link an die persönliche E-Mail-Adresse deines Accounts.</p>
+        <p className="mt-2 text-sm text-muted">Link abgelaufen? Gib hier dieselbe persönliche E-Mail-Adresse ein und fordere einen neuen Passwort-Link an.</p>
         <label className="mt-4 block text-sm">
           E-Mail-Adresse
           <input className="field mt-1" type="email" value={recoveryEmail} onChange={(e) => setRecoveryEmail(e.target.value)} autoComplete="email" required />
@@ -1027,10 +1255,12 @@ function Desk({
     .filter((item): item is (typeof tabs)[number] => Boolean(item));
   const canReadMinecraft = can(shown, "moderationRead") && can(real, "moderationRead");
   const canSyncMinecraft = can(shown, "moderation") && can(real, "moderation");
+  const canReadHelp = can(shown, "help") && can(real, "help");
+  const canReadAbsences = can(shown, "absence") && can(real, "absence");
   const [minecraftPlayers, setMinecraftPlayers] = useState<string[]>([]);
   const [minecraftBans, setMinecraftBans] = useState<MinecraftBan[]>([]);
-  const banRows = useLive<ModItem>("bans");
-  const warnRows = useLive<ModItem>("warns");
+  const banRows = useLive<ModItem>("bans", canReadMinecraft);
+  const warnRows = useLive<ModItem>("warns", canReadMinecraft);
   const autoArchiveFailures = useRef(new Map<string, number>());
   useEffect(() => {
     if (!can(real, "moderation")) return;
@@ -1133,8 +1363,8 @@ function Desk({
   const otherGroups = TAB_GROUP_ORDER.filter((group) =>
     otherTabs.some((item) => item.group === group),
   );
-  const helpRows = useLive<ModItem>("helpRequests");
-  const absenceRows = useLive<ModItem>("absences");
+  const helpRows = useLive<ModItem>("helpRequests", canReadHelp);
+  const absenceRows = useLive<ModItem>("absences", canReadAbsences);
   const canReadCommunity = can(shown, "community") && can(real, "community");
   const communityReviews = useLive<ModItem>("community_reviews", canReadCommunity);
   const communityImages = useLive<ModItem>("community_images", canReadCommunity);
@@ -1504,9 +1734,11 @@ function Desk({
               <AbsenceBoard real={shown} view={shown} note={note} username={user.username} />
             ) : null}
             {safeTab === "guide" ? <GuideEditor real={shown} view={shown} note={note} /> : null}
-            {safeTab === "roster" ? <Roster owner={shown === "owner"} note={note} /> : null}
+            {safeTab === "roster" ? (
+              <Roster owner={shown === "owner"} viewRole={shown} username={user.username} note={note} />
+            ) : null}
             {safeTab === "settings" ? (
-              <Settings user={displayedUser} note={note} onProfileChange={onProfileChange} />
+              <Settings user={displayedUser} note={note} onProfileChange={onProfileChange} onLogout={onLogout} />
             ) : null}
             {safeTab === "news" ? <NewsEditor user={displayedUser} note={note} /> : null}
             {safeTab === "status" ? <StatusDesk user={displayedUser} note={note} /> : null}

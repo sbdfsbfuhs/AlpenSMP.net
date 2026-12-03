@@ -47,6 +47,23 @@ export function canManageStaffEmailSetup(input: {
     );
 }
 
+export function staffAccountLookup(actorRole: string, username: string) {
+  if (actorRole === "buildmanager") {
+    return {
+      kind: "builder-query" as const,
+      username,
+      query: { orderBy: "role", equalTo: "builder" },
+    };
+  }
+  return { kind: "direct" as const, path: `staffUsers/${username}` };
+}
+
+export function formatStaffAccountCreationError(message: string, accountType: "team" | "streamer") {
+  if (message === "Existiert schon") return "Der Teamname ist bereits vergeben.";
+  const accountLabel = accountType === "streamer" ? "Der Streamer-Account" : "Der Account";
+  return `${accountLabel} wurde nicht angelegt: ${message}`;
+}
+
 export function canCompleteFirstStaffPasswordSetup(input: {
   email: string;
   emailVerified: boolean;

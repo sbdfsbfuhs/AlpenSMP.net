@@ -1,6 +1,6 @@
 # Staff-E-Mail-Versand einrichten
 
-Der Staff-Login verschickt Bestätigungs- und Passwort-Reset-E-Mails über Resend. Firebase Identity Platform erzeugt die einmaligen Aktionslinks; private Schlüssel und der Resend-API-Key bleiben ausschließlich auf dem Server.
+Der Staff-Login verschickt Bestätigungs-, Passwort-Reset- und manuell ausgelöste Inaktivitätserinnerungen über Resend. Firebase Identity Platform erzeugt die einmaligen Aktionslinks für Bestätigung und Passwort; private Schlüssel und der Resend-API-Key bleiben ausschließlich auf dem Server.
 
 ## 1. Absenderdomain in Resend verifizieren
 
@@ -16,6 +16,8 @@ Der Staff-Login verschickt Bestätigungs- und Passwort-Reset-E-Mails über Resen
 2. Erstelle einen Service-Account nur für den Staff-E-Mail-Versand.
 3. Gib ihm die benötigten Berechtigungen `firebaseauth.users.sendEmail` und `firebaseauth.users.update` sowie den nötigen Lese-/Schreibzugriff auf die Staff-Einträge in Realtime Database. Am sichersten ist eine benutzerdefinierte Rolle mit nur diesen Rechten. `users.update` wird benötigt, um beim Owner-Einrichtungslink die hinterlegte Adresse zu setzen, ein unbekanntes Übergangspasswort zu vergeben und den Link-Empfang abzusichern. Die offizielle [Identity-Platform-Berechtigungstabelle](https://cloud.google.com/identity-platform/docs/access-control) führt die Auth-Berechtigungen auf.
 4. Erstelle einen JSON-Schlüssel für diesen Service-Account und speichere ihn sicher. Der vollständige JSON-Inhalt wird später als Vercel-Secret eingetragen.
+
+Wenn Production `INSUFFICIENT_PERMISSION` beim Firebase-Konto-Update meldet, fehlt dem tatsächlich in `FIREBASE_EMAIL_SERVICE_ACCOUNT_JSON` hinterlegten Service-Account die Berechtigung `firebaseauth.users.update`. Diese Berechtigung muss in seiner IAM-Rolle enthalten sein; `firebaseauth.users.sendEmail` allein genügt nicht. Die [Identity-Platform-Berechtigungstabelle](https://cloud.google.com/identity-platform/docs/access-control) ordnet `SetAccountInfo` (Identity Toolkit `accounts:update`) genau dieser Berechtigung zu.
 
 Erstelle keinen Schlüssel für einen bereits überprivilegierten persönlichen Account. Falls die Organisation das Erstellen von Service-Account-Schlüsseln blockiert, nicht versuchen, die Richtlinie zu umgehen; dann muss eine geeignete serverseitige Workload-Identity-Lösung eingerichtet werden.
 
@@ -46,9 +48,19 @@ Der Service-Account-Schlüssel und Resend-API-Key sind Secrets: niemals in Git, 
 
 Nach einer Anfrage zeigt der Button einen Countdown von 60 Sekunden und blockiert weitere Klicks. Der Server begrenzt zusätzliche Anfragen ebenfalls. Nach erfolgreichem Passwort-Reset führt Firebase zurück zur Team-Anmeldung unter `/team`.
 
+Einladungen zur erstmaligen Einrichtung verwenden eine separate Willkommensmail („Willkommen im Team“) mit einem Link zum Festlegen des Passworts. Eine reguläre Passwort-Reset-Anfrage behält weiterhin den Betreff und Inhalt „Passwort zurücksetzen“. Alle Staff-Mails enthalten eine passende AlpenSMP-Gestaltung sowie Kontakt-, Impressums- und Datenschutzhinweise in HTML- und Textversion.
+
+## Inaktivitätserinnerungen
+
+Bei roten Teamkarten kann ein Owner eine Erinnerung manuell per Klick senden. Der Server prüft vor dem Versand erneut die Owner-Berechtigung, die aktuelle Aktivität, den eingestellten Schwellenwert und aktive Abwesenheiten. Pausierte Konten und aktuell abwesende Teammitglieder erhalten keine Erinnerung. Die Mail geht an die persönliche E-Mail-Adresse des Staff-Kontos und wird serverseitig gegen zu häufige Anfragen begrenzt.
+
+Die Nachricht nennt die erfasste Inaktivitätsdauer und weist darauf hin, dass Staff-Center-Aktivität nicht beweist, ob Aufgaben erledigt wurden. Es wird keine automatische Erinnerung versendet.
+
 ## Neue Teamkonten einrichten
 
-Im Staff-Center legt der Owner neue Konten mit Teamname und Rolle an. Buildmanager können ausschließlich Builder-Konten erstellen. Es gibt keine öffentliche Registrierung und der Teamname allein ist kein Zugang.
+Im Staff-Center kann der Owner Teamkonten mit Teamname und Rolle anlegen. Buildmanager können Builder-Konten sehen, verwalten und hinzufügen; Builder selbst können keine Konten erstellen. Streamer-Konten anlegen und das Teamverzeichnis synchronisieren kann nur der Owner. Es gibt keine öffentliche Registrierung und der Teamname allein ist kein Zugang.
+
+Alle aktiven Teamrollen können unter „Mein Konto“ ihre eigene Konto-E-Mail ändern. Dazu wird das aktuelle Konto-Passwort (und bei aktivierter Zwei-Faktor-Anmeldung der Authenticator-Code) benötigt. Die bisherige Adresse bleibt bis zur Bestätigung des Links an die neue Adresse gültig; danach erfolgt die nächste Anmeldung mit der neuen Adresse.
 
 Der Owner kann im Konto unter „E-Mail und Zugang“ die persönliche E-Mail-Adresse eintragen und den Passwort-Link senden. Die Person setzt über den Link selbst ein Passwort; danach führt Firebase zurück zur Team-Anmeldung unter `/team`. Dort meldet sie sich mit ihrer persönlichen E-Mail und dem neuen Passwort an, stimmt der erforderlichen Aktivitätserfassung zu und lässt den Minecraft-Namen gegen die Serverhistorie prüfen. Erst dann wird das Staff-Center freigeschaltet.
 

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useLive } from "@/components/site/staff-live";
 import { entries, formatRemaining, formatWhen, isPermanentBan, type ModItem } from "@/lib/alpen/staff";
+import { formatBanDuration } from "@/lib/alpen/moderation";
 
 export function PlayerSearch() {
   const bans = useLive<ModItem>("bans");
@@ -19,7 +20,9 @@ export function PlayerSearch() {
       grouped.set(key, list);
     };
     for (const [, item] of entries(bans)) {
-      add(item.name || "", { kind: "Ban", detail: `${item.reason || ""} · ${item.duration || formatRemaining(item.endsAt)}${item.pending ? " · wartet" : ""}${item.archived ? " · archiviert" : ""}`, ts: item.ts, perm: isPermanentBan(item), proof: item.proof });
+      const duration = formatBanDuration(item) || item.duration || formatRemaining(item.endsAt);
+      const durationLabel = /^(?:permanent|abgelaufen|bis\s)/i.test(duration) ? duration : `für ${duration}`;
+      add(item.name || "", { kind: "Ban", detail: `${item.reason || ""} · ${durationLabel}${item.pending ? " · wartet" : ""}${item.archived ? " · archiviert" : ""}`, ts: item.ts, perm: isPermanentBan(item), proof: item.proof });
     }
     for (const [, item] of entries(warns)) {
       add(item.name || "", { kind: "Warnung", detail: `${item.reason || ""} · ${item.duration || ""}${item.archived ? " · archiviert" : ""}`, ts: item.ts, perm: false });

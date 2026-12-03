@@ -2,15 +2,17 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
   hasCurrentStaffActivityConsent,
+  hasCurrentStaffWorldTimeConsent,
   isValidMinecraftUsername,
   STAFF_ACTIVITY_CONSENT_VERSION,
+  STAFF_WORLD_TIME_CONSENT_VERSION,
 } from "./staff-consent.ts";
 import {
   canPublishCommunityItem,
   canShowCommunityItem,
   communitySubmissionGaps,
 } from "./community-consent.ts";
-import { shouldArchivePermanentBan, type PermanentBanState } from "./moderation.ts";
+import { formatBanDuration, shouldArchivePermanentBan, type PermanentBanState } from "./moderation.ts";
 import { can } from "./roles.ts";
 import { moveStaffLayoutTab, normalizeStaffLayout, reorderStaffLayoutTab } from "./staff-layout.ts";
 import { captureStaffLoginSideEffect } from "./staff-login-audit.ts";
@@ -58,6 +60,28 @@ describe("staff activity consent", () => {
   });
 });
 
+describe("staff world-time consent", () => {
+  const consent = {
+    version: STAFF_WORLD_TIME_CONSENT_VERSION,
+    acceptedAt: 1_800_000_000_000,
+  };
+
+  it("requires a separate current opt-in and does not change the existing activity consent", () => {
+    assert.equal(hasCurrentStaffWorldTimeConsent(consent), true);
+    assert.equal(hasCurrentStaffWorldTimeConsent({ ...consent, version: "old-version" }), false);
+    assert.equal(hasCurrentStaffWorldTimeConsent({ ...consent, acceptedAt: 0 }), false);
+    assert.equal(hasCurrentStaffWorldTimeConsent(null), false);
+    assert.equal(
+      hasCurrentStaffActivityConsent({
+        version: STAFF_ACTIVITY_CONSENT_VERSION,
+        acceptedAt: consent.acceptedAt,
+        minecraftName: "Test_Player",
+      }),
+      true,
+    );
+  });
+});
+
 describe("staff login audit availability", () => {
   it("allows authentication to continue when a non-critical login side effect is unavailable", async () => {
     assert.equal(
@@ -68,11 +92,11 @@ describe("staff login audit availability", () => {
       await captureStaffLoginSideEffect(async () => {
         throw new Error("Relay offline");
       }, "Audit nicht erreichbar"),
-      "Audit nicht erreichbar",
+      "Audit nicht erreichbar (Relay offline)",
     );
     assert.equal(
       await captureStaffLoginSideEffect(() => new Promise(() => {}), "Audit nicht erreichbar", 1),
-      "Audit nicht erreichbar",
+      "Audit nicht erreichbar (Zeitüberschreitung)",
     );
   });
 });
@@ -130,6 +154,33 @@ describe("permanent-ban archiving", () => {
     assert.equal(shouldArchivePermanentBan({ duration: "Permanent", ts: now - 1 }, now), false);
     assert.equal(shouldArchivePermanentBan({ ...oldMinecraftBan, pending: true }, now), false);
     assert.equal(shouldArchivePermanentBan({ ...oldMinecraftBan, archived: true }, now), false);
+  });
+});
+
+describe("ban duration history", () => {
+  const startsAt = Date.parse("2026-11-25T19:15:00.000Z");
+
+  it("shows elapsed duration from timestamps for archived bans", () => {
+    assert.equal(
+      formatBanDuration({
+        ts: startsAt,
+        endsAt: startsAt + 86_400_000,
+      }),
+      "1 Tag",
+    );
+    assert.equal(
+      formatBanDuration({
+        ts: startsAt,
+        endsAt: startsAt + 4 * 86_400_000,
+      }),
+      "4 Tage",
+    );
+  });
+
+  it("does not derive a duration when timestamps are unavailable or invalid", () => {
+    assert.equal(formatBanDuration({}), null);
+    assert.equal(formatBanDuration({ ts: startsAt, endsAt: startsAt }), null);
+    assert.equal(formatBanDuration({ ts: startsAt + 1, endsAt: startsAt }), null);
   });
 });
 

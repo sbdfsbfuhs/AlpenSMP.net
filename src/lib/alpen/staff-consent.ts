@@ -1,4 +1,5 @@
 export const STAFF_ACTIVITY_CONSENT_VERSION = "staff-activity-v3";
+export const STAFF_WORLD_TIME_CONSENT_VERSION = "staff-world-time-v1";
 
 export class StaffActivityConsentRequired extends Error {
   constructor() {
@@ -20,5 +21,16 @@ export function hasCurrentStaffActivityConsent(value: unknown) {
     Number.isFinite(consent.acceptedAt) &&
     consent.acceptedAt > 0 &&
     isValidMinecraftUsername(consent.minecraftName)
+  );
+}
+
+export function hasCurrentStaffWorldTimeConsent(value: unknown) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+  const consent = value as { version?: unknown; acceptedAt?: unknown };
+  return (
+    consent.version === STAFF_WORLD_TIME_CONSENT_VERSION &&
+    typeof consent.acceptedAt === "number" &&
+    Number.isFinite(consent.acceptedAt) &&
+    consent.acceptedAt > 0
   );
 }

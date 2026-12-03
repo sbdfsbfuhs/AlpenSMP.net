@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { countdown, useFbValue, type LiveStream, type NewsCategory, type NewsItem, type ServerStatus } from "@/lib/alpen/broadcast";
 import { fbGet, fbPush, fbRemove, fbSet, fbUpdate, formatWhen, type StaffSession } from "@/lib/alpen/staff";
-import { currentLogin } from "@/lib/alpen/fb-auth";
+import { currentLogin, ensureIdToken } from "@/lib/alpen/fb-auth";
 import { autoSeason, SEASONS } from "@/lib/alpen/seasons";
 import { groupLiveNotices } from "@/lib/alpen/live-notices";
 import { liveStreamDestinations, normalizeStreamPlatforms, STREAM_PLATFORMS } from "@/lib/alpen/live-platforms";
 import { MascotView } from "@/components/site/mascot-art";
+import { SITE } from "@/lib/alpen/site";
 
 const CATS: NewsCategory[] = ["Update", "Regel", "Command", "Event", "Wartung", "Neu"];
 
@@ -178,6 +179,103 @@ function streamLink(raw: string) {
   return `https://${value.replace(/^(?:https?:\/\/)+/i, "").replace(/^\/+/, "")}`;
 }
 
+type StreamLiveStat = {
+  uid: string;
+  username: string;
+  liveCount: number;
+  isLive: boolean;
+  lastStartedAt: number | null;
+  lastEndedAt: number | null;
+  scheduledStartAt: number | null;
+  scheduledEndAt: number | null;
+};
+
+type StreamLiveAction =
+  | { action: "start"; endsAt?: number }
+  | { action: "stop" | "cancel" }
+  | { action: "schedule"; startsAt: number; endsAt?: number };
+
+function isStreamLiveStat(row: unknown): row is StreamLiveStat {
+  if (!row || typeof row !== "object" || Array.isArray(row)) return false;
+  const value = row as Record<string, unknown>;
+  return (
+    typeof value.uid === "string" &&
+    typeof value.username === "string" &&
+    typeof value.liveCount === "number" &&
+    Number.isSafeInteger(value.liveCount) &&
+    value.liveCount >= 0 &&
+    typeof value.isLive === "boolean" &&
+    (value.lastStartedAt === null ||
+      (typeof value.lastStartedAt === "number" && Number.isSafeInteger(value.lastStartedAt))) &&
+    (value.lastEndedAt === null ||
+      (typeof value.lastEndedAt === "number" && Number.isSafeInteger(value.lastEndedAt))) &&
+    (value.scheduledStartAt === null ||
+      (typeof value.scheduledStartAt === "number" && Number.isSafeInteger(value.scheduledStartAt))) &&
+    (value.scheduledEndAt === null ||
+      (typeof value.scheduledEndAt === "number" && Number.isSafeInteger(value.scheduledEndAt)))
+  );
+}
+
+async function requestStreamLive(
+  method: "GET" | "POST",
+  body?: StreamLiveAction,
+): Promise<{ streams: StreamLiveStat[]; liveCount?: number; isLive?: boolean; scheduledStartAt?: number | null }> {
+  const token = await ensureIdToken();
+  if (!token) throw new Error("Bitte melde dich erneut im Staff-Center an.");
+  const endpoint = new URL(
+    method === "GET" ? "/api/minecraft/live-stream/stats" : "/api/minecraft/live-stream",
+    SITE.panelControlApi,
+  );
+  const response = await fetch(endpoint, {
+    method,
+    headers: {
+      Authorization: `Bearer ${token}`,
+      ...(body ? { "Content-Type": "application/json" } : {}),
+      Accept: "application/json",
+    },
+    ...(body ? { body: JSON.stringify(body) } : {}),
+    cache: "no-store",
+    redirect: "error",
+    signal: AbortSignal.timeout(8000),
+  });
+  let payload: unknown;
+  try {
+    payload = await response.json();
+  } catch {
+    throw new Error(`Die Minecraft-Live-API lieferte eine ungültige Antwort (${response.status}).`);
+  }
+  if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
+    throw new Error("Die Minecraft-Live-API lieferte ungültige Daten.");
+  }
+  const data = payload as Record<string, unknown>;
+  if (!response.ok || data.ok !== true) {
+    throw new Error(typeof data.error === "string" ? data.error : `Live-Aktion fehlgeschlagen (${response.status}).`);
+  }
+  if (method === "GET") {
+    if (!Array.isArray(data.streams)) throw new Error("Die Live-Statistik enthält ungültige Einträge.");
+    const streams = data.streams.filter(isStreamLiveStat);
+    if (streams.length !== data.streams.length) throw new Error("Die Live-Statistik enthält ungültige Einträge.");
+    return { streams };
+  }
+  if (typeof data.liveCount !== "number" || !Number.isSafeInteger(data.liveCount) || data.liveCount < 0) {
+    throw new Error("Die Minecraft-Live-API lieferte keinen gültigen Live-Zähler.");
+  }
+  if (typeof data.isLive !== "boolean") throw new Error("Die Minecraft-Live-API lieferte keinen gültigen Live-Status.");
+  if (
+    data.scheduledStartAt !== null &&
+    data.scheduledStartAt !== undefined &&
+    (typeof data.scheduledStartAt !== "number" || !Number.isSafeInteger(data.scheduledStartAt))
+  ) {
+    throw new Error("Die Minecraft-Live-API lieferte keine gültige geplante Startzeit.");
+  }
+  return {
+    streams: [],
+    liveCount: data.liveCount,
+    isLive: data.isLive,
+    scheduledStartAt: data.scheduledStartAt as number | null | undefined,
+  };
+}
+
 export function StreamDesk({ user, note }: { user: StaffSession; note: (text: string) => void }) {
   const live = useFbValue<LiveStream>("live_streams/active");
   const [platforms, setPlatforms] = useState<string[]>(["twitch"]);
@@ -189,7 +287,22 @@ export function StreamDesk({ user, note }: { user: StaffSession; note: (text: st
   const [end, setEnd] = useState("");
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
-  const mine = !live?.uid || live.uid === user.uid || user.role === "owner";
+  const [liveCount, setLiveCount] = useState<number | null>(null);
+  const [statsError, setStatsError] = useState("");
+  const [clock, setClock] = useState(Date.now());
+  const scheduled = Boolean(live?.is_live && live.started_at && live.started_at > clock);
+  const onAir = Boolean(
+    live?.is_live &&
+    !scheduled &&
+    (!live.ends_at || live.ends_at > clock),
+  );
+  const mine = !live?.uid || live.uid === user.uid || Boolean(live?.ends_at && live.ends_at <= clock);
+  const occupiedByOther = Boolean(live?.is_live && !mine);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setClock(Date.now()), 15_000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   useEffect(() => {
     void fbGet<LiveStream>(`live_streams/profiles/${user.uid}`).then((row) => {
@@ -201,6 +314,27 @@ export function StreamDesk({ user, note }: { user: StaffSession; note: (text: st
       });
       if (row.streamer_name) setName(row.streamer_name);
     }).catch(() => {});
+  }, [user.uid]);
+
+  useEffect(() => {
+    let active = true;
+    const refresh = () => {
+      void requestStreamLive("GET")
+        .then(({ streams }) => {
+          if (!active) return;
+          setLiveCount(streams.find((row) => row.uid === user.uid)?.liveCount ?? 0);
+          setStatsError("");
+        })
+        .catch((error: unknown) => {
+          if (active) setStatsError(error instanceof Error ? error.message : "Live-Zähler konnte nicht geladen werden.");
+        });
+    };
+    refresh();
+    const timer = window.setInterval(refresh, 30_000);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
   }, [user.uid]);
 
   async function goLive(event: FormEvent) {
@@ -242,8 +376,26 @@ export function StreamDesk({ user, note }: { user: StaffSession; note: (text: st
       note(text);
       return;
     }
+    if (live?.is_live && live.uid !== uid) {
+      const text = "Ein anderer Stream ist gerade aktiv. Bitte warte, bis er beendet ist.";
+      setMsg({ ok: false, text });
+      note(text);
+      return;
+    }
     const started = when === "now" || !start ? Date.now() : new Date(start).getTime();
     const ends = end ? new Date(end).getTime() : 0;
+    if (when === "later" && (!Number.isSafeInteger(started) || started <= Date.now())) {
+      const text = "Bitte wähle für den geplanten Stream eine zukünftige Startzeit.";
+      setMsg({ ok: false, text });
+      note(text);
+      return;
+    }
+    if (end && (!Number.isSafeInteger(ends) || ends <= started)) {
+      const text = "Die Endzeit muss nach der Startzeit liegen.";
+      setMsg({ ok: false, text });
+      note(text);
+      return;
+    }
     const primaryPlatform = selectedPlatforms[0]!;
     const body: LiveStream = {
       streamer_name: name.trim() || user.username,
@@ -262,6 +414,31 @@ export function StreamDesk({ user, note }: { user: StaffSession; note: (text: st
     setMsg(null);
     try {
       await fbSet("live_streams/active", body);
+      let actionResult: { streams: StreamLiveStat[]; liveCount?: number };
+      try {
+        const action: StreamLiveAction = when === "later"
+          ? {
+            action: "schedule",
+            startsAt: started,
+            ...(ends > started ? { endsAt: ends } : {}),
+          }
+          : {
+            action: "start",
+            ...(ends > started ? { endsAt: ends } : {}),
+          };
+        actionResult = await requestStreamLive("POST", action);
+      } catch (actionError) {
+        try {
+          await fbSet("live_streams/active", { ...body, is_live: false });
+        } catch (rollbackError) {
+          const actionMessage = actionError instanceof Error ? actionError.message : "Minecraft-Live-Schaltung fehlgeschlagen.";
+          const rollbackMessage = rollbackError instanceof Error ? rollbackError.message : "Website-Status konnte nicht zurückgesetzt werden.";
+          throw new Error(`${actionMessage} Zusätzlich konnte der Website-Status nicht zurückgesetzt werden: ${rollbackMessage}`);
+        }
+        throw actionError;
+      }
+      setLiveCount(actionResult.liveCount ?? 0);
+      setStatsError("");
       await fbSet(`live_streams/profiles/${uid}`, {
         streamer_name: body.streamer_name,
         platform: body.platform,
@@ -270,7 +447,7 @@ export function StreamDesk({ user, note }: { user: StaffSession; note: (text: st
         platformLinks: body.platformLinks,
       }).catch(() => undefined);
       const self = await fbGet<{ notifyLive?: boolean }>(`staffUsers/${user.username}`).catch(() => null);
-      if (self?.notifyLive !== false) {
+      if (when === "now" && self?.notifyLive !== false) {
         await fbSet(`live_streams/notices/${uid}`, {
           by: user.username,
           name: body.streamer_name,
@@ -282,7 +459,9 @@ export function StreamDesk({ user, note }: { user: StaffSession; note: (text: st
           ts: Date.now(),
         }).catch(() => undefined);
       }
-      const text = "Du bist live. Der Hinweis steht jetzt auf der Startseite.";
+      const text = when === "later"
+        ? `Dein Stream ist für ${new Date(started).toLocaleString("de-CH")} geplant.`
+        : "Du bist live. Der Hinweis steht jetzt auf der Startseite.";
       setMsg({ ok: true, text });
       note(text);
     } catch (err) {
@@ -296,11 +475,24 @@ export function StreamDesk({ user, note }: { user: StaffSession; note: (text: st
 
   async function stopLive() {
     if (!live?.is_live) return;
+    const cancelSchedule = Boolean(live.started_at && live.started_at > Date.now());
     setBusy(true);
     setMsg(null);
     try {
       await fbSet("live_streams/active", { ...live, is_live: false, uid: live.uid });
-      const text = "Stream ist aus. Der Hinweis auf der Seite ist weg.";
+      try {
+        await requestStreamLive("POST", { action: cancelSchedule ? "cancel" : "stop" });
+      } catch (actionError) {
+        try {
+          await fbSet("live_streams/active", live);
+        } catch (rollbackError) {
+          const actionMessage = actionError instanceof Error ? actionError.message : "Minecraft-Live-Schaltung fehlgeschlagen.";
+          const rollbackMessage = rollbackError instanceof Error ? rollbackError.message : "Website-Status konnte nicht wiederhergestellt werden.";
+          throw new Error(`${actionMessage} Zusätzlich konnte der Website-Status nicht wiederhergestellt werden: ${rollbackMessage}`);
+        }
+        throw actionError;
+      }
+      const text = cancelSchedule ? "Der geplante Stream wurde abgebrochen." : "Stream ist aus. Der Hinweis auf der Seite ist weg.";
       setMsg({ ok: true, text });
       note(text);
     } catch (err) {
@@ -312,7 +504,6 @@ export function StreamDesk({ user, note }: { user: StaffSession; note: (text: st
     }
   }
 
-  const onAir = Boolean(live?.is_live);
   const selectedPlatforms = STREAM_PLATFORMS.filter(({ id }) => platforms.includes(id));
   const previewPlatforms = onAir
     ? liveStreamDestinations(live).map(({ label }) => label)
@@ -333,10 +524,14 @@ export function StreamDesk({ user, note }: { user: StaffSession; note: (text: st
             <p className="stream-kicker">CREATOR CONTROL</p>
             <h2 className="stream-hero-title">Mein Stream</h2>
             <p className="stream-hero-copy">Steuere deinen Live-Auftritt und sieh direkt, wie er auf der Website wirkt.</p>
+            <p className="mt-2 text-sm text-muted">
+              Live-Starts seit Erfassung: <strong>{liveCount === null ? "…" : liveCount}</strong>
+            </p>
+            {statsError ? <p className="mt-1 text-xs text-red-300" role="status">{statsError}</p> : null}
           </div>
           <span className={`stream-status-badge${onAir ? " is-on" : " is-off"}`} aria-live="polite">
             <i className="live-dot" aria-hidden="true" />
-            {onAir ? "LIVE" : "OFFLINE"}
+            {onAir ? "LIVE" : scheduled ? "GEPLANT" : "OFFLINE"}
           </span>
         </header>
 
@@ -348,19 +543,19 @@ export function StreamDesk({ user, note }: { user: StaffSession; note: (text: st
               <p className="stream-control-subtitle">Ein Zug startet oder beendet deinen Stream.</p>
             </div>
             <span className={`stream-control-state${busy ? " is-busy" : onAir ? " is-on" : ""}`}>
-              {busy ? "SPEICHERT" : onAir ? "AKTIV" : "BEREIT"}
+              {busy ? "SPEICHERT" : onAir ? "AKTIV" : scheduled ? "GEPLANT" : "BEREIT"}
             </span>
           </div>
           <button
             type="button"
             className="stream-hook"
-            data-on={onAir ? "1" : "0"}
+            data-on={onAir || scheduled ? "1" : "0"}
             role="switch"
-            aria-checked={onAir}
-            aria-label={onAir ? "Stream beenden" : "Stream jetzt starten"}
-            disabled={busy || (onAir && !mine)}
+            aria-checked={onAir || scheduled}
+            aria-label={scheduled ? "Geplanten Stream abbrechen" : onAir ? "Stream beenden" : "Stream jetzt starten"}
+            disabled={busy || occupiedByOther}
             onClick={() => {
-              if (onAir) void stopLive();
+              if (onAir || scheduled) void stopLive();
               else {
                 const form = document.getElementById("stream-form");
                 if (form instanceof HTMLFormElement) form.requestSubmit();
@@ -372,16 +567,24 @@ export function StreamDesk({ user, note }: { user: StaffSession; note: (text: st
               <span className="stream-hook-track-label">{onAir ? "LIVE" : "GO"}</span>
             </span>
             <span className="stream-hook-copy">
-              <strong>{busy ? "Einen Moment …" : onAir ? "Du bist live" : "Bereit zum Livegehen"}</strong>
-              <span>{onAir ? "Nach links schieben, um zu beenden" : "Nach rechts schieben, um live zu gehen"}</span>
+              <strong>{busy ? "Einen Moment …" : onAir ? "Du bist live" : scheduled ? "Stream ist geplant" : "Bereit zum Livegehen"}</strong>
+              <span>
+                {scheduled
+                  ? `Startet am ${new Date(live?.started_at || 0).toLocaleString("de-CH")} · zum Abbrechen schieben`
+                  : onAir
+                    ? "Nach links schieben, um zu beenden"
+                    : "Nach rechts schieben, um live zu gehen"}
+              </span>
             </span>
           </button>
           <p className="stream-control-hint">
-            {onAir && !mine
-              ? `${live?.streamer_name || "Ein Teammitglied"} ist live. Nur diese Person oder der Owner kann den Stream beenden.`
+            {live?.is_live && !mine
+              ? `${live?.streamer_name || "Ein Teammitglied"} ${scheduled ? "hat einen Stream geplant" : "ist live"}.`
               : busy
                 ? "Deine Änderung wird gespeichert."
-                : onAir
+                : scheduled
+                  ? "Die Minecraft-Ankündigung und der Live-Rang werden automatisch zur geplanten Startzeit gesetzt."
+                  : onAir
                   ? "Dein Live-Hinweis ist aktuell auf der Website sichtbar."
                   : "Deine Angaben kannst du unten vorbereiten. Live geht es erst mit dem Schalter."}
           </p>
@@ -513,7 +716,7 @@ export function StreamDesk({ user, note }: { user: StaffSession; note: (text: st
 
         <footer className="stream-form-footer">
           <p>{onAir ? "Deine Änderungen werden direkt für den Stream übernommen." : "Du kannst den Stream auch mit dem Schalter oben starten."}</p>
-          <button className="btn-brand stream-submit" type="submit" disabled={busy || (onAir && !mine)}>
+          <button className="btn-brand stream-submit" type="submit" disabled={busy || occupiedByOther}>
             {busy ? "Wird gespeichert …" : onAir ? "Stream-Details aktualisieren" : "Jetzt live gehen"}
           </button>
         </footer>
@@ -525,7 +728,29 @@ export function StreamDesk({ user, note }: { user: StaffSession; note: (text: st
 export function LiveNotices({ note }: { note: (text: string) => void }) {
   const rows = useFbValue<Record<string, { by?: string; name?: string; title?: string; ts?: number }>>("live_streams/notices");
   const list = groupLiveNotices(rows).slice(0, 5);
-  if (!list.length) return null;
+  const [streamStats, setStreamStats] = useState<StreamLiveStat[]>([]);
+  const [statsError, setStatsError] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    const refresh = () => {
+      void requestStreamLive("GET")
+        .then(({ streams }) => {
+          if (!active) return;
+          setStreamStats(streams);
+          setStatsError("");
+        })
+        .catch((error: unknown) => {
+          if (active) setStatsError(error instanceof Error ? error.message : "Live-Statistik konnte nicht geladen werden.");
+        });
+    };
+    refresh();
+    const timer = window.setInterval(refresh, 30_000);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
+  }, []);
 
   async function removeNotice(ids: string[]) {
     try {
@@ -538,6 +763,25 @@ export function LiveNotices({ note }: { note: (text: string) => void }) {
 
   return (
     <div className="mt-4 space-y-2">
+      {statsError ? <p className="rounded-md border border-red-500/60 px-3 py-2 text-sm text-red-200" role="alert">{statsError}</p> : null}
+      {streamStats.length ? (
+        <section className="rounded-md border border-line p-3" aria-label="Live-Starts der Streamer">
+          <h2 className="mb-2 text-sm font-semibold">Streamer-Live-Starts seit Erfassung</h2>
+          <ul className="space-y-1">
+            {streamStats.map((stream) => (
+              <li key={stream.uid} className="flex flex-wrap items-center justify-between gap-2 text-sm">
+                <span>
+                  {stream.username}
+                  {stream.isLive ? " · LIVE" : stream.scheduledStartAt ? " · GEPLANT" : ""}
+                </span>
+                <span className="text-muted">
+                  {stream.liveCount}×{stream.lastStartedAt ? ` · zuletzt ${formatWhen(stream.lastStartedAt)}` : ""}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
       {list.map(({ key, ids, item }) => (
         <p key={key} className="flex items-center gap-2 rounded-md border border-line px-3 py-2 text-sm">
           <span className="min-w-0 flex-1">{item.name || item.by} ist live{item.title ? `: ${item.title}` : ""} · {formatWhen(item.ts)}</span>

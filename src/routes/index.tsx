@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ArrowRight, BookOpen, Compass, Map, Mic, Shield, Sparkles, Users } from "lucide-react";
+import { ArrowRight, BookOpen, ChevronDown, Compass, Map, Mic, Shield, Sparkles, Users } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { DiscordLink, Shell, TikTokLink } from "@/components/site/shell";
 import { ModrinthLink } from "@/components/site/guide/mods";
@@ -111,7 +111,6 @@ function SeasonBadge() {
 function Home() {
   const hero = useHeroParallax();
   const sky = useSky();
-  const [statsOpen, setStatsOpen] = useState(false);
   return (
     <Shell>
       <section className="hero-sky home-hero relative overflow-hidden border-b border-line" data-sky={sky || undefined}>
@@ -162,9 +161,13 @@ function Home() {
             <StatusCard compact />
           </div>
         </div>
+        <a className="home-scroll-cue" href="#home-about" aria-label="Weiter zum nächsten Abschnitt">
+          <span>Weiter entdecken</span>
+          <ChevronDown className="size-4" aria-hidden="true" />
+        </a>
       </section>
 
-      <section className="shell py-14 md:py-16">
+      <section id="home-about" className="shell scroll-mt-24 py-14 md:py-16">
         <div className="max-w-2xl">
           <p className="kicker">Über AlpenSMP</p>
           <h2 className="display mt-3 text-3xl md:text-4xl">Einfach Minecraft spielen – fair und gemeinsam.</h2>
@@ -245,21 +248,24 @@ function Home() {
 
       <section className="border-y border-line bg-bg-raised py-12 md:py-14">
         <div className="shell">
-          <div className="flex flex-wrap items-end justify-between gap-4">
-            <div>
-              <p className="kicker">Live vom Server</p>
-              <h2 className="display mt-3 text-3xl md:text-4xl">AlpenSMP gerade jetzt</h2>
-              <p className="mt-2 text-sm text-muted">Spielerzahlen und Community-Statistiken.</p>
-            </div>
-            <details className="home-stats-disclosure" open={statsOpen} onToggle={(event) => setStatsOpen(event.currentTarget.open)}>
-              <summary>{statsOpen ? "Statistiken ausblenden" : "Statistiken anzeigen"}</summary>
-              {statsOpen ? (
-                <div className="mt-5 space-y-4">
-                  <StatStrip />
-                  <PlayerChart />
-                  <PlayerLeaderboards />
-                </div>
-              ) : null}
+          <div className="mb-6">
+            <p className="kicker">Live vom Server</p>
+            <h2 className="display mt-3 text-3xl md:text-4xl">AlpenSMP gerade jetzt</h2>
+            <p className="mt-2 text-sm text-muted">Spielerzahlen und Community-Statistiken.</p>
+          </div>
+          <div className="space-y-4">
+            <StatStrip />
+            <PlayerChart />
+            <details className="home-rankings-disclosure">
+              <summary>
+                <span>
+                  <strong>Spieler-Ranglisten</strong>
+                  <small>Top-Spieler nach Spielzeit, Kills und Toden</small>
+                </span>
+              </summary>
+              <div className="home-rankings-content">
+                <PlayerLeaderboards />
+              </div>
             </details>
           </div>
         </div>

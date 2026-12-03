@@ -1,5 +1,6 @@
 import { SITE } from "@/lib/alpen/site";
 import { asRole } from "@/lib/alpen/roles";
+import { staffInactivityThreshold } from "@/lib/alpen/staff-inactivity";
 import {
   changeOwnPassword,
   clearFirebaseLogin,
@@ -33,6 +34,7 @@ import {
   normalizeStaffEmail,
   normalizeRecoveryEmail,
   requiresPersonalStaffEmail,
+  staffAccountLookup,
   temporaryStaffPassword,
 } from "./staff-account-flow.ts";
 import { captureStaffLoginSideEffect } from "./staff-login-audit.ts";
@@ -201,11 +203,11 @@ async function firebaseRaw(path: string, method: string, body?: unknown, query?:
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   if (!res.ok) {
-    if (!token || res.status === 401)
+    if (!token)
       throw new Error("Bitte neu anmelden. Die Sitzung ist abgelaufen.");
-    if (res.status === 403)
+    if (res.status === 401 || res.status === 403)
       throw new Error(
-        `Firebase blockt ${method} ${path}. Regeln sind noch nicht die neuen, oder dieser Login ist nicht als Owner-UID gespeichert.`,
+        `Firebase blockt ${method} ${path}. Bitte prüfe die Regeln und die Rollenberechtigung dieses Staff-Kontos.`,
       );
     throw new Error("Speichern fehlgeschlagen");
   }
@@ -473,9 +475,7 @@ export function freshStamp(ts?: number, updatedAt?: number) {
 }
 
 export function lateDays(value: unknown) {
-  const n = Number(value);
-  if (!Number.isFinite(n)) return 3;
-  return Math.min(30, Math.max(1, Math.round(n)));
+  return staffInactivityThreshold(value);
 }
 
 export function staffLoginId(value: string) {
@@ -567,12 +567,19 @@ export async function completeFirstStaffPasswordSetup(
 export async function syncStaffDirectory(actor: Pick<StaffSession, "role">) {
   if (actor.role !== "owner") throw new Error("Nur der Owner darf das Teamverzeichnis synchronisieren.");
   const [users, directory] = await Promise.all([
-    fbGet<Record<string, { role?: string; disabled?: boolean; lateDays?: number }>>("staffUsers"),
+    fbGet<Record<string, { uid?: string; role?: string; disabled?: boolean; lateDays?: number }>>("staffUsers"),
     fbGet<Record<string, StaffProfile>>("staffDirectory"),
   ]);
   const rows = entries(users);
-  await Promise.all(
-    rows.map(([username, item]) =>
+  const activeNames = new Set(
+    rows.filter(([, item]) => Boolean(item.uid)).map(([username]) => staffName(username)),
+  );
+  const protectedDirectoryNames = new Set(["mo", "einfachnico"]);
+  const orphanedNames = entries(directory)
+    .map(([username]) => staffName(username))
+    .filter((username) => !activeNames.has(username) && !protectedDirectoryNames.has(username));
+  await Promise.all([
+    ...rows.map(([username, item]) =>
       writeStaffDirectory(
         username,
         {
@@ -583,8 +590,9 @@ export async function syncStaffDirectory(actor: Pick<StaffSession, "role">) {
         directory?.[staffName(username)] ?? null,
       ),
     ),
-  );
-  return rows.length;
+    ...orphanedNames.map((username) => fbRemove(`staffDirectory/${username}`)),
+  ]);
+  return { synced: rows.length, removed: orphanedNames.length };
 }
 
 export async function saveStaffProfile(
@@ -627,11 +635,25 @@ export async function createStaffAccount(input: {
   const token = await ensureIdToken();
   if (!token) throw new Error("Bitte neu anmelden. Die Sitzung ist abgelaufen.");
   const keep = window.sessionStorage.getItem("alpen-fb-token");
+  const lookup = staffAccountLookup(input.actorRole, name);
   let created: Awaited<ReturnType<typeof createFirebaseUser>> | null = null;
   let accountLinked = false;
+  let mappingCreated = false;
+  let accountCreated = false;
   let directoryWriteAttempted = false;
+  let builderDirectoryProfile: StaffProfile | null | undefined;
   try {
-    const existing = await fbGet<{ uid?: string }>(`staffUsers/${name}`);
+    let existing: { uid?: string } | null | undefined;
+    if (lookup.kind === "builder-query") {
+      const [builderUsers, builderDirectory] = await Promise.all([
+        fbGet<Record<string, { uid?: string }>>("staffUsers", lookup.query),
+        fbGet<Record<string, StaffProfile>>("staffDirectory", lookup.query),
+      ]);
+      existing = builderUsers?.[lookup.username];
+      builderDirectoryProfile = builderDirectory?.[lookup.username] ?? null;
+    } else {
+      existing = await fbGet<{ uid?: string }>(lookup.path);
+    }
     if (existing) throw new Error("Existiert schon");
     created = await createFirebaseUser(email, setupCode);
     if (keep) window.sessionStorage.setItem("alpen-fb-token", keep);
@@ -641,6 +663,7 @@ export async function createStaffAccount(input: {
       role,
       disabled: false,
     });
+    mappingCreated = true;
     await fbSet(`staffUsers/${name}`, {
       role,
       email,
@@ -650,12 +673,13 @@ export async function createStaffAccount(input: {
       createdAt: Date.now(),
       createdBy: input.createdBy,
     });
-    directoryWriteAttempted = true;
+    accountCreated = true;
     await writeStaffDirectory(name, {
       role,
       disabled: false,
       lateDays: 3,
-    });
+    }, builderDirectoryProfile);
+    directoryWriteAttempted = true;
     await fbRemove(`staffGate/${name}`);
     if (inviteEmail) {
       await setupStaffEmail({
@@ -672,24 +696,32 @@ export async function createStaffAccount(input: {
     if (message === "Existiert schon") throw new Error(message);
     const cleanupErrors: string[] = [];
     if (created) {
-      try {
-        await fbRemove(`staffUsers/${name}`);
-      } catch (cleanupError) {
-        cleanupErrors.push(cleanupError instanceof Error ? cleanupError.message : "Teamkonto");
-      }
       if (directoryWriteAttempted) {
         try {
-          await writeStaffDirectory(name, { role, disabled: true, lateDays: 3 });
+          await writeStaffDirectory(
+            name,
+            { role, disabled: true, lateDays: 3 },
+            builderDirectoryProfile,
+          );
         } catch (cleanupError) {
           cleanupErrors.push(cleanupError instanceof Error ? cleanupError.message : "Teamverzeichnis");
         }
       }
-      try {
-        await fbRemove(`staffByUid/${created.uid}`);
-      } catch (cleanupError) {
-        cleanupErrors.push(
-          cleanupError instanceof Error ? cleanupError.message : "UID-Verknüpfung",
-        );
+      if (mappingCreated && accountCreated) {
+        try {
+          await fbUpdate(`staffByUid/${created.uid}`, { disabled: true, removed: true });
+        } catch (cleanupError) {
+          cleanupErrors.push(
+            cleanupError instanceof Error ? cleanupError.message : "UID-Verknüpfung",
+          );
+        }
+      }
+      if (accountCreated) {
+        try {
+          await fbRemove(`staffUsers/${name}`);
+        } catch (cleanupError) {
+          cleanupErrors.push(cleanupError instanceof Error ? cleanupError.message : "Teamkonto");
+        }
       }
       try {
         await deleteFirebaseUser(created.idToken);
@@ -864,11 +896,16 @@ export async function verifyMinecraftNamePlayed(name: string) {
   if (result.ok !== true || typeof result.verified !== "boolean" || typeof result.indexed !== "boolean") {
     throw new Error("Das Panel hat eine ungültige Prüfantwort geliefert.");
   }
-  if (!result.verified) return null;
+  if (!result.verified) {
+    const suggestions = Array.isArray(result.suggestions)
+      ? result.suggestions.filter(isValidMinecraftUsername).slice(0, 5)
+      : [];
+    return { verified: false as const, suggestions };
+  }
   if (!isValidMinecraftUsername(result.canonicalName)) {
     throw new Error("Das Panel hat keinen gültigen verifizierten Minecraft-Namen geliefert.");
   }
-  return { canonicalName: result.canonicalName, indexed: result.indexed };
+  return { verified: true as const, canonicalName: result.canonicalName, indexed: result.indexed };
 }
 
 export async function resetStaffPassword(username: string, actor: string, actorRole: string) {
@@ -934,6 +971,7 @@ export async function removeStaffAccount(username: string, actor: string, actorR
   await fbRemove(`staffGate/${name}`);
   await fbUpdate(`staffByUid/${row.uid}`, { disabled: true, removed: true });
   await fbRemove(`staffUsers/${name}`);
+  if (actorRole === "owner") await fbRemove(`staffDirectory/${name}`);
   const authWarning = `Das Firebase-Login ${internalStaffEmail(name)} bleibt bestehen. Wenn du denselben Namen erneut anlegst, muss der Owner dieses Login vorher manuell in Firebase Authentication löschen.`;
   try {
     await logStaff(actor, "Account gelöscht", name, name);
@@ -1038,6 +1076,7 @@ export async function loginStaff(
     }
     const acceptedAt = Date.now();
     try {
+      await fbRemove(`staffUsers/${username}/worldActivityConsent`);
       await fbSet(`staffUsers/${username}/activityConsent`, {
         version: STAFF_ACTIVITY_CONSENT_VERSION,
         acceptedAt,
@@ -1046,7 +1085,7 @@ export async function loginStaff(
     } catch (error) {
       const detail = error instanceof Error ? ` (${error.message})` : "";
       throw new Error(
-        `Minecraft-Name konnte nicht gespeichert werden. Bitte prüfe die Serverprüfung und die aktuellen Firebase-Regeln; der Owner kann den Nachweisindex über die Aktivitätsstatistik aktualisieren.${detail}`,
+        `Die Aktivitätsfreigabe konnte nicht sicher gespeichert werden. Bitte prüfe die Serverprüfung und die aktuellen Firebase-Regeln; der Owner kann den Nachweisindex über die Aktivitätsstatistik aktualisieren.${detail}`,
       );
     }
   }
@@ -1074,6 +1113,7 @@ export async function loginStaff(
     await captureStaffLoginSideEffect(
       () => logStaff(username, "Login"),
       "Das Staff-Audit-Protokoll ist derzeit nicht erreichbar.",
+      11_500,
     ),
   ].filter((warning): warning is string => Boolean(warning));
   return {

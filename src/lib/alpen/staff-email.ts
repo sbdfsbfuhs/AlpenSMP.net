@@ -18,6 +18,11 @@ const staffSetupInput = z.object({
   rollbackOnSendFailure: z.boolean().optional(),
 });
 
+const inactivityReminderInput = z.object({
+  idToken: z.string().min(20).max(8192),
+  username: z.string().regex(/^[a-z0-9._-]{2,24}$/i),
+});
+
 const requestPasswordResetServer = createServerFn({ method: "POST" })
   .validator((input: unknown) => passwordResetInput.parse(input))
   .handler(async ({ data }) => {
@@ -47,6 +52,16 @@ const setupStaffEmailServer = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+const sendStaffInactivityReminderServer = createServerFn({ method: "POST" })
+  .validator((input: unknown) => inactivityReminderInput.parse(input))
+  .handler(async ({ data }) => {
+    const { assertSameSiteRequest } = await import("@/lib/auth/isolation.server");
+    assertSameSiteRequest();
+    const { sendStaffInactivityReminder } = await import("./staff-email.server");
+    await sendStaffInactivityReminder(data);
+    return { ok: true };
+  });
+
 export function requestStaffPasswordReset(email: string) {
   return requestPasswordResetServer({ data: { email } });
 }
@@ -66,4 +81,11 @@ export function requestStaffEmailVerification(input: {
   newEmail: string;
 }) {
   return requestEmailVerificationServer({ data: input });
+}
+
+export function requestStaffInactivityReminder(input: {
+  idToken: string;
+  username: string;
+}) {
+  return sendStaffInactivityReminderServer({ data: input });
 }

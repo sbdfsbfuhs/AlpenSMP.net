@@ -11,11 +11,18 @@ test("builder access is limited to absence calendar, account settings, and build
   }
 });
 
-test("buildmanager can manage Builder accounts without gaining wider staff areas", () => {
-  for (const area of ["absence", "settings", "roles", "chat", "builderChat"] as const) {
+test("buildmanager can manage Builder accounts and view scoped roster without wider staff areas", () => {
+  for (const area of ["absence", "settings", "roles", "roster", "chat", "builderChat"] as const) {
     assert.equal(can("buildmanager", area), true);
   }
-  for (const area of ["moderation", "tasks", "roster", "guide", "search", "website"] as const) {
+  for (const area of ["moderation", "tasks", "guide", "search", "website"] as const) {
     assert.equal(can("buildmanager", area), false);
   }
+});
+
+test("streamers can access their own account settings as well as their stream tools", () => {
+  assert.equal(can("streamer", "stream"), true);
+  assert.equal(can("streamer", "settings"), true);
+  assert.equal(can("streamer", "roles"), false);
+  assert.equal(can("streamer", "builderChat"), false);
 });

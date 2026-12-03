@@ -574,21 +574,19 @@ export function PlayerChart() {
                     type="number"
                     scale="time"
                     domain={["dataMin", "dataMax"]}
-                    tickFormatter={(value: number) =>
-                      new Date(value).toLocaleString("de-CH", {
-                        day: "2-digit",
-                        month: "2-digit",
-                        hour: "2-digit",
-                        minute: "2-digit",
-                      })
-                    }
-                    tick={{ fill: "var(--color-muted)", fontSize: 14 }}
+                    tickFormatter={(value: number) => {
+                      const date = new Date(value);
+                      return range === "7d"
+                        ? date.toLocaleDateString("de-CH", { day: "2-digit", month: "2-digit" })
+                        : date.toLocaleTimeString("de-CH", { hour: "2-digit", minute: "2-digit" });
+                    }}
+                    tick={{ fill: "var(--color-muted)", fontSize: 12 }}
                     tickLine={{ stroke: "var(--color-muted)" }}
                     axisLine={{ stroke: "var(--color-line)" }}
-                    tickCount={6}
-                    minTickGap={28}
-                    tickMargin={10}
-                    height={46}
+                    tickCount={range === "7d" ? 7 : 6}
+                    minTickGap={24}
+                    tickMargin={8}
+                    height={36}
                   />
                   <YAxis
                     allowDecimals={false}

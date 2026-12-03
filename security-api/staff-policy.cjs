@@ -27,6 +27,29 @@ function filterBuilderAbsences(value, usernames) {
   return filterBuilderEntries(value, usernames, ["by"]);
 }
 
+function canReadAbsence(role, username, absenceOwner) {
+  return role === "buildmanager" || (role === "builder" && username === absenceOwner);
+}
+
+function filterStaffActivityProfiles(profiles, role, username) {
+  if (!profiles || typeof profiles !== "object" || Array.isArray(profiles)) return {};
+  if (role !== "owner" && role !== "buildmanager") return {};
+  return Object.fromEntries(
+    Object.entries(profiles).filter(([name, profile]) =>
+      profile !== null &&
+      typeof profile === "object" &&
+      !Array.isArray(profile) &&
+      profile.disabled !== true &&
+      STAFF_ROLES.has(profile.role) &&
+      (
+        role === "owner" ||
+        (name === username && profile.role === "buildmanager") ||
+        profile.role === "builder"
+      ),
+    ),
+  );
+}
+
 function isActiveStaffIdentity(mapping, profile, uid) {
   return (
     mapping !== null &&
@@ -53,7 +76,9 @@ function isActiveStaffIdentity(mapping, profile, uid) {
 
 module.exports = {
   canAccessStaffLog,
+  canReadAbsence,
   filterBuilderAbsences,
   filterBuilderStaffLog,
+  filterStaffActivityProfiles,
   isActiveStaffIdentity,
 };

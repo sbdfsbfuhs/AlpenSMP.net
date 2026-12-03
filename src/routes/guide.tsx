@@ -1,5 +1,17 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
+import {
+  ArrowUpRight,
+  Check,
+  Compass,
+  Headphones,
+  Search,
+  Server,
+  ShieldCheck,
+  Sparkles,
+  UsersRound,
+  type LucideIcon,
+} from "lucide-react";
 import { PlayerCommands } from "@/components/site/commands";
 import { SiteMascot } from "@/components/site/assistant";
 import { ModsGuide } from "@/components/site/guide/mods";
@@ -22,6 +34,14 @@ export const Route = createFileRoute("/guide")({
 });
 
 type Section = "alpen" | "basics" | "mods" | "commands";
+
+const CHAPTER_PRESENTATION: Record<string, { label: string; icon: LucideIcon }> = {
+  "alpen-willkommen": { label: "Der Server", icon: Sparkles },
+  "alpen-join": { label: "Schnell verbinden", icon: Server },
+  "alpen-regeln": { label: "Fair zusammen spielen", icon: ShieldCheck },
+  "alpen-voice": { label: "Optionaler Voice Chat", icon: Headphones },
+  "alpen-teams": { label: "Gemeinsam unterwegs", icon: UsersRound },
+};
 
 function GuidePage() {
   const [section, setSection] = useState<Section>("alpen");
@@ -100,10 +120,20 @@ function GuidePage() {
         <GuideTabs section={section} onPick={pickSection} />
         {section === "alpen" ? (
           <>
+            <div className="mb-7 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+              <div className="max-w-2xl">
+                <p className="kicker">AlpenSMP · Schnellstart</p>
+                <h2 className="display mt-2 text-3xl">In wenigen Schritten startklar</h2>
+                <p className="mt-2 text-sm leading-relaxed text-muted">
+                  Adresse, Version und die wichtigsten Infos – kurz erklärt, damit du schnell ins Spiel kommst.
+                </p>
+              </div>
+              <span className="chip-note shrink-0">Java &amp; Bedrock</span>
+            </div>
             {topics.length ? (
-              <div className="mb-10 space-y-3">
+              <div className="mb-8 grid gap-3 md:grid-cols-2">
                 {topics.map((topic) => (
-                  <article key={topic.title} className="card p-5">
+                  <article key={topic.title} className="card card-still p-5">
                     <p className="text-xs text-faint">{topic.category}</p>
                     <h2 className="text-xl font-semibold">{topic.title}</h2>
                     <p className="mt-2 text-sm text-muted">{topic.description}</p>
@@ -113,21 +143,39 @@ function GuidePage() {
                 ))}
               </div>
             ) : null}
-            <div className="flex flex-col gap-3 sm:flex-row">
-              <input
-                className="field"
-                type="search"
-                placeholder="Thema auf AlpenSMP suchen"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-              />
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+              <label className="grid w-full max-w-xl gap-2 text-sm font-semibold">
+                <span>Guide durchsuchen</span>
+                <span className="relative">
+                  <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-faint" aria-hidden="true" />
+                  <input
+                    id="guide-search"
+                    className="field pl-10"
+                    type="search"
+                    placeholder="Zum Beispiel: Server-IP, Regeln oder Teams"
+                    value={query}
+                    onChange={(e) => setQuery(e.target.value)}
+                  />
+                </span>
+              </label>
+              <p aria-live="polite" className="text-sm text-faint">
+                {chapters.length} {chapters.length === 1 ? "Thema" : "Themen"}
+              </p>
             </div>
-            <p className="mt-4 text-sm text-faint">{chapters.length} Kapitel · AlpenSMP</p>
-            <div className="mt-6 space-y-4">
+            <div className="mt-5 grid gap-4 md:grid-cols-2">
               {chapters.map((chapter, index) => (
                 <Chapter key={chapter.id} chapter={chapter} index={index + 1} total={chapters.length} />
               ))}
-              {!chapters.length ? <p className="text-muted">Nichts dazu gefunden. Versuch ein anderes Wort.</p> : null}
+              {!chapters.length ? (
+                <div className="card card-still col-span-full p-7 text-center sm:p-9">
+                  <Search className="mx-auto size-6 text-brand" aria-hidden="true" />
+                  <h3 className="mt-3 text-lg font-semibold">Kein passendes Thema gefunden</h3>
+                  <p className="mt-1 text-sm text-muted">Versuch einen anderen Suchbegriff oder setz die Suche zurück.</p>
+                  <button type="button" className="btn-ghost mx-auto mt-4" onClick={() => setQuery("")}>
+                    Suche zurücksetzen
+                  </button>
+                </div>
+              ) : null}
             </div>
           </>
         ) : null}
@@ -179,22 +227,49 @@ function GuideTabs({ section, onPick }: { section: Section; onPick: (section: Se
 }
 
 function Chapter({ chapter, index, total }: { chapter: GuideChapter; index: number; total: number }) {
+  const presentation = CHAPTER_PRESENTATION[chapter.id] ?? { label: "Guide", icon: Compass };
+  const Icon = presentation.icon;
   return (
-    <article id={chapter.id} className="card cmd-in scroll-mt-24 p-6" style={{ animationDelay: `${index * 40}ms` }}>
-      <p className="text-xs text-faint">
-        {index} / {total}
-      </p>
-      <h2 className="mt-2 text-2xl font-semibold">{chapter.title}</h2>
-      <p className="mt-1 text-muted">{chapter.description}</p>
-      <ul className="mt-4 space-y-2 text-sm text-muted">
+    <article
+      id={chapter.id}
+      aria-labelledby={`${chapter.id}-title`}
+      className="card group flex scroll-mt-24 flex-col overflow-hidden p-0"
+      style={{ transitionDelay: `${Math.min(index - 1, 4) * 80}ms` }}
+    >
+      <header className="flex items-start gap-4 border-b border-line p-5 sm:p-6">
+        <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-brand/15 text-brand">
+          <Icon className="size-5 transition-transform duration-300 group-hover:scale-110 group-hover:rotate-6" aria-hidden="true" />
+        </span>
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center justify-between gap-3">
+            <p className="kicker">{presentation.label}</p>
+            <span className="shrink-0 rounded-full border border-line px-2.5 py-1 text-xs tabular-nums text-faint">
+              {String(index).padStart(2, "0")} / {String(total).padStart(2, "0")}
+            </span>
+          </div>
+          <h2 id={`${chapter.id}-title`} className="mt-2 text-xl font-semibold sm:text-2xl">
+            {chapter.title}
+          </h2>
+          <p className="mt-1 text-sm leading-relaxed text-muted">{chapter.description}</p>
+        </div>
+      </header>
+      <ul className="grid flex-1 content-start gap-2.5 p-5 sm:p-6">
         {chapter.blocks.map((block) => (
-          <li key={block}>{block}</li>
+          <li key={block} className="flex items-start gap-3 rounded-lg border border-line/70 bg-bg/40 p-3.5 text-sm leading-relaxed text-muted">
+            <span className="mt-0.5 grid size-5 shrink-0 place-items-center rounded-full bg-brand/15 text-brand">
+              <Check className="size-3.5" aria-hidden="true" />
+            </span>
+            <span>{block}</span>
+          </li>
         ))}
       </ul>
       {chapter.id === "alpen-regeln" ? (
-        <Link to="/regeln" className="btn-ghost mt-5 inline-flex">
-          Offizielles Regelwerk öffnen
-        </Link>
+        <footer className="border-t border-line p-5 sm:px-6">
+          <Link to="/regeln" className="btn-ghost inline-flex items-center gap-2">
+            Verbindliches Regelwerk lesen
+            <ArrowUpRight className="size-4" aria-hidden="true" />
+          </Link>
+        </footer>
       ) : null}
     </article>
   );

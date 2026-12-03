@@ -12,8 +12,14 @@ export async function captureStaffLoginSideEffect(
       }),
     ]);
     return undefined;
-  } catch {
-    return warning;
+  } catch (error) {
+    const detail =
+      error instanceof Error
+        ? error.message === "side effect timeout"
+          ? "Zeitüberschreitung"
+          : error.message
+        : "Unbekannter Fehler";
+    return `${warning} (${detail})`;
   } finally {
     if (timer) clearTimeout(timer);
   }

@@ -9,7 +9,7 @@ export const Route = createFileRoute("/prefix")({
   head: () => ({
     meta: [
       { title: "Team erstellen · AlpenSMP" },
-      { name: "description", content: "Erstelle dein Team mit /team create und gestalte anschliessend den farbigen Team-Prefix mit Vorschau und fertigen Befehlen." },
+      { name: "description", content: "Erstelle dein Team, wähle einen farbigen Prefix und kopiere die Befehle direkt für Minecraft." },
     ],
   }),
   component: PrefixPage,
@@ -53,17 +53,21 @@ function PrefixPage() {
     <Shell>
       <PageHero
         kicker="Ingame"
-        title="Wie erstelle ich ein Team auf dem Server?"
-        lede="Lege zuerst dein Team an. Danach kannst du einen farbigen Prefix gestalten – mit Vorschau und fertigen Befehlen zum Kopieren."
+        title="Team erstellen & Prefix färben"
+        lede="Wähle Namen und Farbe. Die fertigen Befehle kannst du direkt kopieren und in Minecraft einfügen."
       />
       <div className="shell py-12">
+        <p className="mb-6 rounded-xl border border-brand/30 bg-brand/10 px-4 py-3 text-sm text-fg">
+          <strong>So geht’s:</strong> Befehl kopieren → Minecraft-Chat öffnen → einfügen → Enter.
+          {" "}<span className="text-muted">Am PC: Chat mit T öffnen und mit Strg+V einfügen.</span>
+        </p>
         <section className="card card-still p-5">
           <p className="kicker">Schritt 1</p>
-          <h2 className="mt-2 text-lg font-semibold">Team anlegen</h2>
+          <h2 className="mt-2 text-lg font-semibold">Team erstellen</h2>
           <p className="mt-2 text-sm text-muted">
-            Wähle einen Namen mit 3 bis 10 Buchstaben (a bis z). Keine Leerzeichen oder Farbcodes. Gesperrt sind {TEAM_BLOCKED.join(", ")}. Ein Team ist kostenlos und kann höchstens 20 Mitglieder haben.
+            3–10 Buchstaben, keine Leerzeichen. Reserviert: {TEAM_BLOCKED.join(", ")}.
           </p>
-          <label className="mt-4 block text-sm font-medium" htmlFor="team-name">Dein Teamname</label>
+          <label className="mt-4 block text-sm font-medium" htmlFor="team-name">Teamname</label>
           <input
             id="team-name"
             className="field mt-2"
@@ -79,15 +83,15 @@ function PrefixPage() {
           </p>
           {createOk ? (
             <div className="mt-3">
-              <CopyIp value={`/team create ${cleanTeamName}`} label="Team anlegen kopieren" />
+              <CopyIp value={`/team create ${cleanTeamName}`} label="Team-Befehl kopieren" />
             </div>
           ) : null}
         </section>
         <div className="mt-6 grid gap-6 lg:grid-cols-[1fr_0.9fr]">
         <section className="card card-still p-5">
-          <p className="kicker">Schritt 2</p>
-          <h2 className="mt-2 text-lg font-semibold">Farbe für deinen Prefix wählen</h2>
-          <p className="mt-1 text-sm text-muted">Das sind die Minecraft-Codes. Antippen, nicht abtippen.</p>
+          <p className="kicker">Schritt 2 · Farbe</p>
+          <h2 className="mt-2 text-lg font-semibold">Farbe auswählen</h2>
+          <p className="mt-1 text-sm text-muted">Tippe eine Farbe an – der Code wird automatisch eingesetzt.</p>
           <div className="mt-4 grid grid-cols-2 gap-3">
             {[left, right].map((column) => (
               <div key={column[0].code} className="space-y-2">
@@ -114,10 +118,10 @@ function PrefixPage() {
         </section>
         <section className="space-y-4">
           <article className="card card-still p-5">
-            <p className="kicker">Schritt 3</p>
-            <h2 className="mt-2 text-lg font-semibold">Prefix gestalten</h2>
-            <p className="mt-1 text-sm text-muted">Nicht der Spielername. Ein Farbcode am Anfang, danach nur Buchstaben. Zusammen 3 bis 10 Zeichen.</p>
-            <label className="mt-3 block text-sm font-medium" htmlFor="team-prefix">Prefix-Text</label>
+            <p className="kicker">Schritt 2 · Kürzel</p>
+            <h2 className="mt-2 text-lg font-semibold">Team-Prefix eingeben</h2>
+            <p className="mt-1 text-sm text-muted">Das Kürzel erscheint hinter deinem Namen in der Spielerliste (Tab).</p>
+            <label className="mt-3 block text-sm font-medium" htmlFor="team-prefix">Kürzel</label>
             <input
               id="team-prefix"
               className="field mt-3"
@@ -127,13 +131,13 @@ function PrefixPage() {
               onChange={(event) => setName(event.target.value.replace(/[^a-zA-Z]/g, "").slice(0, 8))}
             />
             <p className={`mt-2 text-sm ${!prefixOk ? "text-brand" : "text-muted"}`}>
-              <code>{token || `&${code}`}</code> · {token.length}/10
+              <code>{token || `&${code}`}</code> · {token.length}/10 Zeichen
               {clean.length === 0 ? " · mindestens ein Buchstabe" : ""}
             </p>
-            <p className="mt-2 text-sm text-muted">Der Prefix gehört zum Team und steht im Tab hinter dem Spielernamen. Farbcode und Buchstaben dürfen zusammen höchstens 10 Zeichen haben.</p>
           </article>
           <article className="card card-still p-5">
-            <h2 className="text-lg font-semibold">Vorschau im Tab</h2>
+            <p className="kicker">Schritt 3 · Im Spiel setzen</p>
+            <h2 className="mt-2 text-lg font-semibold">Vorschau & Befehl</h2>
             <div className="mc-tab" aria-label="Vorschau der Tab-Liste">
               <p className="dim">Steve</p>
               <p>
@@ -142,13 +146,11 @@ function PrefixPage() {
               </p>
               <p className="dim">Alex</p>
             </div>
-            <p className="mt-4 text-sm text-muted">Farbig ist nur der Team-Prefix. Der Spielername bleibt weiss; er zählt nicht zu den 10 Zeichen.</p>
+            <p className="mt-4 text-sm text-muted">Erstelle zuerst dein Team. Danach den Prefix-Befehl kopieren und im Minecraft-Chat ausführen.</p>
             <div className="mt-3">
-              {prefixOk ? <CopyIp value={command} label="Prefix kopieren" /> : <p className="text-sm text-brand">Gib mindestens einen Buchstaben für den Prefix ein.</p>}
+              {prefixOk ? <CopyIp value={command} label="Prefix-Befehl kopieren" /> : <p className="text-sm text-brand">Gib mindestens einen Buchstaben ein.</p>}
             </div>
-            <p className="mt-3 text-sm text-muted">
-              Beispiel: <code className="text-brand">/team prefix &cAlpen</code> · 7 von 10 Zeichen. Der Befehl funktioniert erst, wenn du dein Team angelegt hast.
-            </p>
+            <p className="mt-3 text-xs text-muted">Der Spielername bleibt weiss; nur das Team-Kürzel wird gefärbt.</p>
           </article>
         </section>
         </div>

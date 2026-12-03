@@ -2,8 +2,10 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   canAccessStaffLog,
+  canReadAbsence,
   filterBuilderAbsences,
   filterBuilderStaffLog,
+  filterStaffActivityProfiles,
   isActiveStaffIdentity,
 } from "../security-api/staff-policy.cjs";
 
@@ -87,7 +89,12 @@ test("staff log access allows active staff to append but only owners and buildma
   assert.equal(canAccessStaffLog("DELETE", "owner"), false);
 });
 
-test("buildmanager log and absence views filter records to builder identities", () => {
+test("buildmanagers see all absences while builders only see their own", () => {
+  assert.equal(canReadAbsence("buildmanager", "manager", "helper"), true);
+  assert.equal(canReadAbsence("buildmanager", "manager", "builder"), true);
+  assert.equal(canReadAbsence("builder", "builder", "builder"), true);
+  assert.equal(canReadAbsence("builder", "builder", "other-builder"), false);
+  assert.equal(canReadAbsence("builder", "builder", "helper"), false);
   const rows = {
     builderAction: { by: "builder", action: "Login" },
     managerCreatedBuilder: { by: "manager", target: "builder", action: "Account angelegt" },
@@ -98,11 +105,39 @@ test("buildmanager log and absence views filter records to builder identities", 
     builderAction: rows.builderAction,
     managerCreatedBuilder: rows.managerCreatedBuilder,
   });
+
+  test("activity profiles are limited to the owner or a buildmanager and their builders", () => {
+    const profiles = {
+      owner: { role: "owner" },
+      admin: { role: "admin" },
+      manager: { role: "buildmanager" },
+      builder: { role: "builder" },
+      otherBuilder: { role: "builder" },
+      pausedBuilder: { role: "builder", disabled: true },
+    };
+    assert.deepEqual(filterStaffActivityProfiles(profiles, "owner", "owner"), {
+      owner: profiles.owner,
+      admin: profiles.admin,
+      manager: profiles.manager,
+      builder: profiles.builder,
+      otherBuilder: profiles.otherBuilder,
+    });
+    assert.deepEqual(filterStaffActivityProfiles(profiles, "buildmanager", "manager"), {
+      manager: profiles.manager,
+      builder: profiles.builder,
+      otherBuilder: profiles.otherBuilder,
+    });
+    assert.deepEqual(filterStaffActivityProfiles(profiles, "buildmanager", "other"), {
+      builder: profiles.builder,
+      otherBuilder: profiles.otherBuilder,
+    });
+    assert.deepEqual(filterStaffActivityProfiles(profiles, "admin", "admin"), {});
+  });
   assert.deepEqual(
     filterBuilderAbsences({
       builder: { by: "builder" },
-      manager: { by: "manager" },
-    }, ["builder"]),
+      otherBuilder: { by: "other-builder" },
+    }, new Set(["builder"])),
     { builder: { by: "builder" } },
   );
 });

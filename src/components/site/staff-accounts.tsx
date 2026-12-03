@@ -17,6 +17,7 @@ import {
   type StaffSession,
 } from "@/lib/alpen/staff";
 import {
+  formatStaffAccountCreationError,
   internalStaffEmail,
   isInternalStaffEmail,
   normalizeRecoveryEmail,
@@ -80,9 +81,11 @@ export function Accounts({ note, actor }: { note: (text: string) => void; actor:
   const [username, setUsername] = useState("");
   const [inviteEmail, setInviteEmail] = useState("");
   const [role, setRole] = useState("helper");
+  const [notifyStreamerLive, setNotifyStreamerLive] = useState(true);
   const [setupCredential, setSetupCredential] = useState<{ username: string; role: string; code: string } | null>(null);
   const [formError, setFormError] = useState("");
   const [duplicateAuthName, setDuplicateAuthName] = useState(false);
+  const [duplicateStaffName, setDuplicateStaffName] = useState(false);
   const [syncingDirectory, setSyncingDirectory] = useState(false);
   const [search, setSearch] = useState("");
   const [accountFilter, setAccountFilter] = useState<"all" | "active" | "paused">("all");
@@ -103,8 +106,14 @@ export function Accounts({ note, actor }: { note: (text: string) => void; actor:
       <section className="card card-still space-y-4 p-4 sm:p-5" aria-labelledby="accounts-heading">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <h2 id="accounts-heading" className="text-lg font-semibold">Teamkonten</h2>
-            <p className="mt-1 text-sm text-muted">Finde ein Konto über Name, E-Mail oder Rolle und öffne nur die benötigten Details.</p>
+            <h2 id="accounts-heading" className="text-lg font-semibold">
+              {actor.role === "buildmanager" ? "Builder-Konten" : "Teamkonten"}
+            </h2>
+            <p className="mt-1 text-sm text-muted">
+              {actor.role === "buildmanager"
+                ? "Hier siehst und verwaltest du ausschließlich Builder-Konten."
+                : "Finde ein Konto über Name, E-Mail oder Rolle und öffne nur die benötigten Details."}
+            </p>
           </div>
           <div className="flex flex-wrap gap-2 text-xs">
             <span className="rounded-full border border-line px-2.5 py-1">{accountRows.length} Konten</span>
@@ -147,8 +156,14 @@ export function Accounts({ note, actor }: { note: (text: string) => void; actor:
         <section className="space-y-2" aria-label="Weitere Account-Verwaltung">
           <details className="card card-still overflow-hidden">
             <summary className="cursor-pointer p-4">
-              <span className="block font-semibold">Team-Account anlegen</span>
-              <span className="mt-1 block text-sm text-muted">Teamname und Rolle festlegen; optional direkt einen Passwort-Link per E-Mail senden.</span>
+              <span className="block font-semibold">
+                {actor.role === "buildmanager" ? "Builder-Konto anlegen" : "Team-Account anlegen"}
+              </span>
+              <span className="mt-1 block text-sm text-muted">
+                {actor.role === "buildmanager"
+                  ? "Du kannst Builder hinzufügen. Builder selbst können keine Teamkonten anlegen."
+                  : "Teamname und Rolle festlegen; optional direkt einen Passwort-Link per E-Mail senden."}
+              </span>
             </summary>
             <form
               className="space-y-4 border-t border-line p-4 sm:p-5"
@@ -156,6 +171,7 @@ export function Accounts({ note, actor }: { note: (text: string) => void; actor:
                 event.preventDefault();
                 setFormError("");
                 setDuplicateAuthName(false);
+                setDuplicateStaffName(false);
                 setSetupCredential(null);
                 let normalizedInviteEmail = "";
                 try {
@@ -176,24 +192,41 @@ export function Accounts({ note, actor }: { note: (text: string) => void; actor:
                     const accountName = username.trim();
                     setUsername("");
                     setFormError("");
+                    let notifyWarning = "";
+                    if (accountRole === "streamer") {
+                      const accountKey = accountName.toLowerCase().replace(/\s+/g, "");
+                      try {
+                        await fbUpdate(`staffUsers/${accountKey}`, { notifyLive: notifyStreamerLive });
+                      } catch (error) {
+                        const detail = error instanceof Error ? error.message : "unbekannter Fehler";
+                        notifyWarning = `Der Account wurde angelegt, aber der Live-Hinweis konnte nicht gespeichert werden: ${detail}`;
+                      }
+                    }
                     if (normalizedInviteEmail) {
                       setInviteEmail("");
                       note([
                         `Account angelegt. Passwort-Link an ${normalizedInviteEmail} gesendet.`,
                         auditWarning,
+                        notifyWarning,
                       ].filter(Boolean).join(" "));
                       return;
                     }
-                    setSetupCredential({ username: username.trim(), role: accountRole, code: setupCode });
-                    note(auditWarning || "Account angelegt. Den Einrichtungscode bitte sicher direkt weitergeben.");
+                    setSetupCredential({ username: accountName, role: accountRole, code: setupCode });
+                    note([
+                      auditWarning,
+                      notifyWarning,
+                      auditWarning || notifyWarning ? "" : "Account angelegt. Den Einrichtungscode bitte sicher direkt weitergeben.",
+                    ].filter(Boolean).join(" "));
                   })
                   .catch((err) => {
                     const message = err instanceof Error ? err.message : "Anlegen fehlgeschlagen";
-                    setFormError(
-                      normalizedInviteEmail
-                        ? `Der Account wurde nicht angelegt: Die Einladungs-E-Mail konnte nicht gesendet werden. ${message}`
-                        : message,
-                    );
+                    const staffNameExists = message === "Existiert schon";
+                    setFormError(staffNameExists
+                      ? "Der Teamname ist noch in der Staff-Datenbank vorhanden. Die E-Mail wurde dabei noch gar nicht versendet."
+                      : normalizedInviteEmail
+                        ? formatStaffAccountCreationError(message, "team")
+                        : message);
+                    setDuplicateStaffName(staffNameExists);
                     setDuplicateAuthName(/bereits registriert/i.test(message));
                   });
               }}
@@ -229,6 +262,7 @@ export function Accounts({ note, actor }: { note: (text: string) => void; actor:
                   setUsername(event.target.value);
                   setFormError("");
                   setDuplicateAuthName(false);
+                  setDuplicateStaffName(false);
                 }} required autoComplete="off" />
                 <span className="mt-1 block text-xs text-muted">2–24 Zeichen: Buchstaben, Zahlen, Punkt, Unterstrich oder Bindestrich.</span>
               </label>
@@ -248,11 +282,24 @@ export function Accounts({ note, actor }: { note: (text: string) => void; actor:
               ) : (
                 <p className="rounded-md border border-line p-3 text-sm text-muted">Rolle: Builder. Buildmanager können ausschließlich Builder-Konten anlegen.</p>
               )}
+              {actor.role === "owner" && role === "streamer" ? (
+                <label className="flex items-start gap-2 text-sm">
+                  <input className="mt-1" type="checkbox" checked={notifyStreamerLive} onChange={(event) => setNotifyStreamerLive(event.target.checked)} />
+                  <span>Hinweis im Staff-Center erhalten, wenn der Stream live geht</span>
+                </label>
+              ) : null}
               {formError ? <p className="text-sm text-ember" role="alert">{formError}</p> : null}
+              {duplicateStaffName ? (
+                <div className="space-y-2 rounded-md border border-line p-3">
+                  <p className="text-sm text-muted">
+                    Das Löschen in Firebase Authentication entfernt den separaten Datenbankeintrag nicht. Suche den Namen in der Staff-Accountliste und entferne den alten Account dort. Falls er dort nicht mehr erscheint, prüfe in Firebase Realtime Database nur den passenden Eintrag unter <code>staffUsers/{username.trim().toLowerCase().replace(/\s+/g, "")}</code>.
+                  </p>
+                </div>
+              ) : null}
               {duplicateAuthName && actor.role === "owner" ? (
                 <div className="space-y-2 rounded-md border border-line p-3">
                   <p className="text-sm text-muted">
-                    Wenn dieser Name zuvor gelöscht wurde, ist sein Firebase-Login möglicherweise noch vorhanden. Suche in Firebase Authentication nach <strong>{internalStaffEmail(username)}</strong> und lösche nur den Eintrag, der zu diesem alten Teamkonto gehört. Danach kannst du den Team-Account hier erneut anlegen.
+                    Das Login <strong>{internalStaffEmail(username)}</strong> ist in Firebase Authentication bereits registriert. Prüfe, ob es zu einem bestehenden Teamkonto gehört, bevor du es entfernst.
                   </p>
                   <a
                     className="btn-ghost inline-block"
@@ -264,45 +311,46 @@ export function Accounts({ note, actor }: { note: (text: string) => void; actor:
                   </a>
                 </div>
               ) : null}
-              <button className="btn-brand w-full sm:w-auto" type="submit">Team-Account anlegen</button>
+              <button className="btn-brand w-full sm:w-auto" type="submit">
+                {actor.role === "buildmanager"
+                  ? "Builder hinzufügen"
+                  : role === "streamer"
+                    ? "Streamer-Account anlegen"
+                    : "Team-Account anlegen"}
+              </button>
             </form>
           </details>
-          <details className="card card-still overflow-hidden">
-            <summary className="cursor-pointer p-4">
-              <span className="block font-semibold">Streamer-Account anlegen</span>
-              <span className="mt-1 block text-sm text-muted">Spezialkonto für den Tab „Mein Stream“.</span>
-            </summary>
-            <div className="border-t border-line">
-              <StreamerAccount note={note} actor={actor} />
-            </div>
-          </details>
-          <details className="card card-still overflow-hidden">
-            <summary className="cursor-pointer p-4">
-              <span className="block font-semibold">Teamverzeichnis synchronisieren</span>
-              <span className="mt-1 block text-sm text-muted">Selten benötigte interne Synchronisierung.</span>
-            </summary>
-            <div className="space-y-3 border-t border-line p-4 sm:p-5">
-              <p className="text-sm text-muted">
-                Übernimmt Teamname, Rolle, Pausenstatus und Abwesenheitsschwelle. E-Mail-Adressen bleiben geschützt; vorhandene Einträge werden nicht gelöscht.
-              </p>
-              <button
-                type="button"
-                className="btn-ghost"
-                disabled={syncingDirectory}
-                onClick={() => {
-                  setSyncingDirectory(true);
-                  void syncStaffDirectory(actor)
-                    .then((count) => note(`Teamverzeichnis aktualisiert (${count} Konten).`))
-                    .catch((error) =>
-                      note(error instanceof Error ? error.message : "Teamverzeichnis konnte nicht synchronisiert werden."),
-                    )
-                    .finally(() => setSyncingDirectory(false));
-                }}
-              >
-                {syncingDirectory ? "Synchronisiere …" : "Teamverzeichnis jetzt synchronisieren"}
-              </button>
-            </div>
-          </details>
+          {actor.role === "owner" ? (
+            <details className="card card-still overflow-hidden">
+              <summary className="cursor-pointer p-4">
+                <span className="block font-semibold">Teamverzeichnis synchronisieren</span>
+                <span className="mt-1 block text-sm text-muted">Selten benötigte interne Synchronisierung.</span>
+              </summary>
+              <div className="space-y-3 border-t border-line p-4 sm:p-5">
+                <p className="text-sm text-muted">
+                  Gleicht aktive Staff-Konten samt Rolle und Pausenstatus ab und entfernt verwaiste Teamverzeichnis-Einträge. Firebase-Authentication-Konten und deren Logins bleiben unangetastet.
+                </p>
+                <button
+                  type="button"
+                  className="btn-ghost"
+                  disabled={syncingDirectory}
+                  onClick={() => {
+                    setSyncingDirectory(true);
+                    void syncStaffDirectory(actor)
+                      .then(({ synced, removed }) => note(
+                        `Teamverzeichnis aktualisiert (${synced} Konten; ${removed} verwaiste Einträge entfernt).`,
+                      ))
+                      .catch((error) =>
+                        note(error instanceof Error ? error.message : "Teamverzeichnis konnte nicht synchronisiert werden."),
+                      )
+                      .finally(() => setSyncingDirectory(false));
+                  }}
+                >
+                  {syncingDirectory ? "Synchronisiere …" : "Teamverzeichnis jetzt synchronisieren"}
+                </button>
+              </div>
+            </details>
+          ) : null}
         </section>
       ) : null}
 
@@ -335,107 +383,14 @@ export function Accounts({ note, actor }: { note: (text: string) => void; actor:
         </ul>
       ) : (
         <p className="card card-still p-5 text-sm text-muted">
-          {accountRows.length ? "Keine Konten passen zu Suche und Filter." : "Noch keine Teamkonten vorhanden."}
+          {accountRows.length
+            ? "Keine Konten passen zu Suche und Filter."
+            : actor.role === "buildmanager"
+              ? "Noch keine Builder-Konten vorhanden. Öffne „Builder-Konto anlegen“, um das erste Konto zu erstellen."
+              : "Noch keine Teamkonten vorhanden."}
         </p>
       )}
     </div>
-  );
-}
-
-function StreamerAccount({ note, actor }: { note: (text: string) => void; actor: StaffSession }) {
-  const [username, setUsername] = useState("");
-  const [inviteEmail, setInviteEmail] = useState("");
-  const [notify, setNotify] = useState(true);
-  const [error, setError] = useState("");
-  const [setupCredential, setSetupCredential] = useState<{ username: string; role: string; code: string } | null>(null);
-  if (actor.role !== "owner") return null;
-  return (
-    <form
-      className="space-y-4 p-4 sm:p-5"
-      onSubmit={(event) => {
-        event.preventDefault();
-        setError("");
-        setSetupCredential(null);
-        let normalizedInviteEmail = "";
-        try {
-          if (inviteEmail.trim()) normalizedInviteEmail = normalizeRecoveryEmail(inviteEmail);
-        } catch (err) {
-          setError(err instanceof Error ? err.message : "Bitte eine gültige persönliche E-Mail-Adresse eingeben.");
-          return;
-        }
-        void createStaffAccount({
-          username,
-          role: "streamer",
-          createdBy: actor.username,
-          actorRole: actor.role,
-          inviteEmail: normalizedInviteEmail || undefined,
-        })
-          .then(async ({ setupCode, auditWarning }) => {
-            const name = username.trim().toLowerCase().replace(/\s+/g, "");
-            try {
-              await fbUpdate(`staffUsers/${name}`, { notifyLive: notify });
-            } catch {
-              /* Hinweis-Flag ist optional, der Account steht. */
-            }
-            setUsername("");
-            if (normalizedInviteEmail) {
-              setInviteEmail("");
-              note([
-                `Streamer-Account angelegt. Passwort-Link an ${normalizedInviteEmail} gesendet.`,
-                auditWarning,
-              ].filter(Boolean).join(" "));
-              return;
-            }
-            setSetupCredential({ username: username.trim(), role: "streamer", code: setupCode });
-            note(auditWarning || "Streamer-Account angelegt. Den Einrichtungscode bitte sicher direkt weitergeben.");
-          })
-          .catch((err) => {
-            const message = err instanceof Error ? err.message : "Anlegen fehlgeschlagen";
-            setError(
-              normalizedInviteEmail
-                ? `Der Streamer-Account wurde nicht angelegt: Die Einladungs-E-Mail konnte nicht gesendet werden. ${message}`
-                : message,
-            );
-          });
-      }}
-    >
-      <p className="text-sm text-muted">
-        Trage den Teamnamen ein. Wenn du eine persönliche E-Mail-Adresse angibst, erhält die Person direkt einen Link zum Einrichten ihres Passworts. Ohne E-Mail erhältst du stattdessen einen Startcode zur Weitergabe.
-      </p>
-      {setupCredential ? (
-        <SetupCodeNotice
-          credential={setupCredential}
-          onDismiss={() => setSetupCredential(null)}
-          note={note}
-        />
-      ) : null}
-      <label className="block text-sm font-medium">
-        E-Mail-Adresse des Teammitglieds (optional)
-        <input
-          className="field mt-1"
-          type="email"
-          placeholder="name@example.com"
-          value={inviteEmail}
-          onChange={(event) => {
-            setInviteEmail(event.target.value);
-            setError("");
-          }}
-          autoComplete="email"
-        />
-        <span className="mt-1 block text-xs text-muted">Der Passwort-Link wird direkt nach dem Anlegen gesendet. Leer lassen, um einen Startcode zu erhalten.</span>
-      </label>
-      <label className="block text-sm font-medium">
-        Teamname
-        <input className="field mt-1" placeholder="z. B. Alex_123" value={username} onChange={(event) => setUsername(event.target.value)} required autoComplete="off" />
-        <span className="mt-1 block text-xs text-muted">2–24 Zeichen: Buchstaben, Zahlen, Punkt, Unterstrich oder Bindestrich.</span>
-      </label>
-      <label className="flex items-start gap-2 text-sm">
-        <input className="mt-1" type="checkbox" checked={notify} onChange={(event) => setNotify(event.target.checked)} />
-        <span>Hinweis im Staff-Center erhalten, wenn der Stream live geht</span>
-      </label>
-      {error ? <p className="text-sm text-ember" role="alert">{error}</p> : null}
-      <button className="btn-brand w-full sm:w-auto" type="submit">Streamer-Account anlegen</button>
-    </form>
   );
 }
 
@@ -554,7 +509,9 @@ function AccountCard({
             <h3 className={`font-semibold${item.disabled ? " text-red-300" : ""}`}>{name}</h3>
             <span className="rounded-full border border-line px-2 py-0.5 text-xs capitalize">{item.role || "helper"}</span>
             {item.disabled ? <span className="rounded-full bg-red-500/15 px-2 py-0.5 text-xs text-red-300">Pausiert</span> : null}
-            {item.mustChangePw || item.passwordSetupPending || !personalEmail ? <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-xs text-amber-200">Einrichtung offen</span> : null}
+            {item.mustChangePw ? <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-xs text-amber-200">Passwortwechsel offen</span> : null}
+            {item.passwordSetupPending ? <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-xs text-amber-200">Ersteinrichtung wartet auf Login</span> : null}
+            {!personalEmail ? <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-xs text-amber-200">Persönliche E-Mail fehlt</span> : null}
           </div>
           <p className="mt-1 break-all text-muted">{personalEmail || "Persönliche E-Mail noch nicht eingerichtet"}</p>
         </div>

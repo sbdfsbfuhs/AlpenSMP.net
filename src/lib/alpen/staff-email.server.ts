@@ -3,6 +3,7 @@ import { isIP } from "node:net";
 import { getRequest } from "@tanstack/react-start/server";
 import { GoogleAuth } from "google-auth-library";
 import { SITE } from "@/lib/alpen/site";
+import { isStaffInactive, staffInactivityThreshold } from "@/lib/alpen/staff-inactivity";
 import { STAFF_PASSWORD_RESET_COOLDOWN_MS } from "./staff-email-cooldown.ts";
 import {
   canManageStaffEmailSetup,
@@ -10,7 +11,15 @@ import {
   normalizeRecoveryEmail,
   normalizeStaffEmail,
 } from "./staff-account-flow.ts";
-import { renderStaffEmail, type StaffEmailKind } from "./staff-email-template.ts";
+import {
+  staffSetupDatabaseRequest,
+  type StaffSetupDatabaseCredential,
+} from "./staff-email-database.ts";
+import {
+  renderStaffEmail,
+  type StaffEmailKind,
+  type StaffInactivityEmailContext,
+} from "./staff-email-template.ts";
 
 type ServiceAccount = {
   project_id: string;
@@ -45,6 +54,13 @@ class FirebaseActionError extends Error {
   constructor(readonly code: string) {
     super(code);
     this.name = "FirebaseActionError";
+  }
+}
+
+class FirebaseSetupDatabaseError extends Error {
+  constructor(readonly status: number) {
+    super(`Der Einrichtungsstatus des Staff-Kontos konnte nicht sicher geprüft werden (Firebase HTTP ${status}).`);
+    this.name = "FirebaseSetupDatabaseError";
   }
 }
 
@@ -198,11 +214,16 @@ async function requestFirebaseActionLink(body: Record<string, string | boolean>)
   return link.toString();
 }
 
-async function sendWithResend(kind: StaffEmailKind, email: string, actionUrl: string) {
+async function sendWithResend(
+  kind: StaffEmailKind,
+  email: string,
+  actionUrl: string,
+  inactivity?: StaffInactivityEmailContext,
+) {
   const apiKey = process.env.RESEND_API_KEY;
   if (!apiKey) throw new Error("Der E-Mail-Versand ist noch nicht vollständig eingerichtet.");
   const from = process.env.ALPEN_EMAIL_FROM || "AlpenSMP <no-reply@alpensmp.net>";
-  const template = renderStaffEmail({ kind, actionUrl });
+  const template = renderStaffEmail({ kind, actionUrl, email, inactivity });
   let response: Response;
   try {
     response = await fetch("https://api.resend.com/emails", {
@@ -241,7 +262,12 @@ export async function sendStaffPasswordReset(emailValue: string) {
   await sendPasswordResetLink(email, ip, true);
 }
 
-async function sendPasswordResetLink(email: string, ip: string, hideMissingUser: boolean) {
+async function sendPasswordResetLink(
+  email: string,
+  ip: string,
+  hideMissingUser: boolean,
+  kind: "password-reset" | "staff-invitation" = "password-reset",
+) {
   try {
     const actionUrl = await requestFirebaseActionLink({
       requestType: "PASSWORD_RESET",
@@ -249,7 +275,7 @@ async function sendPasswordResetLink(email: string, ip: string, hideMissingUser:
       continueUrl: SITE.staff,
       userIp: ip,
     });
-    await sendWithResend("password-reset", email, actionUrl);
+    await sendWithResend(kind, email, actionUrl);
   } catch (error) {
     if (hideMissingUser && error instanceof FirebaseActionError && error.code === "EMAIL_NOT_FOUND") return;
     if (error instanceof FirebaseActionError) throw publicFirebaseActionError(error);
@@ -271,18 +297,31 @@ export async function setStaffEmailAndSendSetupLink(input: {
   const actor = await lookupFirebaseUser(input.idToken);
   if (!actor.emailVerified) throw new Error("Bitte melde dich erneut an.");
 
-  const accessToken = await getAccessToken();
-  const actorLink = await readStaffSetupRecord(
-    `staffByUid/${encodeURIComponent(actor.uid)}`,
-    accessToken,
-  );
+  const actorLinkPath = `staffByUid/${encodeURIComponent(actor.uid)}`;
+  let databaseCredential: StaffSetupDatabaseCredential = {
+    kind: "firebase-id-token",
+    token: input.idToken,
+  };
+  let actorLink: unknown;
+  try {
+    actorLink = await readStaffSetupRecord(actorLinkPath, databaseCredential, true);
+  } catch (error) {
+    if (
+      !(error instanceof FirebaseSetupDatabaseError) ||
+      (error.status !== 401 && error.status !== 403)
+    ) {
+      throw error;
+    }
+    databaseCredential = { kind: "oauth-access-token", token: await getAccessToken() };
+    actorLink = await readStaffSetupRecord(actorLinkPath, databaseCredential);
+  }
   if (!isRecord(actorLink) || typeof actorLink.username !== "string") {
     throw new Error("Nur ein aktives Owner- oder Buildmanager-Konto darf diese Einrichtung ausführen.");
   }
   const actorUsername = actorLink.username.toLowerCase();
   const actorAccount = await readStaffSetupRecord(
     `staffUsers/${encodeURIComponent(actorUsername)}`,
-    accessToken,
+    databaseCredential,
   );
   if (
     !/^[a-z0-9._-]{2,24}$/i.test(actorUsername) ||
@@ -301,14 +340,14 @@ export async function setStaffEmailAndSendSetupLink(input: {
 
   const targetAccount = await readStaffSetupRecord(
     `staffUsers/${encodeURIComponent(username)}`,
-    accessToken,
+    databaseCredential,
   );
   if (!isRecord(targetAccount) || typeof targetAccount.uid !== "string" || typeof targetAccount.role !== "string") {
     throw new Error("Das Staff-Konto ist unvollständig und kann nicht eingerichtet werden.");
   }
   const targetLink = await readStaffSetupRecord(
     `staffByUid/${encodeURIComponent(targetAccount.uid)}`,
-    accessToken,
+    databaseCredential,
   );
   if (
     !isRecord(targetLink) ||
@@ -345,16 +384,19 @@ export async function setStaffEmailAndSendSetupLink(input: {
     passwordSetupPending: targetAccount.passwordSetupPending ?? null,
   };
   const previousLinkEmail = targetLink.email ?? null;
+  const accessToken = databaseCredential.kind === "oauth-access-token"
+    ? databaseCredential.token
+    : await getAccessToken();
 
   await patchStaffSetupRecord(
     accountPath,
     { email, mustChangePw: false, passwordSetupPending: true },
-    accessToken,
+    databaseCredential,
   );
   try {
-    await patchStaffSetupRecord(linkPath, { email }, accessToken);
+    await patchStaffSetupRecord(linkPath, { email }, databaseCredential);
   } catch (error) {
-    const rollbackError = await patchStaffSetupRecord(accountPath, previousAccount, accessToken)
+    const rollbackError = await patchStaffSetupRecord(accountPath, previousAccount, databaseCredential)
       .then(() => "")
       .catch((rollback) => rollback instanceof Error ? rollback.message : "unbekannter Fehler");
     if (rollbackError) {
@@ -368,12 +410,12 @@ export async function setStaffEmailAndSendSetupLink(input: {
   } catch (error) {
     const rollbackErrors: string[] = [];
     try {
-      await patchStaffSetupRecord(accountPath, previousAccount, accessToken);
+      await patchStaffSetupRecord(accountPath, previousAccount, databaseCredential);
     } catch (rollbackError) {
       rollbackErrors.push(rollbackError instanceof Error ? rollbackError.message : "Teamkonto");
     }
     try {
-      await patchStaffSetupRecord(linkPath, { email: previousLinkEmail }, accessToken);
+      await patchStaffSetupRecord(linkPath, { email: previousLinkEmail }, databaseCredential);
     } catch (rollbackError) {
       rollbackErrors.push(rollbackError instanceof Error ? rollbackError.message : "UID-Verknüpfung");
     }
@@ -386,7 +428,7 @@ export async function setStaffEmailAndSendSetupLink(input: {
   }
 
   try {
-    await sendPasswordResetLink(email, ip, false);
+    await sendPasswordResetLink(email, ip, false, "staff-invitation");
   } catch (error) {
     if (input.rollbackOnSendFailure) {
       throw new Error(
@@ -432,19 +474,26 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === "object" && !Array.isArray(value);
 }
 
-async function readStaffSetupRecord(path: string, accessToken: string) {
+async function readStaffSetupRecord(
+  path: string,
+  credential: StaffSetupDatabaseCredential,
+  suppressPermissionLog = false,
+) {
   let response: Response;
+  const request = staffSetupDatabaseRequest(SITE.fb, path, credential);
   try {
-    response = await fetch(new URL(`${path}.json`, `${SITE.fb}/`), {
-      headers: { Authorization: `Bearer ${accessToken}`, Accept: "application/json" },
+    response = await fetch(request.url, {
+      headers: request.headers,
       signal: AbortSignal.timeout(10_000),
     });
   } catch {
     throw new Error("Der Einrichtungsstatus des Staff-Kontos konnte nicht sicher geprüft werden.");
   }
   if (!response.ok) {
-    console.error("[Staff-E-Mail] Firebase-Einrichtungsstatus konnte nicht gelesen werden.", response.status);
-    throw new Error("Der Einrichtungsstatus des Staff-Kontos konnte nicht sicher geprüft werden.");
+    if (!suppressPermissionLog) {
+      console.error("[Staff-E-Mail] Firebase-Einrichtungsstatus konnte nicht gelesen werden.", response.status);
+    }
+    throw new FirebaseSetupDatabaseError(response.status);
   }
   try {
     return await response.json() as unknown;
@@ -456,14 +505,15 @@ async function readStaffSetupRecord(path: string, accessToken: string) {
 async function patchStaffSetupRecord(
   path: string,
   value: Record<string, unknown>,
-  accessToken: string,
+  credential: StaffSetupDatabaseCredential,
 ) {
   let response: Response;
+  const request = staffSetupDatabaseRequest(SITE.fb, path, credential);
   try {
-    response = await fetch(new URL(`${path}.json`, `${SITE.fb}/`), {
+    response = await fetch(request.url, {
       method: "PATCH",
       headers: {
-        Authorization: `Bearer ${accessToken}`,
+        ...request.headers,
         "Content-Type": "application/json",
       },
       body: JSON.stringify(value),
@@ -517,10 +567,10 @@ async function updateFirebaseAccountForPasswordSetup(
     if (code === "EMAIL_EXISTS") {
       throw new Error("Diese E-Mail-Adresse ist bereits einem anderen Firebase-Konto zugeordnet.");
     }
-    if (response.status === 403 || response.status === 401) {
+    if (code === "INSUFFICIENT_PERMISSION" || response.status === 403 || response.status === 401) {
       console.error("[Staff-E-Mail] Firebase-Konto-Aktualisierung wurde abgelehnt.", response.status);
       throw new Error(
-        "Die sichere Konto-Einrichtung ist serverseitig nicht berechtigt. Bitte die Firebase-Authentication-Admin-Berechtigung des E-Mail-Servicekontos prüfen.",
+        "Die sichere Konto-Einrichtung ist serverseitig nicht berechtigt. Bitte dem Firebase-E-Mail-Servicekonto die Identity-Platform-Berechtigung firebaseauth.users.update geben.",
       );
     }
     console.error("[Staff-E-Mail] Firebase-Konto konnte nicht aktualisiert werden.", response.status, code);
@@ -529,13 +579,16 @@ async function updateFirebaseAccountForPasswordSetup(
 }
 
 async function isAwaitingFirstPasswordSetup(uid: string) {
-  const accessToken = await getAccessToken();
-  const link = await readStaffSetupRecord(`staffByUid/${encodeURIComponent(uid)}`, accessToken);
+  const credential: StaffSetupDatabaseCredential = {
+    kind: "oauth-access-token",
+    token: await getAccessToken(),
+  };
+  const link = await readStaffSetupRecord(`staffByUid/${encodeURIComponent(uid)}`, credential);
   if (!isRecord(link) || typeof link.username !== "string" || !/^[a-z0-9._-]{2,24}$/i.test(link.username)) {
     throw new Error("Das Staff-Konto ist keiner aktiven Teamzuordnung zugeordnet.");
   }
   const username = encodeURIComponent(link.username);
-  const account = await readStaffSetupRecord(`staffUsers/${username}`, accessToken);
+  const account = await readStaffSetupRecord(`staffUsers/${username}`, credential);
   if (!isRecord(account) || typeof link.role !== "string" || typeof account.role !== "string") {
     throw new Error("Der Einrichtungsstatus des Staff-Kontos ist ungültig.");
   }
@@ -588,4 +641,139 @@ export async function sendStaffEmailVerification(input: {
   }
   await sendWithResend("email-verification", targetEmail, actionUrl);
   return { email: targetEmail, alreadyVerified: false, firstPasswordSetupRequired };
+}
+
+export async function sendStaffInactivityReminder(input: {
+  idToken: string;
+  username: string;
+}) {
+  const username = input.username.trim().toLowerCase();
+  if (!/^[a-z0-9._-]{2,24}$/.test(username)) {
+    throw new Error("Der Teamname ist ungültig.");
+  }
+
+  const actor = await lookupFirebaseUser(input.idToken);
+  if (!actor.emailVerified) throw new Error("Bitte melde dich erneut an.");
+
+  const credential: StaffSetupDatabaseCredential = {
+    kind: "oauth-access-token",
+    token: await getAccessToken(),
+  };
+  const actorLink = await readStaffSetupRecord(
+    `staffByUid/${encodeURIComponent(actor.uid)}`,
+    credential,
+  );
+  if (!isRecord(actorLink) || typeof actorLink.username !== "string") {
+    throw new Error("Nur ein aktiver Owner darf Inaktivitätserinnerungen senden.");
+  }
+  const actorUsername = actorLink.username.toLowerCase();
+  const actorAccount = await readStaffSetupRecord(
+    `staffUsers/${encodeURIComponent(actorUsername)}`,
+    credential,
+  );
+  if (
+    !/^[a-z0-9._-]{2,24}$/.test(actorUsername)
+    || !isRecord(actorAccount)
+    || actorAccount.uid !== actor.uid
+    || actorAccount.role !== "owner"
+    || actorLink.role !== "owner"
+    || actorAccount.disabled === true
+    || actorLink.disabled === true
+    || (
+      actorAccount.ownerUntil != null
+      && (!Number.isFinite(Number(actorAccount.ownerUntil)) || Number(actorAccount.ownerUntil) <= Date.now())
+    )
+  ) {
+    throw new Error("Nur ein aktiver Owner darf Inaktivitätserinnerungen senden.");
+  }
+  if (actorUsername === username) {
+    throw new Error("Du kannst dir selbst keine Inaktivitätserinnerung senden.");
+  }
+
+  const targetAccount = await readStaffSetupRecord(
+    `staffUsers/${encodeURIComponent(username)}`,
+    credential,
+  );
+  if (
+    !isRecord(targetAccount)
+    || typeof targetAccount.uid !== "string"
+    || targetAccount.disabled === true
+    || typeof targetAccount.role !== "string"
+    || typeof targetAccount.email !== "string"
+  ) {
+    throw new Error("Das Teamkonto ist pausiert oder besitzt keine gültige persönliche E-Mail-Adresse.");
+  }
+  const targetLink = await readStaffSetupRecord(
+    `staffByUid/${encodeURIComponent(targetAccount.uid)}`,
+    credential,
+  );
+  if (
+    !isRecord(targetLink)
+    || targetLink.username !== username
+    || targetLink.role !== targetAccount.role
+    || targetLink.disabled === true
+    || targetLink.email !== targetAccount.email
+  ) {
+    throw new Error("Das Teamkonto ist pausiert oder nicht sicher verknüpft.");
+  }
+
+  const directory = await readStaffSetupRecord(
+    `staffDirectory/${encodeURIComponent(username)}`,
+    credential,
+  );
+  if (
+    !isRecord(directory)
+    || directory.disabled === true
+    || directory.role !== targetAccount.role
+  ) {
+    throw new Error("Der Aktivitätsstatus des Teamkontos konnte nicht sicher geprüft werden.");
+  }
+  const presence = await readStaffSetupRecord(
+    `presence/${encodeURIComponent(username)}`,
+    credential,
+  );
+  const lastSeen = isRecord(presence) ? presence.lastSeen : undefined;
+  const thresholdDays = staffInactivityThreshold(directory.lateDays);
+  const now = Date.now();
+  if (!isStaffInactive(lastSeen, thresholdDays, now)) {
+    throw new Error("Das Teammitglied ist inzwischen wieder aktiv; es wurde keine E-Mail gesendet.");
+  }
+
+  const absences = await readStaffSetupRecord("absences", credential);
+  const today = new Date(now).toISOString().slice(0, 10);
+  const isAbsent = isRecord(absences)
+    && Object.values(absences).some((absence) => (
+      isRecord(absence)
+      && absence.by === username
+      && typeof absence.from === "string"
+      && typeof absence.until === "string"
+      && absence.from <= today
+      && today <= absence.until
+    ));
+  if (isAbsent) {
+    throw new Error("Das Teammitglied ist aktuell als abwesend eingetragen; es wurde keine E-Mail gesendet.");
+  }
+
+  const email = normalizeRecoveryEmail(targetAccount.email);
+  const ip = getClientIp();
+  if (!allowEmailRequest(email, ip, actor.uid)) {
+    throw new Error("Zu viele E-Mail-Anfragen. Bitte warte eine Weile und versuche es erneut.");
+  }
+
+  const validLastSeen = typeof lastSeen === "number" && Number.isFinite(lastSeen) && lastSeen > 0;
+  const inactivity: StaffInactivityEmailContext = {
+    memberName: typeof directory.displayName === "string" && directory.displayName.trim()
+      ? directory.displayName.trim()
+      : username,
+    inactiveDays: validLastSeen ? Math.floor((now - lastSeen) / 86_400_000) : null,
+    thresholdDays,
+    lastSeenLabel: validLastSeen
+      ? new Intl.DateTimeFormat("de-DE", {
+          dateStyle: "medium",
+          timeStyle: "short",
+          timeZone: "Europe/Berlin",
+        }).format(lastSeen)
+      : "",
+  };
+  await sendWithResend("staff-inactivity", email, SITE.staff, inactivity);
 }

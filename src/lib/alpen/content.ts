@@ -1,3 +1,5 @@
+import { SITE } from "./site.ts";
+
 export type Rule = {
   id: number;
   title: string;
@@ -607,58 +609,58 @@ export const GUIDE: GuideChapter[] = [
     id: "alpen-willkommen",
     track: "alpen",
     title: "Willkommen auf AlpenSMP",
-    description: "Survival für Java und Bedrock.",
+    description: "Gemeinsam Survival spielen – mit Java oder Bedrock.",
     keywords: "willkommen survival community",
     blocks: [
-      "Deutschsprachiger Survival-Server, gemeinsame Welt, keine Pay-to-Win-Mechaniken.",
-      "Dazu Claims, optionaler Voice Chat, Homes, TPA, RTP, Todesgräber und Spieler-Teams über /team create.",
+      "Eine deutschsprachige Survival-Community in einer gemeinsamen Welt.",
+      "Java und Bedrock spielen zusammen. Der Einstieg ist kostenlos und ohne Pay-to-Win.",
+      "Claims, Homes, TPA und Todesgräber helfen dir beim Spielen; Voice Chat und Teams sind optional.",
     ],
   },
   {
     id: "alpen-join",
     track: "alpen",
     title: "Server beitreten",
-    description: "IP, Port, Version.",
+    description: "Die richtige Adresse für deine Edition – ohne Rätselraten.",
     keywords: "join ip bedrock port version",
     blocks: [
-      "Java: alpensmp.net. Port nicht eintragen. Der SRV-Eintrag geht auf play.alpensmp.net, Port 25565.",
-      "Bedrock: play.alpensmp.net, Port 19132. Bedrock ignoriert den SRV-Eintrag.",
-      "Empfohlen: Minecraft 1.21.11. Version 26.2+ kann Verbindungsprobleme machen.",
+      `Java Edition: ${SITE.ip} – das Port-Feld leer lassen.`,
+      `Bedrock Edition: ${SITE.play} – Port ${SITE.bedrockPort}.`,
+      `Empfohlene Java-Version: Minecraft ${SITE.version}. Mit einer anderen Version kann die Verbindung scheitern.`,
     ],
   },
   {
     id: "alpen-regeln",
     track: "alpen",
     title: "Server-Regeln",
-    description: "Immer das offizielle Regelwerk nutzen.",
+    description: "Die Kurzfassung hilft beim Einstieg; verbindlich ist das vollständige Regelwerk.",
     keywords: "regeln fairplay mods",
     blocks: [
-      "14 verbindliche Regeln – für Minecraft und, soweit genannt, Discord.",
-      "Kurzfassung: Respekt, kein Cheat, Claims nicht griefen, Fair Play. Die vollständige Fassung steht unter Regeln.",
+      `${RULES.length} verbindliche Regeln für Minecraft und – soweit dort genannt – Discord.`,
+      "Wichtig: respektvoll bleiben, fair spielen, nicht cheaten und fremde Claims in Ruhe lassen.",
     ],
   },
   {
     id: "alpen-voice",
     track: "alpen",
     title: "Voice Chat",
-    description: "Simple Voice Chat, optional.",
+    description: "Sprich mit Spielern in deiner Nähe – wenn du möchtest.",
     keywords: "voice modrinth mikro",
     blocks: [
-      "Nähe-basierte Sprache. Ohne Mod kannst du trotzdem joinen.",
-      "Java-Mod passend zu 1.21.11, zum Beispiel über die Modrinth-App.",
+      "Simple Voice Chat ist optional. Auch ohne Mod kannst du ganz normal mitspielen.",
+      `Für Java brauchst du den Client-Mod passend zu Minecraft ${SITE.version}. Die Anleitung findest du unter „Mods & Voice“.`,
     ],
   },
   {
     id: "alpen-teams",
     track: "alpen",
     title: "Spieler-Teams",
-    description: "Erst /team create. Prefix und der Rest gehen sonst nicht.",
+    description: "Erstelle zuerst dein Team – dann werden die Team-Befehle freigeschaltet.",
     keywords: "team create prefix home warp echest chat pvp ally",
     blocks: [
-      "Team anlegen: /team create Name. 3 bis 10 Buchstaben, nur a bis z, kein Farbcode. Gamers, Rise und Up sind gesperrt. Kostenlos, höchstens 20 Mitglieder.",
-      "Ohne Team gehen /team prefix, /team home, /team warp und /tc nicht.",
-      "Prefix danach: /team prefix &cAlpen. Farbcode und Buchstaben zusammen 3 bis 10 Zeichen. Im Chat folgt ein Leerzeichen.",
-      "Team-Home und Warps: 3 Sekunden Wartezeit, Abbruch bei Bewegung oder Schaden, danach 120 Sekunden Pause. Höchstens 3 Warps. Friendly Fire ist in neuen Teams aus.",
+      "Mit /team create Name legst du kostenlos ein Team an. Der Name braucht 3–10 Kleinbuchstaben (a–z); Gamers, Rise und Up sind reserviert. Pro Team sind bis zu 20 Mitglieder möglich.",
+      "Danach kannst du /team prefix, /team home, /team warp und /tc für den Team-Chat nutzen. Ein Prefix darf inklusive Farbcode 3–10 Zeichen lang sein.",
+      "Team-Home und Warps haben 3 Sekunden Wartezeit; Bewegung oder Schaden bricht den Teleport ab. Danach gilt eine Abklingzeit von 120 Sekunden. Maximal 3 Warps; in neuen Teams ist Friendly Fire ausgeschaltet.",
     ],
   },
   {

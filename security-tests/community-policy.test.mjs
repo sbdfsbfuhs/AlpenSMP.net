@@ -207,6 +207,14 @@ test("community write policy separates moderation from deletion", () => {
 test("staff log identity and timestamp come from the server actor", () => {
   assert.deepEqual(
     policy.createStaffLogEntry(
+      { action: "Login" },
+      { username: "manager", role: "buildmanager" },
+      899,
+    ),
+    { by: "manager", action: "Login", detail: "", ts: 899 },
+  );
+  assert.deepEqual(
+    policy.createStaffLogEntry(
       { action: "Rolle geändert", detail: "helper -> admin" },
       { username: "owner", role: "owner" },
       900,
@@ -257,6 +265,13 @@ test("buildmanager staff logs require a valid target account", () => {
   assert.throws(
     () => policy.createStaffLogEntry(
       { action: "Account gelöscht" },
+      { username: "manager", role: "buildmanager" },
+    ),
+    /invalid_staff_log/,
+  );
+  assert.throws(
+    () => policy.createStaffLogEntry(
+      { action: "Account gelöscht", target: "builder" },
       { username: "manager", role: "buildmanager" },
     ),
     /invalid_staff_log/,

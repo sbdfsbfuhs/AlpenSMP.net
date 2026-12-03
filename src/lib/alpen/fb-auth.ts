@@ -221,6 +221,20 @@ export function clearFirebaseLogin() {
   }
 }
 
+export const STAFF_AUTH_EXPIRED_EVENT = "alpen-staff-auth-expired";
+
+export function firebaseTokenExpiresAt(): number | null {
+  const expiresAt = readStored()?.expiresAt;
+  return typeof expiresAt === "number" && Number.isFinite(expiresAt) ? expiresAt : null;
+}
+
+export function expireFirebaseLogin() {
+  clearFirebaseLogin();
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new Event(STAFF_AUTH_EXPIRED_EVENT));
+  }
+}
+
 export function clearFirebaseAccessToken() {
   writeStored(null);
 }
@@ -236,7 +250,7 @@ export async function ensureIdToken(): Promise<string | null> {
   });
   const data = (await res.json()) as { id_token?: string; refresh_token?: string; expires_in?: string; user_id?: string; error?: { message?: string } };
   if (!res.ok || !data.id_token || !data.refresh_token) {
-    writeStored(null);
+    expireFirebaseLogin();
     return null;
   }
   const next: Stored = {

@@ -1,8 +1,10 @@
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { useLive } from "@/components/site/staff-live";
 import { Neu } from "@/components/site/staff-shared";
 import { ensureIdToken } from "@/lib/alpen/fb-auth";
 import { asRole, roleLabel, ROLES } from "@/lib/alpen/roles";
+import { requestStaffInactivityReminder } from "@/lib/alpen/staff-email";
+import { isStaffInactive } from "@/lib/alpen/staff-inactivity";
 import { securityJson } from "@/lib/alpen/security";
 import { SITE } from "@/lib/alpen/site";
 import {
@@ -52,13 +54,13 @@ function weekStart() {
   return date.getTime();
 }
 
-function dateInZurich() {
+function dateInZurich(timestamp = Date.now()) {
   const parts = new Intl.DateTimeFormat("en-US", {
     timeZone: "Europe/Zurich",
     year: "numeric",
     month: "2-digit",
     day: "2-digit",
-  }).formatToParts(new Date());
+  }).formatToParts(new Date(timestamp));
   return `${parts.find((part) => part.type === "year")?.value}-${parts.find((part) => part.type === "month")?.value}-${parts.find((part) => part.type === "day")?.value}`;
 }
 
@@ -93,7 +95,10 @@ type MinecraftActivity = ActivityBuckets & {
 type ActivityReport = {
   ok: true;
   trackingReady?: boolean;
+  worldTimeTrackingReady?: boolean;
   minecraftNames?: Record<string, string>;
+  worldTimeConsent?: Record<string, boolean>;
+  worldTime?: Record<string, Record<string, number>>;
   members: Record<string, { website?: ActivityBuckets; minecraft?: MinecraftActivity }>;
 };
 
@@ -128,9 +133,18 @@ function isMinecraftActivity(value: unknown): value is MinecraftActivity {
 function isActivityReport(value: unknown): value is ActivityReport {
   if (!isRecord(value) || value.ok !== true || !isRecord(value.members)) return false;
   if ("trackingReady" in value && typeof value.trackingReady !== "boolean") return false;
+  if ("worldTimeTrackingReady" in value && typeof value.worldTimeTrackingReady !== "boolean") return false;
   if ("minecraftNames" in value && (
     !isRecord(value.minecraftNames) ||
     !Object.values(value.minecraftNames).every((name) => typeof name === "string")
+  )) return false;
+  if ("worldTimeConsent" in value && (
+    !isRecord(value.worldTimeConsent) ||
+    !Object.values(value.worldTimeConsent).every((consent) => typeof consent === "boolean")
+  )) return false;
+  if ("worldTime" in value && (
+    !isRecord(value.worldTime) ||
+    !Object.values(value.worldTime).every((worlds) => isNumericRecord(worlds))
   )) return false;
   return Object.values(value.members).every((member) => {
     if (!isRecord(member)) return false;
@@ -178,18 +192,121 @@ function durationLabel(seconds: number) {
   return hours ? `${hours} h ${remainingMinutes} min` : `${minutes} min`;
 }
 
+function ActivityRankingChart({
+  title,
+  rows,
+  formatValue = durationLabel,
+}: {
+  title: string;
+  rows: Array<{ username: string; label: string; value: number }>;
+  formatValue?: (value: number) => string;
+}) {
+  const maximum = Math.max(1, ...rows.map((row) => row.value));
+  return (
+    <section className="rounded-xl border border-white/10 p-3">
+      <h4 className="text-sm font-semibold">{title}</h4>
+      {rows.length ? (
+        <ol className="mt-3 space-y-3">
+          {rows.map((row) => (
+            <li key={row.username}>
+              <div className="mb-1 flex justify-between gap-3 text-xs">
+                <span className="truncate">{row.label}</span>
+                <span className="shrink-0 text-muted">{formatValue(row.value)}</span>
+              </div>
+              <div
+                className="h-2 overflow-hidden rounded-full bg-white/10"
+                role="progressbar"
+                aria-label={`${row.label}: ${formatValue(row.value)}`}
+                aria-valuemin={0}
+                aria-valuemax={maximum}
+                aria-valuenow={row.value}
+              >
+                <div
+                  className="h-full rounded-full bg-brand"
+                  style={{ width: `${(row.value / maximum) * 100}%` }}
+                />
+              </div>
+            </li>
+          ))}
+        </ol>
+      ) : <p className="mt-2 text-xs text-muted">Noch keine erfassten Werte.</p>}
+    </section>
+  );
+}
+
+function ActivityWeeklyTrend({
+  rows,
+}: {
+  rows: Array<{ date: string; website: number; minecraft: number }>;
+}) {
+  const maximum = Math.max(1, ...rows.flatMap((row) => [row.website, row.minecraft]));
+  return (
+    <section className="rounded-xl border border-white/10 p-3 lg:col-span-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h4 className="text-sm font-semibold">Teamaktivität · letzte 7 Tage</h4>
+        <div className="flex gap-3 text-xs text-muted">
+          <span><span className="mr-1 inline-block size-2 rounded-full bg-sky-400" />Website</span>
+          <span><span className="mr-1 inline-block size-2 rounded-full bg-brand" />Minecraft aktiv</span>
+        </div>
+      </div>
+      <ol className="mt-3 space-y-2">
+        {rows.map((row) => (
+          <li key={row.date} className="grid grid-cols-[3.5rem_minmax(0,1fr)_auto] items-center gap-2 text-xs">
+            <span className="text-muted">{dateLabel(row.date)}</span>
+            <div className="space-y-1">
+              <div
+                className="h-1.5 rounded-full bg-sky-400"
+                role="progressbar"
+                aria-label={`${dateLabel(row.date)} Website: ${durationLabel(row.website)}`}
+                aria-valuemin={0}
+                aria-valuemax={maximum}
+                aria-valuenow={row.website}
+                style={{ width: `${(row.website / maximum) * 100}%` }}
+              />
+              <div
+                className="h-1.5 rounded-full bg-brand"
+                role="progressbar"
+                aria-label={`${dateLabel(row.date)} Minecraft aktiv: ${durationLabel(row.minecraft)}`}
+                aria-valuemin={0}
+                aria-valuemax={maximum}
+                aria-valuenow={row.minecraft}
+                style={{ width: `${(row.minecraft / maximum) * 100}%` }}
+              />
+            </div>
+            <span className="text-right text-muted">
+              {durationLabel(row.website)} / {durationLabel(row.minecraft)}
+            </span>
+          </li>
+        ))}
+      </ol>
+    </section>
+  );
+}
+
 function StaffActivityStats({
   people,
+  title = "Aktivität diese Woche",
+  presence,
 }: {
-  people: Array<{ username: string; label: string }>;
+  people: Array<{ username: string; label: string; role?: string }>;
+  title?: string;
+  presence?: Record<string, { lastSeen?: number }>;
 }) {
   const [website, setWebsite] = useState<ActivityReport | null>(null);
   const [minecraft, setMinecraft] = useState<ActivityReport | null>(null);
   const [errors, setErrors] = useState<{ website?: string; minecraft?: string }>({});
   const [loading, setLoading] = useState(true);
   const [refreshKey, setRefreshKey] = useState(0);
+  const [sortMode, setSortMode] = useState<"least" | "most" | "name">("least");
+  const [expanded, setExpanded] = useState(false);
+  const contentId = useId();
+  const loginLogs = useLive<{ by?: string; action?: string; ts?: number }>(
+    "staffLog",
+    Boolean(presence) && expanded,
+  );
 
   useEffect(() => {
+    if (!expanded) return;
     let active = true;
     const load = async () => {
       setLoading(true);
@@ -232,12 +349,13 @@ function StaffActivityStats({
     };
     void load();
     return () => { active = false; };
-  }, [refreshKey]);
+  }, [expanded, refreshKey]);
 
   useEffect(() => {
+    if (!expanded) return;
     const timer = window.setInterval(() => setRefreshKey((value) => value + 1), 60_000);
     return () => window.clearInterval(timer);
-  }, []);
+  }, [expanded]);
 
   const today = dateInZurich();
   const start = activityWeekStart();
@@ -246,155 +364,501 @@ function StaffActivityStats({
     (Date.parse(`${today}T00:00:00.000Z`) - Date.parse(`${start}T00:00:00.000Z`)) / 86_400_000,
   ) + 1;
   const detailDates = Array.from({ length: 7 }, (_, index) => dateOffset(today, index - 6));
+  const sortedPeople = [...people].sort((a, b) => {
+    const left = ROLES.indexOf(asRole(a.role));
+    const right = ROLES.indexOf(asRole(b.role));
+    return left - right || a.username.localeCompare(b.username, "de");
+  });
+  const activityRows = sortedPeople.map(({ username, label, role }) => {
+    const siteMember = website?.members[username];
+    const gameMember = minecraft?.members[username];
+    const game = gameMember?.minecraft;
+    const siteSeconds = currentWeekActivity(siteMember?.website, siteStart);
+    const siteReady = Boolean(siteMember);
+    const gameReady = Boolean(gameMember && minecraft?.trackingReady);
+    const metricsReady = Boolean(gameReady && game?.active && game.afk);
+    const activeSeconds = currentWeekActivity(game?.active, start);
+    const afkSeconds = currentWeekActivity(game?.afk, start);
+    return {
+      username,
+      label,
+      role,
+      game,
+      siteMember,
+      siteReady,
+      gameReady,
+      metricsReady,
+      siteSeconds,
+      activeSeconds,
+      afkSeconds,
+      complete: siteReady && metricsReady,
+      worldTimes: Object.entries(minecraft?.worldTime?.[username] || {})
+        .filter(([, seconds]) => seconds > 0)
+        .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], "de")),
+    };
+  });
+  const summaryNow = Date.now();
+  const onlineRows = presence
+    ? sortedPeople.filter(({ username }) => {
+        const lastSeen = presence[username]?.lastSeen || 0;
+        return summaryNow - lastSeen < 45_000;
+      })
+    : [];
+  const neverOnlineRows = presence && Object.keys(presence).length
+    ? sortedPeople.filter(({ username }) => {
+        const lastSeen = presence[username]?.lastSeen;
+        return typeof lastSeen !== "number" || !Number.isFinite(lastSeen) || lastSeen <= 0;
+      })
+    : [];
+  const topMinecraft = [...activityRows]
+    .filter((row) => row.metricsReady && row.activeSeconds > 0)
+    .sort((a, b) => b.activeSeconds - a.activeSeconds || a.label.localeCompare(b.label, "de"))
+    .slice(0, 5)
+    .map(({ username, label, activeSeconds }) => ({ username, label, value: activeSeconds }));
+  const topWebsite = [...activityRows]
+    .filter((row) => row.siteReady && row.siteSeconds > 0)
+    .sort((a, b) => b.siteSeconds - a.siteSeconds || a.label.localeCompare(b.label, "de"))
+    .slice(0, 5)
+    .map(({ username, label, siteSeconds }) => ({ username, label, value: siteSeconds }));
+  const loginCounts = new Map<string, number>();
+  const weekStart = activityWeekStart();
+  for (const log of Object.values(loginLogs)) {
+    if (
+      log.action === "Login"
+      && typeof log.by === "string"
+      && typeof log.ts === "number"
+      && Number.isFinite(log.ts)
+      && dateInZurich(log.ts) >= weekStart
+    ) {
+      loginCounts.set(log.by, (loginCounts.get(log.by) || 0) + 1);
+    }
+  }
+  const topLogins = sortedPeople
+    .map(({ username, label }) => ({ username, label, value: loginCounts.get(username) || 0 }))
+    .filter((row) => row.value > 0)
+    .sort((a, b) => b.value - a.value || a.label.localeCompare(b.label, "de"))
+    .slice(0, 5);
+  const totalLogins = sortedPeople.reduce(
+    (total, person) => total + (loginCounts.get(person.username) || 0),
+    0,
+  );
+  const mostLogins = topLogins[0];
+  const zeroMinecraftRows = activityRows.filter(
+    (row) => row.metricsReady && row.activeSeconds === 0,
+  );
+  const hourTotals = Array.from({ length: 24 }, () => 0);
+  for (const row of activityRows) {
+    if (!row.metricsReady) continue;
+    for (const hours of Object.values(row.game?.hourly || {})) {
+      for (const [hour, bucket] of Object.entries(hours)) {
+        hourTotals[Number(hour)] += bucket.active;
+      }
+    }
+  }
+  const busiestTeamHour = Math.max(...hourTotals) > 0 ? hourTotals.indexOf(Math.max(...hourTotals)) : null;
+  const weeklyTrend = detailDates.map((date) => ({
+    date,
+    website: activityRows.reduce(
+      (total, row) => total + (row.siteMember?.website?.daily[date] || 0),
+      0,
+    ),
+    minecraft: activityRows.reduce(
+      (total, row) => total + (row.metricsReady ? row.game?.active?.daily[date] || 0 : 0),
+      0,
+    ),
+  }));
+  const orderedActivityRows = [...activityRows].sort((a, b) => {
+    if (sortMode === "name") return a.label.localeCompare(b.label, "de");
+    if (a.complete !== b.complete) return a.complete ? 1 : -1;
+    const activityDifference = a.activeSeconds - b.activeSeconds;
+    return (sortMode === "least" ? activityDifference : -activityDifference)
+      || a.label.localeCompare(b.label, "de");
+  });
   return (
     <section className="card card-still space-y-3 p-4">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <h3 className="font-semibold">Aktivität diese Woche</h3>
-          <p className="mt-1 text-xs text-muted">
-            Minecraft-Zeit wird mit AlpenAFK in aktive und AFK-Zeit getrennt. Nachrichten werden nur
-            gezählt, nicht gespeichert; private Befehle sind Versuche. Minecraft-Stunden und -Tageswerte nutzen
-            Europe/Zurich: täglich 30 Tage, danach Wochenwerte bis maximal ein Jahr. Historische
-            Onlinezeit vor der Trennung bleibt als AFK-eingeschlossen gekennzeichnet.
-          </p>
+          <h3 className="font-semibold">{title}</h3>
         </div>
-        <button type="button" className="btn-ghost shrink-0" onClick={() => setRefreshKey((value) => value + 1)} disabled={loading}>
-          {loading ? "Lade…" : "Aktualisieren"}
-        </button>
+        <div className="flex shrink-0 flex-wrap justify-end gap-2">
+          {expanded ? (
+            <button
+              type="button"
+              className="btn-ghost"
+              onClick={() => setRefreshKey((value) => value + 1)}
+              disabled={loading}
+            >
+              {loading ? "Lade…" : "Aktualisieren"}
+            </button>
+          ) : null}
+          <button
+            type="button"
+            className="btn-ghost"
+            aria-expanded={expanded}
+            aria-controls={contentId}
+            aria-label={
+              expanded ? "Aktivitätsübersicht einklappen" : "Aktivitätsübersicht aufklappen"
+            }
+            onClick={() => setExpanded((value) => !value)}
+          >
+            {expanded ? "Einklappen" : "Aktivität anzeigen"}
+          </button>
+        </div>
       </div>
-      {loading ? <p className="text-sm text-muted">Aktivitätsdaten werden geladen…</p> : null}
-      {errors.website ? <p className="text-sm text-red-300" role="alert">Website: {errors.website}</p> : null}
-      {errors.minecraft ? <p className="text-sm text-red-300" role="alert">Minecraft: {errors.minecraft}</p> : null}
-      {!loading && minecraft?.trackingReady === false && !errors.minecraft ? (
-        <p className="text-sm text-amber-200">
-          Die Minecraft-Brücke oder AlpenAFK-Statusverbindung ist noch nicht bereit. Neue aktive/AFK-Werte
-          erscheinen, sobald die aktualisierte Bridge läuft.
-        </p>
-      ) : null}
-      {!loading && people.length === 0 ? <p className="text-sm text-muted">Keine aktiven Staff-Konten.</p> : null}
-      {!loading && people.length > 0 ? (
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[920px] text-left text-sm">
-            <thead className="text-xs text-muted">
-              <tr>
-                <th className="py-2 pr-3">Mitglied</th>
-                <th className="py-2 pr-3">Website</th>
-                <th className="py-2 pr-3">Minecraft aktiv</th>
-                <th className="py-2 pr-3">AFK</th>
-                <th className="py-2 pr-3">Öffentlich</th>
-                <th className="py-2 pr-3">Private Befehle*</th>
-                <th className="py-2 pr-3">Aktiv gesamt</th>
-                <th className="py-2">Ø/Tag</th>
-              </tr>
-            </thead>
-            <tbody>
-              {people.map(({ username, label }) => {
-                const siteMember = website?.members[username];
-                const gameMember = minecraft?.members[username];
-                const game = gameMember?.minecraft;
-                const siteSeconds = currentWeekActivity(siteMember?.website, siteStart);
-                const siteReady = Boolean(siteMember);
-                const gameReady = Boolean(gameMember && minecraft?.trackingReady);
-                const metricsReady = Boolean(gameReady && game?.active && game.afk);
-                const activeSeconds = currentWeekActivity(game?.active, start);
-                const afkSeconds = currentWeekActivity(game?.afk, start);
-                const totalActive = siteSeconds + activeSeconds;
-                const complete = siteReady && metricsReady;
-                return (
-                  <tr key={username} className="border-t border-white/10">
-                    <th scope="row" className="py-2 pr-3 font-medium">
-                      {label}
-                      {minecraft?.minecraftNames?.[username] ? (
-                        <span className="block text-xs font-normal text-muted">
-                          Minecraft: {minecraft.minecraftNames[username]}
-                        </span>
-                      ) : null}
-                      {totalActivity(game?.legacy) > 0 ? (
-                        <span className="block text-xs font-normal text-amber-200">
-                          Historisch inkl. AFK: {durationLabel(totalActivity(game?.legacy))}
-                        </span>
-                      ) : null}
-                    </th>
-                    <td className="py-2 pr-3">{siteReady ? durationLabel(siteSeconds) : "Nicht erfasst"}</td>
-                    <td className="py-2 pr-3">{metricsReady ? durationLabel(activeSeconds) : "—"}</td>
-                    <td className="py-2 pr-3">{metricsReady ? durationLabel(afkSeconds) : "—"}</td>
-                    <td className="py-2 pr-3">
-                      {gameReady ? currentWeekActivity(game?.publicMessages, start).toLocaleString("de-CH") : "—"}
-                    </td>
-                    <td className="py-2 pr-3">
-                      {gameReady ? currentWeekActivity(game?.privateCommands, start).toLocaleString("de-CH") : "—"}
-                    </td>
-                    <td className="py-2 pr-3">{complete ? durationLabel(totalActive) : "Unvollständig"}</td>
-                    <td className="py-2">{complete ? `${Math.round(totalActive / days / 60)} min` : "—"}</td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-          <p className="mt-2 text-xs text-muted">* Verwendete private Nachrichten-Befehle, keine bestätigten Zustellungen.</p>
-        </div>
-      ) : null}
-      {!loading && people.length > 0 ? (
-        <div className="space-y-2">
-          {people.map(({ username, label }) => {
-            const game = minecraft?.members[username]?.minecraft;
-            const peakHour = busiestHour(game);
-            const detailsReady = Boolean(minecraft?.trackingReady && game?.active && game.afk);
-            const messagesReady = Boolean(minecraft?.trackingReady && game?.publicMessages && game.privateCommands);
-            return (
-              <details key={`${username}-activity`} className="rounded-lg border border-white/10 px-3 py-2">
-                <summary className="cursor-pointer text-sm font-medium">
-                  Tagesdetails: {label} (letzte 7 Tage)
-                </summary>
-                <p className="mt-2 text-xs text-muted">
-                  Aktivste Stunde der letzten 30 Tage: {peakHour === null ? "noch keine aktiven Werte" : `${String(peakHour).padStart(2, "0")}:00–${String((peakHour + 1) % 24).padStart(2, "0")}:00 Uhr`}
-                </p>
-                <div className="mt-2 overflow-x-auto">
-                  <table className="w-full min-w-[650px] text-left text-xs">
-                    <thead className="text-muted">
-                      <tr>
-                        <th className="py-1 pr-3">Tag</th>
-                        <th className="py-1 pr-3">Aktiv</th>
-                        <th className="py-1 pr-3">AFK</th>
-                        <th className="py-1 pr-3">Öffentlich</th>
-                        <th className="py-1 pr-3">Private Befehle*</th>
-                        <th className="py-1">Alt: inkl. AFK</th>
-                      </tr>
-                    </thead>
-                    <tbody>
+      <div id={contentId} hidden={!expanded}>
+        {loading ? <p className="text-sm text-muted">Aktivitätsdaten werden geladen…</p> : null}
+        {errors.website ? (
+          <p className="text-sm text-red-300" role="alert">
+            Website: {errors.website}
+          </p>
+        ) : null}
+        {errors.minecraft ? (
+          <p className="text-sm text-red-300" role="alert">
+            Minecraft: {errors.minecraft}
+          </p>
+        ) : null}
+        {!loading && minecraft?.trackingReady === false && !errors.minecraft ? (
+          <p className="text-sm text-amber-200">
+            Die Minecraft-Brücke oder AlpenAFK-Statusverbindung ist noch nicht bereit. Neue
+            aktive/AFK-Werte erscheinen, sobald die aktualisierte Bridge läuft.
+          </p>
+        ) : null}
+        {!loading ? (
+          <>
+            <section aria-label="Team-Kurzüberblick">
+              <h4 className="mb-2 text-sm font-semibold">Team auf einen Blick</h4>
+              <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+                {presence ? (
+                  <article className="rounded-xl border border-white/10 bg-white/[0.025] p-3">
+                    <p className="text-xs text-muted">Jetzt online</p>
+                    <p className="mt-1 text-lg font-semibold">
+                      {Object.keys(presence).length ? onlineRows.length : "—"}
+                    </p>
+                    <p className="text-xs text-muted">
+                      {Object.keys(presence).length
+                        ? onlineRows.map((row) => row.label).join(", ") || "Niemand aktuell online"
+                        : "Präsenzdaten werden geladen"}
+                    </p>
+                  </article>
+                ) : null}
+                {presence ? (
+                  <article className="rounded-xl border border-white/10 bg-white/[0.025] p-3">
+                    <p className="text-xs text-muted">Erfasste Anmeldungen diese Woche</p>
+                    <p className="mt-1 text-lg font-semibold">{totalLogins}</p>
+                    <p className="text-xs text-muted">
+                        {mostLogins
+                          ? `Am häufigsten: ${mostLogins.label} (${mostLogins.value})`
+                          : "Aus dem Staff-Protokoll"}
+                    </p>
+                  </article>
+                ) : null}
+                <article className="rounded-xl border border-white/10 bg-white/[0.025] p-3">
+                  <p className="text-xs text-muted">Am aktivsten · Minecraft diese Woche</p>
+                  <p className="mt-1 text-lg font-semibold">
+                    {topMinecraft[0] ? durationLabel(topMinecraft[0].value) : "—"}
+                  </p>
+                  <p className="text-xs text-muted">
+                    {topMinecraft[0]?.label || (
+                      minecraft?.trackingReady ? "Noch keine aktive Zeit erfasst" : "Minecraft-Messdaten fehlen"
+                    )}
+                  </p>
+                </article>
+                <article className="rounded-xl border border-white/10 bg-white/[0.025] p-3">
+                  <p className="text-xs text-muted">Am längsten auf der Website diese Woche</p>
+                  <p className="mt-1 text-lg font-semibold">
+                    {topWebsite[0] ? durationLabel(topWebsite[0].value) : "—"}
+                  </p>
+                  <p className="text-xs text-muted">
+                    {topWebsite[0]?.label || (
+                      website ? "Noch keine aktive Zeit erfasst" : "Website-Messdaten fehlen"
+                    )}
+                  </p>
+                </article>
+                <article className="rounded-xl border border-white/10 bg-white/[0.025] p-3">
+                  <p className="text-xs text-muted">Aktivste Minecraft-Stunde · letzte 30 Tage</p>
+                  <p className="mt-1 text-lg font-semibold">
+                    {busiestTeamHour === null
+                      ? "—"
+                      : `${String(busiestTeamHour).padStart(2, "0")}:00–${String((busiestTeamHour + 1) % 24).padStart(2, "0")}:00`}
+                  </p>
+                  <p className="text-xs text-muted">Teamweit, nur erfasste aktive Spielzeit</p>
+                </article>
+                <article className="rounded-xl border border-white/10 bg-white/[0.025] p-3">
+                  <p className="text-xs text-muted">Keine aktive Minecraft-Zeit diese Woche</p>
+                  <p className="mt-1 text-lg font-semibold">{zeroMinecraftRows.length}</p>
+                  <p className="text-xs text-muted">
+                    {zeroMinecraftRows.map((row) => row.label).join(", ") || "Alle mit Messdaten waren aktiv"}
+                  </p>
+                </article>
+                {presence && Object.keys(presence).length ? (
+                  <article className="rounded-xl border border-white/10 bg-white/[0.025] p-3">
+                    <p className="text-xs text-muted">Noch nie im Staff-Center erfasst</p>
+                    <p className="mt-1 text-lg font-semibold">{neverOnlineRows.length}</p>
+                    <p className="text-xs text-muted">
+                      {neverOnlineRows.map((row) => row.label).join(", ") || "Für alle gibt es einen Login-Zeitpunkt"}
+                    </p>
+                  </article>
+                ) : null}
+              </div>
+            </section>
+            <div className="grid gap-3 lg:grid-cols-2">
+              {presence ? (
+                <ActivityRankingChart
+                  title="Erfasste Anmeldungen · Top 5 diese Woche"
+                  rows={topLogins}
+                  formatValue={(count) => `${count} ×`}
+                />
+              ) : null}
+              <ActivityRankingChart title="Minecraft aktiv · Top 5 diese Woche" rows={topMinecraft} />
+              <ActivityRankingChart title="Website aktiv · Top 5 diese Woche" rows={topWebsite} />
+              <ActivityWeeklyTrend rows={weeklyTrend} />
+              <p className="text-xs text-muted lg:col-span-2">
+                Die Anmeldezahl stammt aus gespeicherten erfolgreichen Login-Ereignissen im Staff-Protokoll.
+                Website-Werte zeigen aktive Zeit; einzelne Seitenaufrufe werden nicht gezählt.
+              </p>
+            </div>
+          </>
+        ) : null}
+        {!loading && people.length > 0 ? (
+          <div className="flex flex-wrap items-end justify-between gap-3">
+            <p className="text-xs text-muted">
+              Aktivitätswerte zeigen Nutzung, nicht erledigte Arbeit. Vergleiche sie bei Bedarf mit
+              den Aufgaben.
+            </p>
+            <label className="text-xs text-muted">
+              Sortieren nach
+              <select
+                className="field mt-1 min-w-48 py-1.5 text-sm"
+                value={sortMode}
+                onChange={(event) => {
+                  const value = event.target.value;
+                  if (value === "least" || value === "most" || value === "name") setSortMode(value);
+                }}
+              >
+                <option value="least">Minecraft aktiv · wenigste zuerst</option>
+                <option value="most">Minecraft aktiv · meiste zuerst</option>
+                <option value="name">Name A–Z</option>
+              </select>
+            </label>
+          </div>
+        ) : null}
+        {!loading && people.length === 0 ? (
+          <p className="text-sm text-muted">Keine aktiven Staff-Konten.</p>
+        ) : null}
+        {!loading && people.length > 0 ? (
+          <div className="grid gap-3 xl:grid-cols-2">
+            {orderedActivityRows.map((row) => {
+              const { username, label, role, game } = row;
+              const peakHour = busiestHour(game);
+              const detailsReady = row.metricsReady;
+              const messagesReady = Boolean(
+                row.gameReady && game?.publicMessages && game.privateCommands,
+              );
+              const worldConsent = minecraft?.worldTimeConsent?.[username] === true;
+              return (
+                <article
+                  key={`${username}-activity`}
+                  className="rounded-xl border border-white/10 bg-white/[0.025] p-4"
+                >
+                  <header className="flex flex-wrap items-start justify-between gap-3">
+                    <div>
+                      <h4 className="font-semibold">{label}</h4>
+                      <p className="text-xs text-muted">
+                        {role ? roleLabel(role) : "Teammitglied"}
+                        {minecraft?.minecraftNames?.[username]
+                          ? ` · Minecraft: ${minecraft.minecraftNames[username]}`
+                          : ""}
+                      </p>
+                    </div>
+                    <div className="text-right">
+                      <p className="text-xl font-semibold">
+                        {row.metricsReady ? durationLabel(row.activeSeconds) : "—"}
+                      </p>
+                      <p className="text-xs text-muted">Minecraft aktiv · diese Woche</p>
+                    </div>
+                  </header>
+                  <dl className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3">
+                    <div className="rounded-lg bg-white/5 p-3">
+                      <dt className="text-xs text-muted">Website aktiv</dt>
+                      <dd className="mt-1 font-medium">
+                        {row.siteReady ? durationLabel(row.siteSeconds) : "Nicht erfasst"}
+                      </dd>
+                    </div>
+                    <div className="rounded-lg bg-white/5 p-3">
+                      <dt className="text-xs text-muted">Minecraft aktiv</dt>
+                      <dd className="mt-1 font-medium">
+                        {row.metricsReady ? durationLabel(row.activeSeconds) : "Daten fehlen"}
+                      </dd>
+                    </div>
+                    <div className="rounded-lg bg-white/5 p-3">
+                      <dt className="text-xs text-muted">Minecraft AFK</dt>
+                      <dd className="mt-1 font-medium">
+                        {row.metricsReady ? durationLabel(row.afkSeconds) : "Daten fehlen"}
+                      </dd>
+                    </div>
+                    <div className="rounded-lg bg-white/5 p-3">
+                      <dt className="text-xs text-muted">Ø Minecraft aktiv / Tag</dt>
+                      <dd className="mt-1 font-medium">
+                        {row.metricsReady
+                          ? `${Math.round(row.activeSeconds / days / 60)} min`
+                          : "—"}
+                      </dd>
+                    </div>
+                    <div className="rounded-lg bg-white/5 p-3">
+                      <dt className="text-xs text-muted">Öffentliche Nachrichten</dt>
+                      <dd className="mt-1 font-medium">
+                        {messagesReady
+                          ? currentWeekActivity(game?.publicMessages, start).toLocaleString("de-CH")
+                          : "—"}
+                      </dd>
+                    </div>
+                    <div className="rounded-lg bg-white/5 p-3">
+                      <dt className="text-xs text-muted">Private Befehle*</dt>
+                      <dd className="mt-1 font-medium">
+                        {messagesReady
+                          ? currentWeekActivity(game?.privateCommands, start).toLocaleString(
+                              "de-CH",
+                            )
+                          : "—"}
+                      </dd>
+                    </div>
+                    {presence ? (
+                      <div className="rounded-lg bg-white/5 p-3">
+                        <dt className="text-xs text-muted">Erfasste Anmeldungen diese Woche</dt>
+                        <dd className="mt-1 font-medium">
+                            {(loginCounts.get(username) || 0).toLocaleString("de-CH")}
+                        </dd>
+                      </div>
+                    ) : null}
+                  </dl>
+                  <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
+                    <span
+                      className={`rounded-full border px-2 py-1 ${row.complete ? "border-emerald-500/40 text-emerald-200" : "border-amber-500/40 text-amber-200"}`}
+                    >
+                      {row.complete ? "Messdaten vollständig" : "Messdaten unvollständig"}
+                    </span>
+                    {worldConsent ? (
+                      minecraft?.worldTimeTrackingReady === false ? (
+                        <span className="text-amber-200">Weltzeit-Bridge wartet</span>
+                      ) : row.worldTimes.length ? (
+                        row.worldTimes.map(([world, seconds]) => (
+                          <span
+                            key={world}
+                            className="rounded-full border border-white/15 px-2 py-1"
+                          >
+                            {world} · {durationLabel(seconds)}
+                          </span>
+                        ))
+                      ) : (
+                        <span className="text-muted">Noch keine Weltzeit</span>
+                      )
+                    ) : (
+                      <span className="text-muted">Keine separate Weltzeit-Freigabe</span>
+                    )}
+                  </div>
+                  {totalActivity(game?.legacy) > 0 ? (
+                    <p className="mt-2 text-xs text-amber-200">
+                      Historische Minecraft-Zeit inkl. AFK:{" "}
+                      {durationLabel(totalActivity(game?.legacy))}
+                    </p>
+                  ) : null}
+                  <details className="mt-3 rounded-lg border border-white/10 px-3 py-2">
+                    <summary className="cursor-pointer text-sm font-medium">
+                      Tagesverlauf · letzte 7 Tage
+                    </summary>
+                    <p className="mt-2 text-xs text-muted">
+                      Aktivste Stunde der letzten 30 Tage:{" "}
+                      {peakHour === null
+                        ? "noch keine aktiven Werte"
+                        : `${String(peakHour).padStart(2, "0")}:00–${String((peakHour + 1) % 24).padStart(2, "0")}:00 Uhr`}
+                    </p>
+                    <div className="mt-2 grid gap-2 sm:grid-cols-2">
                       {detailDates.map((date) => (
-                        <tr key={date} className="border-t border-white/10">
-                          <th scope="row" className="py-1 pr-3 font-medium">{dateLabel(date)}</th>
-                          <td className="py-1 pr-3">{detailsReady ? durationLabel(game?.active?.daily[date] || 0) : "—"}</td>
-                          <td className="py-1 pr-3">{detailsReady ? durationLabel(game?.afk?.daily[date] || 0) : "—"}</td>
-                          <td className="py-1 pr-3">{messagesReady ? (game?.publicMessages?.daily[date] || 0).toLocaleString("de-CH") : "—"}</td>
-                          <td className="py-1 pr-3">{messagesReady ? (game?.privateCommands?.daily[date] || 0).toLocaleString("de-CH") : "—"}</td>
-                          <td className="py-1">{game?.legacy?.daily[date] ? durationLabel(game.legacy.daily[date]) : "—"}</td>
-                        </tr>
+                        <div key={date} className="rounded-lg bg-white/5 p-3">
+                          <h5 className="text-xs font-semibold">{dateLabel(date)}</h5>
+                          <dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 text-xs">
+                            <dt className="text-muted">Website aktiv</dt>
+                            <dd>
+                              {row.siteReady
+                                ? durationLabel(row.siteMember?.website?.daily[date] || 0)
+                                : "—"}
+                            </dd>
+                            <dt className="text-muted">Minecraft aktiv</dt>
+                            <dd>
+                              {detailsReady ? durationLabel(game?.active?.daily[date] || 0) : "—"}
+                            </dd>
+                            <dt className="text-muted">AFK</dt>
+                            <dd>
+                              {detailsReady ? durationLabel(game?.afk?.daily[date] || 0) : "—"}
+                            </dd>
+                            <dt className="text-muted">Öffentliche Nachrichten</dt>
+                            <dd>
+                              {messagesReady
+                                ? (game?.publicMessages?.daily[date] || 0).toLocaleString("de-CH")
+                                : "—"}
+                            </dd>
+                            <dt className="text-muted">Private Befehle*</dt>
+                            <dd>
+                              {messagesReady
+                                ? (game?.privateCommands?.daily[date] || 0).toLocaleString("de-CH")
+                                : "—"}
+                            </dd>
+                            {game?.legacy?.daily[date] ? (
+                              <>
+                                <dt className="text-muted">Historisch inkl. AFK</dt>
+                                <dd>{durationLabel(game.legacy.daily[date])}</dd>
+                              </>
+                            ) : null}
+                          </dl>
+                        </div>
                       ))}
-                    </tbody>
-                  </table>
-                </div>
-              </details>
-            );
-          })}
-        </div>
-      ) : null}
+                    </div>
+                  </details>
+                </article>
+              );
+            })}
+            <p className="text-xs text-muted xl:col-span-2">
+              * Private Befehle sind Nutzungsversuche; Inhalte und Empfänger werden nicht gezählt.
+            </p>
+          </div>
+        ) : null}
+      </div>
     </section>
   );
 }
 
-export function Roster({ owner, note }: { owner: boolean; note: (text: string) => void }) {
+export function Roster({
+  owner,
+  viewRole,
+  username,
+  note,
+}: {
+  owner: boolean;
+  viewRole: string;
+  username: string;
+  note: (text: string) => void;
+}) {
+  const buildmanagerView = viewRole === "buildmanager";
   const users = useLive<{
     role?: string;
     disabled?: boolean;
     lateDays?: number;
     displayName?: string;
     profileColor?: string;
-  }>("staffDirectory");
-  const presence = useLive<{ lastSeen?: number; writingAt?: number }>("presence");
-  const tasks = useLive<{ title?: string; assignee?: string; by?: string; acceptedBy?: string; status?: string; done?: boolean; ts?: number; updatedAt?: number }>("tasks");
-  const absences = useLive<{ by?: string; from?: string; until?: string }>("absences");
+  }>(
+    "staffDirectory",
+    true,
+    buildmanagerView ? { orderBy: "role", equalTo: "builder" } : undefined,
+  );
+  const ownDirectory = useLive<unknown>(
+    `staffDirectory/${encodeURIComponent(username)}`,
+    buildmanagerView,
+  );
+  const presence = useLive<{ lastSeen?: number; writingAt?: number }>("presence", !buildmanagerView);
+  const tasks = useLive<{ title?: string; assignee?: string; by?: string; acceptedBy?: string; status?: string; done?: boolean; ts?: number; updatedAt?: number }>("tasks", !buildmanagerView);
+  const absences = useLive<{ by?: string; from?: string; until?: string }>("absences", !buildmanagerView);
+  const [reminderSending, setReminderSending] = useState<string | null>(null);
+  const [remindersSent, setRemindersSent] = useState<Record<string, boolean>>({});
   const now = Date.now();
   const today = new Date().toISOString().slice(0, 10);
   const away = new Set(
@@ -403,7 +867,7 @@ export function Roster({ owner, note }: { owner: boolean; note: (text: string) =
       .map(([, item]) => item.by || ""),
   );
   const rank = new Map(ROLES.map((role, index) => [role, index]));
-  const people = entries(users).sort((a, b) => {
+  const people = entries(users).filter(([, item]) => !item.disabled).sort((a, b) => {
     const left = rank.get(asRole(a[1].role)) ?? ROLES.length;
     const right = rank.get(asRole(b[1].role)) ?? ROLES.length;
     if (left !== right) return left - right;
@@ -425,8 +889,52 @@ export function Roster({ owner, note }: { owner: boolean; note: (text: string) =
     if (item.disabled || away.has(name)) return false;
     const seen = presence[name]?.lastSeen || 0;
     const limit = lateDays(item.lateDays);
-    return !seen || now - seen > limit * 86_400_000;
+    return isStaffInactive(seen, limit, now);
   });
+
+  async function sendInactivityReminder(targetUsername: string) {
+    if (reminderSending) return;
+    setReminderSending(targetUsername);
+    try {
+      const idToken = await ensureIdToken();
+      if (!idToken) throw new Error("Bitte melde dich erneut an.");
+      await requestStaffInactivityReminder({ idToken, username: targetUsername });
+      setRemindersSent((current) => ({ ...current, [targetUsername]: true }));
+      note(`Inaktivitätserinnerung an ${targetUsername} versendet`);
+    } catch (error) {
+      note(error instanceof Error ? error.message : "Die Erinnerung konnte nicht gesendet werden.");
+    } finally {
+      setReminderSending(null);
+    }
+  }
+
+  if (buildmanagerView) {
+    const selfRole = typeof ownDirectory.role === "string" ? ownDirectory.role : "";
+    const selfDisabled = ownDirectory.disabled === true;
+    const activityPeople = [
+      ...people
+        .filter(([, item]) => !item.disabled && asRole(item.role) === "builder")
+        .map(([member, item]) => ({
+          username: member,
+          label: item.displayName || member,
+          role: item.role,
+        })),
+      ...(!selfDisabled && selfRole === "buildmanager"
+        ? [{
+            username,
+            label: typeof ownDirectory.displayName === "string" ? ownDirectory.displayName : username,
+            role: selfRole,
+          }]
+        : []),
+    ];
+    return (
+      <div className="space-y-3">
+        <h2 className="text-lg font-semibold">Builder-Team</h2>
+        <p className="text-sm text-muted">Aktivität deiner Builder und deines eigenen Kontos. Sortiert nach Rolle.</p>
+        <StaffActivityStats people={activityPeople} title="Aktivität deiner Builder" />
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-3">
@@ -446,7 +954,12 @@ export function Roster({ owner, note }: { owner: boolean; note: (text: string) =
           <StaffActivityStats
             people={people
               .filter(([, item]) => !item.disabled)
-              .map(([username, item]) => ({ username, label: item.displayName || username }))}
+              .map(([username, item]) => ({
+                username,
+                label: item.displayName || username,
+                role: item.role,
+              }))}
+            presence={presence}
           />
         </>
       ) : null}
@@ -476,7 +989,7 @@ export function Roster({ owner, note }: { owner: boolean; note: (text: string) =
           if (task.status === "archived" || task.done) return false;
           return task.acceptedBy === name || task.assignee === name;
         });
-        const overdue = !absent && !item.disabled && days >= limit;
+        const overdue = !absent && !item.disabled && isStaffInactive(seen, limit, now);
         return (
           <div key={name}>
             {!hasBuildmanager && index === buildmanagerInsertIndex ? emptyBuildmanagerSection : null}
@@ -543,6 +1056,27 @@ export function Roster({ owner, note }: { owner: boolean; note: (text: string) =
                   ))}
                 </ul>
               ) : <p className="mt-1 text-muted">Keine offene Aufgabe</p>}
+              {owner && overdue && name !== username ? (
+                <div className="mt-3">
+                  <button
+                    className="btn-ghost"
+                    type="button"
+                    disabled={Boolean(reminderSending) || remindersSent[name] === true}
+                    onClick={() => void sendInactivityReminder(name)}
+                  >
+                    {reminderSending === name
+                      ? "Erinnerung wird gesendet…"
+                      : remindersSent[name]
+                        ? "Erinnerung gesendet"
+                        : "Inaktivitätserinnerung per E-Mail"}
+                  </button>
+                  {remindersSent[name] ? (
+                    <p className="mt-1 text-xs text-muted" role="status">
+                      An die hinterlegte persönliche E-Mail-Adresse gesendet.
+                    </p>
+                  ) : null}
+                </div>
+              ) : null}
             </article>
           </div>
         );

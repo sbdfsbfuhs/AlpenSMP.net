@@ -241,6 +241,10 @@ test("only an active owner can maintain staff accounts and the sanitized directo
   await assertSucceeds(
     set(ref(owner, "staffDirectory/helper"), { role: "admin", disabled: false, lateDays: 4 }),
   );
+  await assertSucceeds(remove(ref(owner, "staffDirectory/helper")));
+  await assertSucceeds(
+    set(ref(owner, "staffDirectory/helper"), { role: "admin", disabled: false, lateDays: 4 }),
+  );
   await assertFails(
     set(ref(owner, "staffDirectory/leak"), {
       role: "helper",
@@ -255,6 +259,7 @@ test("only an active owner can maintain staff accounts and the sanitized directo
   await assertFails(
     set(ref(admin, "staffDirectory/helper"), { role: "admin", disabled: false, lateDays: 4 }),
   );
+  await assertFails(remove(ref(admin, "staffDirectory/helper")));
 });
 
 test("buildmanager access is limited to queried Builder accounts and Builder management", async () => {
@@ -296,10 +301,29 @@ test("buildmanager access is limited to queried Builder accounts and Builder man
   await assertFails(update(ref(manager, "staffUsers/builder"), {
     activityConsent: { ...activityConsent, acceptedAt: 1_800_000_000_001 },
   }));
+  const builder = db("builder-uid");
+  await assertSucceeds(set(ref(builder, "staffUsers/builder/worldActivityConsent"), {
+    version: "staff-world-time-v1",
+    acceptedAt: 1_800_000_000_001,
+  }));
+  await assertFails(set(ref(builder, "staffUsers/builder/worldActivityConsent"), {
+    version: "staff-world-time-v2",
+    acceptedAt: 1_800_000_000_002,
+  }));
+  await assertSucceeds(remove(ref(builder, "staffUsers/builder/worldActivityConsent")));
+  await assertSucceeds(update(ref(manager, "staffUsers/builder"), { email: "builder@example.test" }));
+  await assertFails(update(ref(manager, "staffUsers/buildertwo"), {
+    worldActivityConsent: {
+      version: "staff-world-time-v1",
+      acceptedAt: 1_800_000_000_003,
+    },
+  }));
   await assertFails(update(ref(manager, "staffUsers/admin"), { disabled: true }));
   await assertSucceeds(update(ref(manager, "staffByUid/builder-uid"), { email: "updated@example.test" }));
   await assertFails(update(ref(manager, "staffByUid/builder-uid"), { role: "admin" }));
   await assertSucceeds(update(ref(manager, "staffDirectory/builder"), { disabled: true }));
+  await assertFails(remove(ref(manager, "staffDirectory/builder")));
+  await assertFails(remove(ref(manager, "staffDirectory/admin")));
   await assertFails(update(ref(manager, "staffDirectory/admin"), { disabled: true }));
 
   await assertSucceeds(set(ref(manager, "staffByUid/newbuilder-uid"), {
@@ -314,11 +338,31 @@ test("buildmanager access is limited to queried Builder accounts and Builder man
     role: "builder",
     disabled: false,
   }));
+  await assertFails(set(ref(manager, "staffUsers/forgedconsent"), {
+    uid: "forgedconsent-uid",
+    email: "forgedconsent@example.test",
+    role: "builder",
+    disabled: false,
+    worldActivityConsent: {
+      version: "staff-world-time-v1",
+      acceptedAt: 1_800_000_000_004,
+    },
+  }));
   await assertSucceeds(set(ref(manager, "staffDirectory/newbuilder"), {
     role: "builder",
     disabled: false,
     lateDays: 3,
   }));
+  await assertSucceeds(set(ref(manager, "staffDirectory/newbuilder"), {
+    role: "builder",
+    disabled: true,
+    lateDays: 3,
+  }));
+  await assertSucceeds(update(ref(manager, "staffByUid/newbuilder-uid"), {
+    disabled: true,
+    removed: true,
+  }));
+  await assertSucceeds(remove(ref(manager, "staffUsers/newbuilder")));
   await assertFails(set(ref(manager, "staffUsers/escalated"), {
     uid: "escalated-uid",
     email: "escalated@example.test",
@@ -510,6 +554,7 @@ test("staff chat authors must match the authenticated staff identity", async () 
   );
 
   const manager = db("buildmanager-uid");
+  await assertSucceeds(get(ref(manager, "chats/builder")));
   await assertFails(
     set(ref(manager, "chats/team/manager-message"), { by: "buildmanager", text: "Nicht erlaubt" }),
   );

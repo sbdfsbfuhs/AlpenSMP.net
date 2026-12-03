@@ -229,16 +229,30 @@ function PrivacyPage() {
           zählen wir öffentliche Nachrichten dieser Staff-Mitglieder und die Nutzung privater
           Nachrichten-Befehle. Private Befehle sind Versuche und bestätigen keine Zustellung.
           Nachrichteninhalte, Empfänger und Nachrichten anderer Spieler werden nicht gespeichert.
+          Die aktuelle Minecraft-Welt wird für die normale Live-Anzeige nur aus einem frischen
+          Online-Status gelesen. Für den Zugang zum Staff-Center ist eine zusätzliche, separate
+          Einwilligung zur Erfassung der Weltzeiten erforderlich. Dabei werden Minecraft-Name und
+          aktuelle Welt etwa alle zehn Sekunden abgeglichen, um wöchentliche Onlinezeiten je Welt zu
+          bilden. Diese Weltzeiten enthalten AFK-Zeit, werden höchstens 365 Tage gespeichert und erst
+          ab der Einwilligung erfasst; rückwirkende Aufteilungen gibt es nicht. Bei längeren
+          Bridge-Unterbrechungen wird keine Zeit hochgerechnet. Owner
+          sehen die Teamübersicht; Buildmanager sehen ihre eigenen Werte und die ihrer Builder.
           Website-Werte liegen in der lokalen Sicherheits-API-Datenbank; Minecraft-Werte in einer
-          lokalen Plugin-Datei auf der geprüften Serverinstanz. Tages- und Stundenwerte werden
-          30 Tage und anschliessend Wochenwerte bis höchstens 365 Tage gespeichert. Frühere
+          lokalen Plugin-Datei auf der geprüften Serverinstanz. Weltzeiten liegen getrennt in
+          lokalen Staff-Dateien als Tageswerte für höchstens 365 Tage und werden in der Anzeige
+          wochenweise zusammengefasst. Sonstige Tages- und Stundenwerte werden 30 Tage und
+          anschliessend Wochenwerte bis höchstens 365 Tage gespeichert. Frühere
           Verbindungswerte enthalten nicht getrennte AFK-Zeit und werden separat ausgewiesen. Die
           Erfassung beginnt erst nach Aktivierung und Einwilligung; rückwirkende Werte werden nicht
-          erstellt. Die Zustimmungs-Zuordnung wird beim Abruf der Owner-Statistik synchronisiert;
-          ein Pausieren wird bei der nächsten Synchronisierung wirksam. Beim Selbst-Widerruf entfernt
-          die Sicherheits-API die Minecraft-Zuordnung und Website-Historie; das Plugin löscht die
-          Minecraft-Aktivitätsdaten bei der nächsten Prüfung. Fragen kannst du an die Kontakt-E-Mail
-          richten.
+          erstellt. Die Zustimmungs-Zuordnung wird beim Abruf der Aktivitätsübersicht durch Owner
+          oder Buildmanager synchronisiert; ein Pausieren wird bei der nächsten Synchronisierung
+          wirksam. Beim Selbst-Widerruf entfernt
+          die Sicherheits-API           die Minecraft-Zuordnung und Website-Historie; die separate Weltzeit-Einwilligung kann in
+          „Mein Konto“ widerrufen werden und löscht nur die gespeicherten Weltzeiten. Beim Widerruf
+          wird die Staff-Sitzung beendet; für einen erneuten Zugang muss die Einwilligung erneut
+          erteilt werden. Das Plugin löscht Minecraft-Aktivitäts- und Weltzeitdaten bei der nächsten
+          Prüfung. Bei einer erneuten allgemeinen Aktivitätsfreigabe muss auch die Weltzeit-
+          Einwilligung erneut erteilt werden. Fragen kannst du an die Kontakt-E-Mail richten.
         </p>
         <p>
           Vor der ersten Zuordnung prüft das Panel den eingegebenen Minecraft-Namen anhand der

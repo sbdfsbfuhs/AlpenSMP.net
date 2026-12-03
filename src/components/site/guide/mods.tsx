@@ -78,6 +78,30 @@ export function ModsGuide() {
         </ol>
       </section>
 
+      <section className="card card-still border border-amber-500/30 p-5 sm:p-6" aria-labelledby="horizon-title">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <p className="kicker">Alternative · noch in Entwicklung</p>
+            <h3 id="horizon-title" className="mt-1 text-2xl font-semibold">Horizon – eigener Java-Client</h3>
+          </div>
+          <span className="chip-note warn">Minecraft 26.3</span>
+        </div>
+        <p className="mt-4 max-w-2xl text-muted">
+          Horizon ist ein unabhängiges Projekt, das Minecraft: Java Edition in Rust neu umsetzt.
+          Es ist kein offizielles Mojang- oder Microsoft-Produkt. AlpenSMP ist derzeit für Minecraft
+          {` ${SITE.version}`} angegeben; deshalb ist Horizon 26.3 für den Beitritt nicht als kompatibel bestätigt.
+          Normale Forge- und Fabric-Mods – auch Simple Voice Chat – laufen dort nicht.
+        </p>
+        <a
+          className="btn-ghost mt-4 inline-flex"
+          href="https://playhorizon.dev/"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          Horizon-Projektseite öffnen
+        </a>
+      </section>
+
       <section className="card card-still p-5 sm:p-6" aria-labelledby="voice-title">
         <div className="flex items-center gap-3">
           <span className="grid size-11 shrink-0 place-items-center rounded-md bg-brand/15 text-brand" aria-hidden="true">

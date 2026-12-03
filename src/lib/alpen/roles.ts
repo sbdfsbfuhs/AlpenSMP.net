@@ -137,9 +137,9 @@ const MAP: Record<Role, Area[]> = {
     "chat",
     "search",
   ],
-  buildmanager: ["absence", "roles", "settings", "chat", "builderChat"],
+  buildmanager: ["absence", "roles", "settings", "roster", "chat", "builderChat"],
   builder: ["absence", "settings", "chat", "builderChat"],
-  streamer: ["stream"],
+  streamer: ["stream", "settings"],
 };
 
 export function asRole(value: string | undefined): Role {

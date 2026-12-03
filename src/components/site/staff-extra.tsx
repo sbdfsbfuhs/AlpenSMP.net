@@ -164,7 +164,7 @@ function taskMatchesSearch(item: TaskItem, query: string) {
 
 export function TasksBoard({ real, view, note, username }: { real: string; view: string; note: Note; username: string }) {
   const rows = useLive<TaskItem>("tasks");
-  const people = useLive<{ role?: string }>("staffDirectory");
+  const people = useLive<{ role?: string; disabled?: boolean }>("staffDirectory");
   const edit = can(view, "tasks");
   const lead = real === "owner" || real === "admin";
   const [title, setTitle] = useState("");
@@ -176,7 +176,10 @@ export function TasksBoard({ real, view, note, username }: { real: string; view:
   const [query, setQuery] = useState("");
   const [saving, setSaving] = useState(false);
   const today = localDateKey();
-  const members = [...new Set([username, ...entries(people).map(([name]) => name)])]
+  const members = [...new Set([
+    username,
+    ...entries(people).filter(([, item]) => !item.disabled).map(([name]) => name),
+  ])]
     .sort((first, second) => first.localeCompare(second, "de"));
   const allRows = entries(rows);
   const activeRows = allRows
@@ -533,7 +536,7 @@ function TaskReply({ id, note }: { id: string; note: Note }) {
 
 export function AbsenceBoard({ real, view, note, username }: { real: string; view: string; note: Note; username: string }) {
   const rows = useLive<{ by?: string; from?: string; until?: string; reason?: string; ts?: number; updatedAt?: number }>("absences");
-  const people = useLive<{ role?: string }>(
+  const people = useLive<{ role?: string; disabled?: boolean }>(
     "staffDirectory",
     true,
     real === "builder" || real === "buildmanager" ? BUILDER_DIRECTORY_QUERY : undefined,
@@ -541,7 +544,10 @@ export function AbsenceBoard({ real, view, note, username }: { real: string; vie
   const edit = can(view, "absence");
   const owner = real === "owner";
   const today = localDateKey();
-  const teamMembers = [...new Set([...entries(people).map(([name]) => name), username])]
+  const teamMembers = [...new Set([
+    ...entries(people).filter(([, item]) => !item.disabled).map(([name]) => name),
+    username,
+  ])]
     .sort((first, second) => first.localeCompare(second, "de"));
   const [who, setWho] = useState(username);
   const [from, setFrom] = useState("");
