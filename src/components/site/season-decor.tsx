@@ -18,6 +18,14 @@ export function SeasonalDecorations() {
   );
 }
 
+export function ChristmasDecorations() {
+  return (
+    <div className="season-scene season-scene-christmas" aria-hidden="true">
+      <Christmas />
+    </div>
+  );
+}
+
 function Snow({ count }: { count: number }) {
   return (
     <>

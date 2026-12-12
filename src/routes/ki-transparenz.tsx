@@ -21,7 +21,7 @@ function AiTransparencyPage() {
       <PageHero
         kicker="Transparenz"
         title="KI-Transparenz"
-        lede="Welche Funktionen automatisiert sind, welche KI-Dienste im Discord-Support vorkommen und wo menschliche Prüfung wichtig bleibt."
+        lede="Informationen zu automatisierten Funktionen, KI-Diensten im Discord-Support und menschlicher Prüfung."
       />
       <article className="shell max-w-3xl space-y-8 py-12 text-sm leading-relaxed text-muted">
         <section className="card p-5 text-fg">

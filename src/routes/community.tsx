@@ -73,8 +73,8 @@ function CommunityPage() {
     <Shell>
       <PageHero
         kicker="Community"
-        title="Werde Teil davon."
-        lede="Updates, Support und gemeinsame Projekte – auf Discord und TikTok. Stimmen und Shots kommen von Spielern, nicht aus der Stock-Kiste."
+        title="AlpenSMP-Community"
+        lede="Discord, TikTok und von Spielern geteilte Builds und Eindrücke."
       />
       <div className="shell stagger grid gap-4 py-12 md:grid-cols-2">
         <a className="card-discord relative block p-6" href={SITE.discord} target="_blank" rel="noreferrer">

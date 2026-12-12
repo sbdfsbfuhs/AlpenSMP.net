@@ -53,8 +53,8 @@ function PrefixPage() {
     <Shell>
       <PageHero
         kicker="Ingame"
-        title="Team erstellen & Prefix färben"
-        lede="Wähle Namen und Farbe. Die fertigen Befehle kannst du direkt kopieren und in Minecraft einfügen."
+        title="Teamname & Prefix festlegen"
+        lede="Wähle Namen und Farbe und kopiere anschließend die passenden Minecraft-Befehle."
       />
       <div className="shell py-12">
         <p className="mb-6 rounded-xl border border-brand/30 bg-brand/10 px-4 py-3 text-sm text-fg">

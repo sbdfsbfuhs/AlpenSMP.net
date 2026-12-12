@@ -93,13 +93,15 @@ export function StatusCard({ compact = false }: { compact?: boolean }) {
       ) : (
         <p className="mt-1 text-xs text-faint">Java & Bedrock · empfohlen: Minecraft {SITE.version}</p>
       )}
-      <div className="mt-5 space-y-2">
-        <CopyIp value={SITE.ip} label="Java-Adresse" compact={compact} />
-        <div className="space-y-2">
-          <CopyIp value={SITE.play} label="Bedrock-Adresse" compact={compact} />
-          <CopyIp value={SITE.bedrockPort} label="Bedrock-Port" compact={compact} />
+      {!compact ? (
+        <div className="mt-5 space-y-2">
+          <CopyIp value={SITE.ip} label="Java-Adresse" />
+          <div className="space-y-2">
+            <CopyIp value={SITE.play} label="Bedrock-Adresse" />
+            <CopyIp value={SITE.bedrockPort} label="Bedrock-Port" />
+          </div>
         </div>
-      </div>
+      ) : null}
     </aside>
   );
 }

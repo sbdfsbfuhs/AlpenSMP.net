@@ -12,44 +12,14 @@ import { PlayerCommandsProvider } from "@/components/site/player-commands-provid
 
 export function Shell({ children }: { children: ReactNode }) {
   const path = useRouterState({ select: (state) => state.location.pathname });
+  const isStaffPage = path.startsWith("/team");
   const notice = useSiteNotice();
   const typed = notice?.type || notice?.status_type;
   const customBanner = Boolean(notice?.is_active && typed && typed !== "online" && !notice.lockdown);
   useEffect(() => {
-    const onClick = (event: MouseEvent) => {
-      const el = event.target instanceof Element ? event.target.closest("button, a, summary") : null;
-      if (!el) return;
-      navigator.vibrate?.(15);
-    };
-    document.addEventListener("click", onClick);
-    return () => document.removeEventListener("click", onClick);
-  }, []);
-  useEffect(() => {
-    if (path.startsWith("/team")) return;
-    const root = document.getElementById("main");
-    if (!root || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const nodes = Array.from(root.querySelectorAll<HTMLElement>("section, article.card")).filter((node) => {
-      if (node.classList.contains("hero-sky") || node.closest(".hero-sky")) return false;
-      if (node.tagName === "SECTION" && node.parentElement?.closest("section")) return false;
-      if (node.tagName === "ARTICLE" && node.parentElement?.closest("article")) return false;
-      return true;
-    });
-    const seen = new IntersectionObserver(
-      (entries) => {
-        for (const entry of entries) {
-          if (!entry.isIntersecting) continue;
-          entry.target.classList.add("risen");
-          seen.unobserve(entry.target);
-        }
-      },
-      { rootMargin: "0px 0px -10% 0px", threshold: 0.08 },
-    );
-    for (const node of nodes) {
-      node.classList.add("rise");
-      seen.observe(node);
-    }
-    return () => seen.disconnect();
-  }, [path]);
+    const themeColor = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
+    if (themeColor) themeColor.content = isStaffPage ? "#090909" : "#f3f0e7";
+  }, [isStaffPage]);
   const locked = Boolean(
     notice?.is_active && notice.lockdown && !path.startsWith("/team") && path !== "/ki-transparenz",
   );
@@ -58,11 +28,15 @@ export function Shell({ children }: { children: ReactNode }) {
   }
   return (
     <PlayerCommandsProvider>
-    <div className="relative min-h-screen bg-bg text-fg">
-      <div className="aurora" aria-hidden="true" />
-      <div className="embers" aria-hidden="true">
-        <span /><span /><span /><span /><span /><span /><span /><span />
-      </div>
+    <div className={`site-root ${isStaffPage ? "site-root-staff" : "site-root-public"} relative min-h-screen bg-bg text-fg`}>
+      {isStaffPage ? (
+        <>
+          <div className="aurora" aria-hidden="true" />
+          <div className="embers" aria-hidden="true">
+            <span /><span /><span /><span /><span /><span /><span /><span />
+          </div>
+        </>
+      ) : null}
       <div className="relative z-10">
       {customBanner ? null : <CautionTape notice={notice} />}
       <a
@@ -95,7 +69,7 @@ function Header() {
   const primary = NAV.filter((item) => ["/server", "/guide", "/features", "/community", "/changelog"].includes(item.to));
   const additional = [...NAV.filter((item) => !primary.some((main) => main.to === item.to)), ...MORE];
   return (
-    <header className="sticky top-0 z-40 border-b border-line/80 bg-bg/90 backdrop-blur">
+    <header className="site-header sticky top-0 z-40 border-b border-line/80 bg-bg/90 backdrop-blur">
       <div className={`${frame} flex h-16 items-center gap-4`}>
         <Link to="/" className="brand flex items-center gap-3" onClick={close}>
           <Mark />
@@ -137,7 +111,7 @@ function Header() {
         </nav>
         <SiteSearch />
         <Link to="/server" className="btn-brand hidden sm:inline-flex">
-          Beitreten
+          Server beitreten
         </Link>
         <button
           type="button"
@@ -173,7 +147,7 @@ function Header() {
               </div>
             </details>
             <Link to="/server" className="btn-brand mt-2" onClick={close}>
-              Beitreten
+              Server beitreten
             </Link>
           </div>
         </nav>
@@ -188,7 +162,7 @@ function Footer() {
   return (
     <>
       <FooterReview />
-      <footer className="relative z-20 border-t border-line bg-bg">
+      <footer className="site-footer relative z-20 border-t border-line bg-bg">
       <div className={`${frame} grid gap-10 py-12 md:grid-cols-4`}>
         <div className="md:col-span-2">
           <p className="display text-2xl">
@@ -262,10 +236,7 @@ export function PageHero({
   wide?: boolean;
 }) {
   return (
-    <header className="relative overflow-hidden border-b border-line bg-bg-raised">
-      <div className="glow-line" />
-      <span className="hero-mote" aria-hidden="true" />
-      <span className="hero-mote late" aria-hidden="true" />
+    <header className="site-page-hero relative overflow-hidden border-b border-line bg-bg-raised">
       <div className={`${wide ? "shell-staff" : "shell"} py-14 md:py-16`}>
         <p className="kicker">{kicker}</p>
         <h1 className="display mt-3 max-w-3xl text-4xl text-fg md:text-5xl">{title}</h1>
@@ -278,7 +249,6 @@ export function PageHero({
 export function DiscordLink({ children = "Discord", className = "" }: { children?: ReactNode; className?: string }) {
   return (
     <a className={`btn-discord ${className}`} href={SITE.discord} target="_blank" rel="noreferrer">
-      <SocialBlobs />
       <DiscordMark />
       <span className="relative">{children}</span>
     </a>
@@ -288,20 +258,9 @@ export function DiscordLink({ children = "Discord", className = "" }: { children
 export function TikTokLink({ children, className = "" }: { children?: ReactNode; className?: string }) {
   return (
     <a className={`btn-tiktok ${className}`} href={SITE.tiktok} target="_blank" rel="noreferrer">
-      <SocialBlobs />
       <TikTokMark className="relative size-5" />
       <span className="relative">{children ?? `TikTok ${SITE.tiktokHandle}`}</span>
     </a>
-  );
-}
-
-function SocialBlobs() {
-  return (
-    <>
-      <span className="blob btn-blob a" />
-      <span className="blob btn-blob b" />
-      <span className="blob btn-blob c" />
-    </>
   );
 }
 

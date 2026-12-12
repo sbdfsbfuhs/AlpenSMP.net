@@ -113,8 +113,8 @@ function GuidePage() {
     <Shell>
       <PageHero
         kicker="Spieler-Guide"
-        title="Finde schnell deinen Einstieg."
-        lede="Wähle direkt einen Bereich. Du musst dich nicht erst durch mehrere Auswahlseiten klicken."
+        title="Spieler-Guide"
+        lede="So startest du, setzt Claims, nutzt Teams und findest wichtige Befehle."
       />
       <div id="start" className="shell scroll-mt-24 py-12">
         <GuideTabs section={section} onPick={pickSection} />

@@ -22,8 +22,8 @@ function ServerPage() {
     <Shell>
       <PageHero
         kicker="Beitreten"
-        title="Bereit für dein Abenteuer?"
-        lede="Java und Bedrock spielen auf derselben Welt. Die Adressen kannst du direkt kopieren."
+        title="Minecraft-Server beitreten"
+        lede="Java und Bedrock spielen gemeinsam auf AlpenSMP. Hier findest du Adressen und die Anleitung."
       />
       <div className="shell grid gap-6 py-12 lg:grid-cols-[1.2fr_0.8fr]">
         <div className="space-y-4">

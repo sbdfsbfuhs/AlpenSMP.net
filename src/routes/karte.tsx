@@ -23,11 +23,11 @@ function MapPage() {
     <Shell>
       <PageHero
         kicker="Live-Karte"
-        title={SITE.mapOpen ? "Die Hauptworld, von oben." : "Die Karte macht gerade Pause."}
+        title={SITE.mapOpen ? "Live-Karte der Hauptworld" : "Live-Karte nicht verfügbar"}
         lede={
           SITE.mapOpen
-            ? "Erkunde die BlueMap der gemeinsamen Overworld direkt hier – zoome hinein und navigiere durch die Welt."
-            : "Der Speicher auf dem Kartenserver ist voll. Die Welt selbst läuft weiter – nur die BlueMap ist bis auf Weiteres zu."
+            ? "Zoome in die BlueMap hinein und navigiere durch die gemeinsame Overworld."
+            : "Die Welt läuft weiter. Die BlueMap ist vorübergehend nicht erreichbar."
         }
       />
       <div className="shell py-12">

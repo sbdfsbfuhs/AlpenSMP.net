@@ -20,8 +20,8 @@ function ContactPage() {
     <Shell>
       <PageHero
         kicker="Support"
-        title="Kontakt & Ticket"
-        lede="Ticket hier oder auf Discord. Du bekommst einen Code und kannst die Antwort danach nachlesen."
+        title="Kontakt & Support"
+        lede="Erstelle ein Ticket auf der Website oder melde dich im Discord. Antworten kannst du mit deinem Ticket-Code später wieder aufrufen."
       />
       <div className="shell max-w-2xl py-12">
         <div className="card card-still mb-6 flex flex-wrap items-center justify-between gap-4 p-5">

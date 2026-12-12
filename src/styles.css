@@ -5952,3 +5952,740 @@ html[data-season="halloween"] {
     animation: none;
   }
 }
+
+html {
+  -webkit-tap-highlight-color: transparent;
+  -webkit-text-size-adjust: 100%;
+}
+
+.site-root-public {
+  --color-bg: #f3f0e7;
+  --color-bg-raised: #ebe7dd;
+  --color-surface: #fffdf8;
+  --color-surface-2: #f7f4ed;
+  --color-fg: #292d28;
+  --color-muted: #454b44;
+  --color-faint: #62685f;
+  --color-brand: #b42336;
+  --color-brand-deep: #871d2b;
+  --color-star: #9a6b26;
+  --color-ice: #41664a;
+  --color-ember: #a33a32;
+  --color-line: #d7d1c5;
+  color-scheme: light;
+  background: var(--color-bg);
+  color: var(--color-fg);
+}
+
+.site-root-public button,
+.site-root-public a,
+.site-root-public summary,
+.site-root-public [role="button"] {
+  touch-action: manipulation;
+}
+
+.site-root-public button,
+.site-root-public [role="button"] {
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.site-root-public input,
+.site-root-public textarea,
+.site-root-public select {
+  min-width: 0;
+  border-color: var(--color-line);
+  background-color: var(--color-surface);
+  color: var(--color-fg);
+  font-size: 16px;
+}
+
+.site-root-public :focus-visible {
+  outline-color: var(--color-brand);
+}
+
+.site-root-public .aurora,
+.site-root-public .embers,
+.site-root-public .glow-line,
+.site-root-public .hero-mote {
+  display: none;
+}
+
+.site-root-public .page-enter {
+  animation: none;
+}
+
+.site-root-public .site-header {
+  border-color: var(--color-line);
+  background: rgb(243 240 231 / 96%);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+.site-root-public .site-header .nav-link {
+  color: var(--color-muted);
+}
+
+.site-root-public .site-header .nav-link:hover,
+.site-root-public .site-header .nav-link[data-status="active"] {
+  color: var(--color-fg);
+}
+
+.site-root-public .site-header .nav-link::after {
+  background: var(--color-brand);
+}
+
+.site-root-public .site-header .brand {
+  color: var(--color-fg);
+  text-decoration: none;
+}
+
+.site-root-public .site-footer,
+.site-root-public .site-page-hero {
+  border-color: var(--color-line);
+  background: var(--color-bg-raised);
+}
+
+.site-root-public .site-page-hero h1 {
+  max-width: 17ch;
+  font-size: clamp(2.5rem, 5vw, 4.25rem);
+  font-weight: 500;
+  letter-spacing: -0.035em;
+  line-height: 1.04;
+}
+
+.site-root-public .kicker {
+  color: var(--color-brand);
+  font-family: var(--font-sans);
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.025em;
+  text-transform: none;
+}
+
+.site-root-public .display {
+  font-weight: 500;
+  letter-spacing: -0.035em;
+}
+
+.site-root-public .card,
+.site-root-public .home-rankings-disclosure,
+.site-root-public .site-more-links,
+.site-root-public .site-search-dialog,
+.site-root-public .review-form {
+  border-color: var(--color-line);
+  background: var(--color-surface);
+  color: var(--color-fg);
+  box-shadow: 0 1px 3px rgb(34 39 33 / 6%);
+}
+
+.site-root-public .card {
+  transition: border-color 160ms ease, box-shadow 160ms ease;
+}
+
+.site-root-public .card:hover {
+  transform: none;
+  border-color: var(--color-line);
+  box-shadow: 0 1px 3px rgb(34 39 33 / 6%);
+}
+
+.site-root-public .btn-brand,
+.site-root-public .btn-ghost,
+.site-root-public .btn-discord,
+.site-root-public .btn-tiktok {
+  display: inline-flex;
+  min-height: 2.75rem;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55rem;
+  border-radius: 0.65rem;
+  padding: 0.7rem 1rem;
+  font-weight: 650;
+  text-decoration: none;
+  box-shadow: none;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease, transform 100ms ease;
+}
+
+.site-root-public .btn-brand {
+  border: 1px solid var(--color-brand);
+  background: var(--color-brand);
+  color: #fff;
+}
+
+.site-root-public .btn-brand::after {
+  display: none;
+}
+
+.site-root-public .btn-brand:hover {
+  transform: none;
+  border-color: var(--color-brand-deep);
+  background: var(--color-brand-deep);
+  color: #fff;
+  box-shadow: none;
+}
+
+.site-root-public .btn-ghost {
+  border: 1px solid var(--color-line);
+  background: var(--color-surface);
+  color: var(--color-fg);
+}
+
+.site-root-public .btn-ghost:hover {
+  border-color: #b8b1a4;
+  background: #f8f5ee;
+  color: var(--color-fg);
+}
+
+.site-root-public .btn-discord,
+.site-root-public .btn-tiktok {
+  border: 1px solid var(--color-line);
+  background: var(--color-surface);
+  color: var(--color-fg);
+}
+
+.site-root-public .btn-discord svg {
+  color: #5865f2;
+}
+
+.site-root-public .btn-discord:hover,
+.site-root-public .btn-tiktok:hover {
+  transform: none;
+  border-color: #b8b1a4;
+  background: #f8f5ee;
+  color: var(--color-fg);
+}
+
+.site-root-public .btn-brand:active,
+.site-root-public .btn-ghost:active,
+.site-root-public .btn-discord:active,
+.site-root-public .btn-tiktok:active {
+  transform: scale(0.985);
+}
+
+.site-root-public .site-more-links {
+  border: 1px solid var(--color-line);
+}
+
+.site-root-public .site-more-links a,
+.site-root-public .site-mobile-more a {
+  color: var(--color-fg);
+}
+
+.site-root-public .site-more-links a:hover,
+.site-root-public .site-search-result:hover,
+.site-root-public .site-search-result:focus-visible {
+  background: #f0ece3;
+  color: var(--color-fg);
+}
+
+.site-root-public .site-search-trigger {
+  border-color: var(--color-line);
+  background: var(--color-surface);
+  color: var(--color-muted);
+}
+
+.site-root-public .site-search-trigger:hover,
+.site-root-public .site-search-trigger:focus-visible {
+  border-color: #b8b1a4;
+  background: var(--color-surface);
+  color: var(--color-fg);
+}
+
+.site-root-public .site-search-trigger kbd,
+.site-root-public .site-search-input-wrap kbd {
+  border-color: var(--color-line);
+  background: #f0ece3;
+  color: var(--color-muted);
+}
+
+.site-root-public .site-search-dialog {
+  border: 1px solid var(--color-line);
+}
+
+.site-root-public .site-search-dialog::backdrop {
+  background: rgb(24 29 24 / 42%);
+  backdrop-filter: blur(2px);
+}
+
+.site-root-public .site-search-heading,
+.site-root-public .site-search-result-title {
+  color: var(--color-fg);
+}
+
+.site-root-public .site-search-input-wrap {
+  border-color: var(--color-line);
+  background: var(--color-bg);
+}
+
+.site-root-public .site-search-input-wrap:focus-within {
+  border-color: var(--color-brand);
+  box-shadow: 0 0 0 3px rgb(180 35 54 / 12%);
+}
+
+.site-root-public .site-search-input {
+  background: transparent;
+  color: var(--color-fg);
+}
+
+.site-root-public .site-search-input::placeholder,
+.site-root-public .site-search-result-description {
+  color: var(--color-muted);
+}
+
+.site-root-public .home-hero,
+.site-root-public .home-year-recap {
+  height: calc(100svh - 4rem);
+  min-height: 40rem;
+  border-color: var(--color-line);
+  background: var(--color-bg);
+}
+
+.site-root-public .home-hero-layout {
+  height: 100%;
+  min-height: 0;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: clamp(2rem, 4vw, 3.5rem);
+  padding-block: clamp(1.25rem, 3vw, 2rem);
+}
+
+.site-root-public .home-hero-copy {
+  max-width: 38rem;
+}
+
+.site-root-public .home-hero-copy h1 {
+  font-size: clamp(3.1rem, 7vw, 5.5rem);
+  line-height: 0.98;
+}
+
+.site-root-public .home-hero-copy > p:not(.kicker) {
+  color: var(--color-muted);
+}
+
+.site-root-public .year-recap-season {
+  border-color: #e2c6a9;
+  background: #f8eee2;
+  color: #684927;
+}
+
+.site-root-public .home-hero-visual {
+  display: grid;
+  min-width: 0;
+  gap: 0.85rem;
+}
+
+.site-root-public .home-hero-stage {
+  position: relative;
+  isolation: isolate;
+  container-type: inline-size;
+  height: clamp(20rem, 28vw, 26rem);
+  overflow: hidden;
+  border: 1px solid #d6cdbd;
+  border-radius: 0.9rem;
+  background: #244336;
+  box-shadow: 0 12px 30px rgb(34 45 37 / 12%);
+}
+
+.site-root-public .home-hero-stage .year-wall {
+  z-index: 1;
+}
+
+.site-root-public .home-hero-stage .year-wall-board {
+  background: #244336;
+}
+
+.site-root-public .home-hero-stage .year-wall-board::before,
+.site-root-public .home-hero-stage .year-wall-board::after {
+  background: none;
+}
+
+.site-root-public .home-hero-stage .memory-card {
+  width: clamp(7rem, 26cqw, 13rem);
+  border: 1px solid rgb(255 255 255 / 70%);
+  border-radius: 2px;
+  background: #faf7ee;
+  box-shadow: 0 7px 18px rgb(13 27 19 / 28%);
+  opacity: 1;
+  visibility: visible;
+  transform: none;
+  animation: none;
+}
+
+.site-root-public .home-hero-stage .memory-card-frame {
+  filter: none;
+}
+
+.site-root-public .home-hero-stage .memory-card-0 {
+  top: 7%;
+  left: 7%;
+}
+
+.site-root-public .home-hero-stage .memory-card-1 {
+  top: 52%;
+  left: 54%;
+}
+
+.site-root-public .home-hero-stage .memory-card-2 {
+  top: 30%;
+  left: 5%;
+}
+
+.site-root-public .home-hero-stage .memory-card-3 {
+  top: 7%;
+  left: 54%;
+}
+
+.site-root-public .home-hero-stage .memory-card-4 {
+  top: 54%;
+  left: 7%;
+}
+
+.site-root-public .home-hero-stage .memory-card-5 {
+  top: 31%;
+  left: 54%;
+}
+
+.site-root-public .home-hero-stage .memory-pin {
+  border: 1px solid rgb(255 255 255 / 78%);
+  background: #b42336;
+  box-shadow: 0 1px 3px rgb(13 27 19 / 38%);
+}
+
+.site-root-public .home-hero-stage .season-scene {
+  position: absolute;
+  z-index: 2;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.site-root-public .home-hero-stage .season-tree {
+  left: 0.5rem;
+  bottom: 0;
+  width: 5rem;
+  height: auto;
+  opacity: 0.55;
+}
+
+.site-root-public .home-hero-stage .snowflake {
+  opacity: calc(var(--opacity) * 0.55);
+}
+
+.site-root-public .year-wall-toggle {
+  border-color: rgb(255 255 255 / 55%);
+  background: rgb(250 247 238 / 92%);
+  color: #292d28;
+  backdrop-filter: none;
+}
+
+.site-root-public .year-wall-toggle:hover {
+  border-color: #fff;
+  background: #fffdf8;
+}
+
+.site-root-public .home-hero-live {
+  grid-column: auto;
+  grid-row: auto;
+  justify-self: stretch;
+  width: 100%;
+  max-width: none;
+  gap: 0.65rem;
+}
+
+.site-root-public .home-hero-live > p {
+  border-color: var(--color-line);
+  background: var(--color-surface);
+  color: var(--color-fg);
+  padding: 0.75rem 1rem;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+.site-root-public .home-status-card {
+  padding: 1rem;
+}
+
+.site-root-public .home-status-card > .display {
+  margin-top: 0.4rem;
+  font-size: 2.25rem;
+}
+
+.site-root-public .home-status-card .mt-5 {
+  margin-top: 0.75rem;
+}
+
+.site-root-public .home-live-card {
+  border-color: var(--color-line);
+  border-radius: 0.85rem;
+  background: var(--color-surface);
+  color: var(--color-fg);
+  box-shadow: 0 1px 3px rgb(34 39 33 / 6%);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+.site-root-public .home-live-card::after {
+  display: none;
+}
+
+.site-root-public .home-live-kicker,
+.site-root-public .home-live-name {
+  color: var(--color-fg);
+}
+
+.site-root-public .home-live-eyebrow,
+.site-root-public .home-live-title {
+  color: var(--color-muted);
+}
+
+.site-root-public .home-live-platform {
+  border-color: var(--color-line);
+  background: var(--color-bg-raised);
+  color: var(--color-muted);
+}
+
+.site-root-public .home-live-play {
+  border: 0;
+  border-radius: 0.7rem;
+  background: var(--color-brand);
+  box-shadow: none;
+}
+
+.site-root-public .home-scroll-cue {
+  position: relative;
+  inset: auto;
+  width: fit-content;
+  margin: 0 auto 1.25rem;
+  border-color: var(--color-line);
+  background: transparent;
+  color: var(--color-muted);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+.site-root-public .home-scroll-cue:hover {
+  border-color: #b8b1a4;
+  background: var(--color-surface);
+  color: var(--color-fg);
+}
+
+.site-root-public .home-scroll-cue svg {
+  animation: none;
+}
+
+.site-root-public .year-recap-section {
+  border-color: var(--color-line);
+  background: var(--color-bg);
+  color: var(--color-fg);
+}
+
+.site-root-public .year-recap-board {
+  border-color: #355545;
+  border-radius: 0.85rem;
+  background: #244336;
+  box-shadow: none;
+}
+
+.site-root-public .year-recap-photo {
+  border: 1px solid rgb(255 255 255 / 70%);
+  border-radius: 2px;
+  background: #faf7ee;
+  box-shadow: 0 7px 18px rgb(13 27 19 / 28%);
+  transform: none;
+}
+
+.site-root-public .year-recap-photo:focus-visible,
+.site-root-public .home-hero-stage .memory-card:focus-visible {
+  outline-color: #b42336;
+  outline-width: 3px;
+}
+
+.site-root-public .year-recap-expand {
+  color: var(--color-brand);
+}
+
+.site-root-public .home-rankings-disclosure {
+  border: 1px solid var(--color-line);
+}
+
+.site-root-public .review-form,
+.site-root-public .review-drop {
+  border-color: var(--color-line);
+  background: var(--color-surface);
+  color: var(--color-fg);
+  backdrop-filter: none;
+}
+
+.site-root-public .review-required,
+.site-root-public .review-field-error {
+  color: #9a2532;
+}
+
+.site-root-public .review-consent-tag.is-required {
+  border-color: #d9a1a7;
+  color: #8d2935;
+}
+
+.site-root-public .review-kind.is-on {
+  box-shadow: 0 0 0 1px rgb(180 35 54 / 35%);
+}
+
+.site-root-public .review-kind:focus-visible {
+  outline-color: var(--color-brand);
+}
+
+@media (min-width: 62rem) {
+  .site-root-public .home-hero-layout {
+    grid-template-columns: minmax(0, 0.88fr) minmax(0, 1.12fr);
+    align-items: center;
+  }
+
+  .site-root-public .home-hero-stage {
+    height: clamp(16rem, 32vh, 19rem);
+  }
+
+  .site-root-public #home-about,
+  .site-root-public #entdecken,
+  .site-root-public #join {
+    min-height: 100svh;
+  }
+
+  .site-root-public .year-recap-section,
+  .site-root-public .border-y.border-line {
+    min-height: 100svh;
+  }
+
+  .site-root-public .year-recap-section {
+    min-height: 200svh;
+  }
+
+  .site-root-public .site-footer {
+    min-height: 100svh;
+  }
+}
+
+@media (max-width: 61.99rem) {
+  .site-root-public .home-hero-stage {
+    height: clamp(15rem, 38vw, 22rem);
+  }
+
+  .site-root-public .year-recap-board {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 39.99rem) {
+  .site-root-public .home-hero,
+  .site-root-public .home-year-recap {
+    height: auto;
+    min-height: 100svh;
+  }
+
+  .site-root-public .home-hero-layout {
+    height: auto;
+  }
+
+  .site-root-public .site-header > div > .btn-brand {
+    display: none;
+  }
+
+  .site-root-public .home-hero-layout {
+    gap: 1.6rem;
+    padding-block: 1.25rem 1.25rem;
+  }
+
+  .site-root-public .home-hero-copy h1 {
+    font-size: clamp(2.35rem, 11vw, 3.25rem);
+  }
+
+  .site-root-public .home-hero-copy > p:not(.kicker) {
+    font-size: 1rem;
+  }
+
+  .site-root-public .home-hero-stage {
+    height: clamp(11.5rem, 44vw, 14rem);
+    border-radius: 0.7rem;
+  }
+
+  .site-root-public .home-hero-stage .memory-card {
+    width: clamp(5.5rem, 24cqw, 8.5rem);
+  }
+
+  .site-root-public .home-hero-stage .memory-card-0 {
+    top: 7%;
+    left: 5%;
+  }
+
+  .site-root-public .home-hero-stage .memory-card-1 {
+    top: 56%;
+    left: 52%;
+  }
+
+  .site-root-public .home-hero-stage .memory-card-2 {
+    top: 30%;
+    left: 3%;
+  }
+
+  .site-root-public .home-hero-stage .memory-card-3 {
+    top: 7%;
+    left: 52%;
+  }
+
+  .site-root-public .home-hero-stage .memory-card-4 {
+    top: 57%;
+    left: 4%;
+  }
+
+  .site-root-public .home-hero-stage .memory-card-5 {
+    top: 31%;
+    left: 52%;
+  }
+
+  .site-root-public .year-recap-board {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.8rem;
+    padding: 0.75rem;
+  }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .site-root-public .card:hover {
+    border-color: #c2bbaf;
+    box-shadow: 0 5px 16px rgb(34 39 33 / 8%);
+  }
+
+  .site-root-public .year-recap-photo:hover {
+    transform: translateY(-2px) rotate(0deg) scale(1.015);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .site-root-public .home-hero-stage .memory-card {
+    animation: none;
+    opacity: 1;
+    visibility: visible;
+    transform: rotate(var(--card-angle));
+  }
+
+  .site-root-public .home-hero-stage .memory-card:is(:hover, :focus-visible) {
+    transform: rotate(var(--card-angle));
+  }
+}
+
+@media (max-width: 39.99rem) {
+  .site-root-public .mascot-dock {
+    display: none;
+  }
+
+  .site-root-public .site-footer a,
+  .site-root-public .site-footer summary,
+  .site-root-public .site-header .nav-link,
+  .site-root-public .site-mobile-more a,
+  .site-root-public .site-more-links a {
+    min-height: 44px;
+  }
+
+  .site-root-public .home-status-card .display {
+    font-size: 2rem;
+  }
+}

@@ -50,8 +50,8 @@ function RulesPage() {
     <Shell>
       <PageHero
         kicker="Offizielles Regelwerk"
-        title="14 klare Regeln."
-        lede={RULES_INTRO + " Für Survival, Chat, Mods und Fairplay – ohne Kleinprint-Dschungel."}
+        title="14 Serverregeln"
+        lede={RULES_INTRO + " Die Regeln für Survival, Chat, Mods und ein faires Miteinander."}
       />
       <div className="shell flex flex-wrap gap-3 py-8 text-sm text-muted">
         <span className="rounded-full border border-line px-3 py-1">14 Regeln</span>

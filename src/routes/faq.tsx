@@ -34,7 +34,7 @@ function FaqPage() {
       <PageHero
         kicker="FAQ"
         title="Häufig gestellte Fragen"
-        lede="IP, Version, Bedrock, Claims, Voice und Support – die Antworten, die auf AlpenSMP wirklich gelten."
+        lede="Antworten zu Serveradresse, Version, Bedrock, Claims, Voice-Chat und Support."
       />
       <div className="shell max-w-3xl py-12">
         <div className="stagger divide-y divide-line overflow-hidden rounded-lg border border-line">

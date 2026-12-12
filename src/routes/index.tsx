@@ -2,14 +2,16 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import {
   ArrowRight,
   BookOpen,
+  Blocks,
   ChevronDown,
   Compass,
+  Hammer,
   Map,
   Mic,
   Pause,
   Play,
   Shield,
-  Sparkles,
+  UsersRound,
   Users,
   X,
 } from "lucide-react";
@@ -19,34 +21,13 @@ import { ModrinthLink } from "@/components/site/guide/mods";
 import { SiteMascot } from "@/components/site/assistant";
 import { HomeLiveCard } from "@/components/site/broadcast";
 import { CopyIp, MotdNotice, PlayerChart, PlayerLeaderboards, StatStrip, StatusCard } from "@/components/site/live";
-import { SeasonalDecorations } from "@/components/site/season-decor";
+import { ChristmasDecorations } from "@/components/site/season-decor";
 import { FEATURES, PILLARS } from "@/lib/alpen/content";
 import { SITE } from "@/lib/alpen/site";
 
 export const Route = createFileRoute("/")({
   component: Home,
 });
-
-type Sky = "morning" | "day" | "evening" | "night";
-
-function skyOf(date = new Date()): Sky {
-  const hour = date.getHours();
-  if (hour >= 5 && hour < 10) return "morning";
-  if (hour >= 10 && hour < 16) return "day";
-  if (hour >= 16 && hour < 21) return "evening";
-  return "night";
-}
-
-function useSky() {
-  const [sky, setSky] = useState<Sky | "">("");
-  useEffect(() => {
-    const tick = () => setSky(skyOf());
-    tick();
-    const id = window.setInterval(tick, 60_000);
-    return () => window.clearInterval(id);
-  }, []);
-  return sky;
-}
 
 function SeasonBadge({ labelOverride }: { labelOverride?: string }) {
   const [label, setLabel] = useState("");
@@ -387,12 +368,10 @@ function YearRecapSection({ onSelect }: { onSelect: (memory: YearMemory) => void
       <div className="shell">
         <div className="year-recap-intro">
           <p className="kicker">Rückblick 2026</p>
-          <h2 className="display mt-3 text-3xl md:text-5xl">
-            Danke, danke, danke für all die tollen Momente.
-          </h2>
+          <h2 className="display mt-3 text-3xl md:text-5xl">Rückblick 2026: Gemeinsame Momente</h2>
           <p className="mt-4 max-w-2xl text-muted">
-            Danke, dass ihr AlpenSMP mit euren Builds, Ideen und gemeinsamen Abenteuern gefüllt habt.
-            Hier sammeln wir Erinnerungen an ein großartiges Jahr mit euch.
+            Wir haben eure Builds, Treffen und Abenteuer aus 2026 auf einer Pinnwand gesammelt.
+            Danke, dass ihr dieses Jahr mit uns gestaltet habt.
           </p>
         </div>
         <div
@@ -427,45 +406,57 @@ function YearRecapSection({ onSelect }: { onSelect: (memory: YearMemory) => void
 }
 
 function Home() {
-  const sky = useSky();
   const [isPaused, setIsPaused] = useState(false);
   const [activeMemory, setActiveMemory] = useState<YearMemory | null>(null);
   return (
     <Shell>
-      <section className="hero-sky home-hero home-year-recap relative overflow-hidden border-b border-line" data-sky={sky || undefined}>
-        <YearMemoryWall
-          isPaused={isPaused}
-          isPreviewOpen={activeMemory !== null}
-          onPauseChange={setIsPaused}
-          onSelect={setActiveMemory}
-        />
-        <div className="hero-read" />
-        <SeasonalDecorations />
+      <section className="home-hero home-year-recap relative overflow-hidden border-b border-line">
         <div className="shell relative z-[3] hero-layout home-hero-layout">
           <div className="home-hero-copy">
-            <p className="kicker">Deutschsprachiger Minecraft Survival Server</p>
+            <p className="kicker">Minecraft-Survival · Java & Bedrock</p>
             <SeasonBadge labelOverride="Weihnachten · Rückblick 2026" />
-            <h1 className="display mt-3 text-6xl text-fg md:text-8xl">
-              Alpen<span className="text-brand">SMP</span>
+            <p className="mt-2 text-sm font-semibold uppercase tracking-[0.16em] text-brand">AlpenSMP</p>
+            <h1 className="display mt-3 text-5xl text-fg md:text-7xl">
+              Minecraft-Survival für Java und Bedrock
             </h1>
-            <p className="display mt-4 max-w-2xl text-2xl text-fg italic md:text-3xl">
-              Vanilla Survival. Faire Community. Persönliche Serverleitung.
+            <p className="display mt-4 max-w-xl text-2xl text-fg md:text-3xl">
+              Eine gemeinsame Welt zum Bauen und Erkunden.
             </p>
-            <p className="mt-4 max-w-xl text-base text-muted md:text-lg">Eine Welt für Java und Bedrock. Kostenlos und ohne Pay-to-Win.</p>
+            <p className="mt-4 max-w-xl text-base text-muted md:text-lg">
+              Kostenloser Survival-Server mit Claims und optionalem Voice-Chat. Ohne Pay-to-Win.
+            </p>
             <div className="mt-7 flex flex-wrap gap-3">
               <Link to="/server" className="btn-brand">
-                So spielst du mit <ArrowRight className="size-4" />
+                Server beitreten <ArrowRight className="size-4" />
+              </Link>
+              <Link to="/guide" className="btn-ghost">
+                Spieler-Guide
               </Link>
             </div>
           </div>
-          <div className="home-hero-live">
-            <HomeLiveCard />
-            <MotdNotice />
-            <StatusCard compact />
+          <div className="home-hero-visual">
+            <div
+              className="home-hero-stage"
+              role="group"
+              aria-label="Weihnachtliche Fotopinnwand mit Erinnerungen aus 2026"
+            >
+              <YearMemoryWall
+                isPaused={isPaused}
+                isPreviewOpen={activeMemory !== null}
+                onPauseChange={setIsPaused}
+                onSelect={setActiveMemory}
+              />
+              <ChristmasDecorations />
+            </div>
+            <div className="home-hero-live">
+              <HomeLiveCard />
+              <MotdNotice />
+              <StatusCard compact />
+            </div>
           </div>
         </div>
         <a className="home-scroll-cue" href="#year-recap" aria-label="Zum Jahresrückblick 2026">
-          <span>Weiter entdecken</span>
+          <span>Zum Jahresrückblick</span>
           <ChevronDown className="size-4" aria-hidden="true" />
         </a>
       </section>
@@ -483,12 +474,16 @@ function Home() {
           </p>
         </div>
         <div className="stagger mt-8 grid gap-4 md:grid-cols-3">
-          {PILLARS.map((item) => (
+          {PILLARS.map((item, index) => {
+            const PillarIcon = [Blocks, UsersRound, Hammer][index] || Blocks;
+            return (
             <article key={item.title} className="card p-5">
-              <h3 className="text-lg font-semibold">{item.title}</h3>
+              <PillarIcon className="size-5 text-brand" aria-hidden="true" />
+              <h3 className="mt-3 text-lg font-semibold">{item.title}</h3>
               <p className="mt-2 text-sm text-muted">{item.text}</p>
             </article>
-          ))}
+            );
+          })}
         </div>
       </section>
 
@@ -508,8 +503,11 @@ function Home() {
           <div className="stagger mt-7 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {FEATURES.filter((feature) => ["survival", "claims", "voice", "graves"].includes(feature.id)).map((feature) => (
               <Link key={feature.id} to="/features" hash={feature.id} className="card p-4 hover:border-brand/50">
-                <Sparkles className="size-4 text-brand" />
-                <h3 className="mt-2 font-semibold">{feature.title}</h3>
+                {feature.id === "survival" ? <Blocks className="size-5 text-brand" aria-hidden="true" /> : null}
+                {feature.id === "claims" ? <Shield className="size-5 text-brand" aria-hidden="true" /> : null}
+                {feature.id === "voice" ? <Mic className="size-5 text-brand" aria-hidden="true" /> : null}
+                {feature.id === "graves" ? <Hammer className="size-5 text-brand" aria-hidden="true" /> : null}
+                <h3 className="mt-3 font-semibold">{feature.title}</h3>
                 <p className="mt-2 text-sm text-muted">{feature.summary}</p>
                 <span className="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-ice">Mehr erfahren <ArrowRight className="size-3" /></span>
               </Link>

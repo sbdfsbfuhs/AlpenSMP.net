@@ -31,9 +31,9 @@ function ChangelogPage() {
   return (
     <Shell>
       <PageHero
-        kicker="Server"
-        title="📋 Changelog & News"
-        lede="Was sich geändert hat – Commands, Regeln, Server-Updates."
+        kicker="Server-Updates"
+        title="Änderungen & Neuigkeiten"
+        lede="Aktuelle Änderungen an Server, Regeln und Website."
       />
       <SiteMascot home="news" bias="sit" align="end" line="Neue Commands und Regeln stehen hier zuerst." />
       <div className="shell py-10">

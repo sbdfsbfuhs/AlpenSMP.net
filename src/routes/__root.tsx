@@ -8,26 +8,31 @@ export const Route = createRootRoute({
   head: () => ({
     meta: [
       { charSet: "utf-8" },
-      { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "AlpenSMP – Deutscher Minecraft Survival Server" },
+      {
+        name: "viewport",
+        content: "width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content",
+      },
+      { title: "AlpenSMP – Minecraft-Survival für Java und Bedrock" },
       {
         name: "description",
         content:
-          "AlpenSMP ist ein deutschsprachiger Vanilla-Survival-Server für Java und Bedrock. Faire Community, Claims, Simple Voice Chat – ohne Pay-to-Win.",
+          "Deutschsprachiger Minecraft-Survival-Server für Java und Bedrock. Mit Claims, optionalem Simple Voice Chat und einer gemeinsamen Welt – ohne Pay-to-Win.",
       },
-      { name: "theme-color", content: "#090909" },
+      { name: "theme-color", content: "#f3f0e7" },
+      { name: "page-type", content: "software" },
+      { name: "site-kind", content: "gaming" },
       { name: "alpen-react-share-meta", content: "true" },
       { name: "twitter:card", content: "summary_large_image" },
-      { name: "twitter:title", content: "AlpenSMP – Deutscher Minecraft Survival Server" },
+      { name: "twitter:title", content: "AlpenSMP – Minecraft-Survival für Java und Bedrock" },
       {
         name: "twitter:description",
-        content: "Deutscher Vanilla-Survival-Server. Java & Bedrock, faire Community.",
+        content: "Minecraft-Survival für Java und Bedrock. Mit Claims und optionalem Voice-Chat.",
       },
       { name: "twitter:image", content: "https://alpensmp.net/og.png" },
-      { property: "og:title", content: "AlpenSMP – Deutscher Minecraft Survival Server" },
+      { property: "og:title", content: "AlpenSMP – Minecraft-Survival für Java und Bedrock" },
       {
         property: "og:description",
-        content: "Deutscher Vanilla-Survival-Server. Java & Bedrock, faire Community.",
+        content: "Minecraft-Survival für Java und Bedrock. Mit Claims und optionalem Voice-Chat.",
       },
       { property: "og:type", content: "website" },
       { property: "og:image", content: "https://alpensmp.net/og.png" },
@@ -46,7 +51,14 @@ export const Route = createRootRoute({
 
 function RootDocument() {
   return (
-    <html lang="de" suppressHydrationWarning>
+    <html
+      lang="de"
+      data-type="software"
+      data-radius="soft"
+      data-buttons="solid"
+      data-motion="live"
+      suppressHydrationWarning
+    >
       <head>
         <HeadContent />
         <script

@@ -66,8 +66,8 @@ function FeaturesPage() {
     <Shell>
       <PageHero
         kicker="Features"
-        title="Mehr als nur Survival"
-        lede="Eine gemeinsame Welt zum Bauen, Erkunden und Zusammenspielen – mit praktischen Extras, ohne Pay-to-Win."
+        title="Survival-Funktionen"
+        lede="Eine gemeinsame Welt zum Bauen und Erkunden. Mit Claims und optionalem Voice-Chat – ohne Pay-to-Win."
       />
       <section className="shell py-10 md:py-14">
         <div className="mb-9 flex flex-wrap items-end justify-between gap-5">
