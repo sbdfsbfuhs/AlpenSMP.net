@@ -7011,3 +7011,99 @@ html {
     padding-block: 2.5rem;
   }
 }
+
+/* Red Christmas refinement */
+.site-root-public {
+  --color-brand: #df4754;
+  --color-brand-deep: #b72f3b;
+  --color-line: rgb(229 233 224 / 12%);
+}
+
+.site-root-public .kicker {
+  color: var(--color-brand);
+}
+
+.site-root-public .text-brand,
+.site-root-public .text-ice {
+  color: var(--color-brand);
+}
+
+.site-root-public .site-header {
+  border-top: 3px solid var(--color-brand);
+}
+
+.site-root-public .site-header .nav-link::after,
+.site-root-public .site-header .nav-link[data-status="active"]::after {
+  background: var(--color-brand);
+}
+
+.site-root-public .btn-brand {
+  border-color: var(--color-brand);
+  background: var(--color-brand);
+  color: #fffaf7;
+}
+
+.site-root-public .btn-brand:hover {
+  border-color: #ef7a82;
+  background: var(--color-brand-deep);
+  color: #fffaf7;
+}
+
+.site-root-public .btn-brand:focus-visible,
+.site-root-public .btn-ghost:focus-visible,
+.site-root-public .memory-card:focus-visible,
+.site-root-public .year-recap-photo:focus-visible {
+  outline-color: #ef7a82;
+}
+
+.site-root-public .year-recap-season {
+  border-color: rgb(223 71 84 / 44%);
+  background: #26191a;
+  color: #f2a7ad;
+}
+
+.site-root-public .home-hero-stage {
+  border-color: rgb(223 71 84 / 26%);
+  border-top-color: rgb(223 71 84 / 58%);
+  background: #251718;
+}
+
+.site-root-public .home-hero-stage .year-wall-board {
+  background: #251718;
+}
+
+.site-root-public .home-hero-stage .memory-pin {
+  background: var(--color-brand);
+}
+
+.site-root-public .year-recap-board {
+  border-color: rgb(223 71 84 / 24%);
+  background: #251718;
+}
+
+.site-root-public .year-recap-photo {
+  border-color: rgb(255 255 255 / 74%);
+}
+
+.site-root-public .home-live-card {
+  border-color: rgb(223 71 84 / 44%);
+  border-left: 3px solid var(--color-brand);
+}
+
+.site-root-public .home-live-kicker {
+  color: #f2a7ad;
+}
+
+.site-root-public .pulse-dot,
+.site-root-public .live-dot {
+  background: var(--color-brand);
+  box-shadow: none;
+}
+
+.site-root-public .card:hover {
+  border-color: rgb(223 71 84 / 32%);
+}
+
+.site-root-public .site-footer {
+  border-top: 1px solid rgb(223 71 84 / 26%);
+}
