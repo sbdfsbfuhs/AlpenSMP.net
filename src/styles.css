@@ -2727,6 +2727,16 @@
   left: 66%;
 }
 
+/* Two pinned anchors bridge each group change so the wall never goes empty. */
+.memory-card-0,
+.memory-card-1 {
+  z-index: 2;
+  animation: none;
+  opacity: 1;
+  visibility: visible;
+  transform: rotate(var(--card-angle));
+}
+
 .memory-card-2 {
   --card-delay: 2s;
   --card-angle: -3deg;
@@ -3416,7 +3426,7 @@
   }
 
   .memory-card-0,
-  .memory-card-3 {
+  .memory-card-1 {
     opacity: 1;
     visibility: visible;
     transform: translate3d(0, 0, 0) rotate(var(--card-angle));
