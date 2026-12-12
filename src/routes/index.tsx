@@ -1,5 +1,18 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ArrowRight, BookOpen, ChevronDown, Compass, Map, Mic, Shield, Sparkles, Users } from "lucide-react";
+import {
+  ArrowRight,
+  BookOpen,
+  ChevronDown,
+  Compass,
+  Map,
+  Mic,
+  Pause,
+  Play,
+  Shield,
+  Sparkles,
+  Users,
+  X,
+} from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { DiscordLink, Shell, TikTokLink } from "@/components/site/shell";
 import { ModrinthLink } from "@/components/site/guide/mods";
@@ -13,32 +26,6 @@ import { SITE } from "@/lib/alpen/site";
 export const Route = createFileRoute("/")({
   component: Home,
 });
-
-function useHeroParallax() {
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const el = ref.current;
-    if (!el || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const mobile = window.matchMedia("(max-width: 760px)");
-    let frame = 0;
-    const onScroll = () => {
-      cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(() => {
-        const y = mobile.matches ? 0 : Math.min(window.scrollY, 520) * 0.25;
-        el.style.setProperty("--parallax", `${y}px`);
-      });
-    };
-    onScroll();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    mobile.addEventListener("change", onScroll);
-    return () => {
-      cancelAnimationFrame(frame);
-      window.removeEventListener("scroll", onScroll);
-      mobile.removeEventListener("change", onScroll);
-    };
-  }, []);
-  return ref;
-}
 
 type Sky = "morning" | "day" | "evening" | "night";
 
@@ -61,7 +48,7 @@ function useSky() {
   return sky;
 }
 
-function SeasonBadge() {
+function SeasonBadge({ labelOverride }: { labelOverride?: string }) {
   const [label, setLabel] = useState("");
   const [season, setSeason] = useState("");
   const [eggFound, setEggFound] = useState(false);
@@ -77,12 +64,13 @@ function SeasonBadge() {
     window.addEventListener("alpen-season", read);
     return () => window.removeEventListener("alpen-season", read);
   }, []);
-  if (!label) return null;
+  const displayLabel = labelOverride || label;
+  if (!displayLabel) return null;
   return (
-    <div className="season-badge-wrap">
-      <div className="season-badge">
-        <span>{label}</span>
-        {season === "easter" ? (
+    <div className={`season-badge-wrap${labelOverride ? " year-recap-season-wrap" : ""}`}>
+      <div className={`season-badge${labelOverride ? " year-recap-season" : ""}`}>
+        <span>{displayLabel}</span>
+        {season === "easter" && !labelOverride ? (
           <button
             type="button"
             className="season-egg-secret"
@@ -108,40 +96,355 @@ function SeasonBadge() {
   );
 }
 
+const YEAR_MEMORIES = [
+  {
+    src: "/media/year-recap/castle-moonlight.jpg",
+    alt: "Spieler treffen sich an einer Burg bei Nacht.",
+  },
+  {
+    src: "/media/year-recap/castle-celebration.jpg",
+    alt: "Beleuchtete Burg unter dem Mond.",
+  },
+  {
+    src: "/media/year-recap/castle-day.jpg",
+    alt: "Holzhaus auf einem Hügel zwischen Kirschbäumen.",
+  },
+  {
+    src: "/media/year-recap/cherry-gathering.jpg",
+    alt: "Zwei Spieler unter einem Tor aus Kirschblüten.",
+  },
+  {
+    src: "/media/year-recap/floating-garden.jpg",
+    alt: "Schwebende Insel mit Kirschbäumen bei Nacht.",
+  },
+  {
+    src: "/media/year-recap/misty-bridge.jpg",
+    alt: "Steinbrücke im Nebel.",
+  },
+  {
+    src: "/media/builds/build-1.jpg",
+    alt: "Nächtlicher Weg durch die Minecraft-Welt.",
+  },
+  {
+    src: "/media/builds/build-2.jpg",
+    alt: "Turm und Statue bei Sonnenuntergang.",
+  },
+  {
+    src: "/media/builds/build-3.jpg",
+    alt: "Leuchtender Beacon-Turm auf einer Insel.",
+  },
+  {
+    src: "/media/builds/build-4.jpg",
+    alt: "Spieler mit Werkbank im Abendlicht.",
+  },
+  {
+    src: "/media/year-recap/recap-11.webp",
+    alt: "Zwei Spieler treffen sich in einem steinernen Raum.",
+  },
+  {
+    src: "/media/year-recap/recap-12.webp",
+    alt: "Spieler versammeln sich bei einem Treffen im Wald.",
+  },
+  {
+    src: "/media/year-recap/recap-13.webp",
+    alt: "Minecraft-Spieler in einer grünen Landschaft.",
+  },
+  {
+    src: "/media/year-recap/recap-14.webp",
+    alt: "Ein heller Aufbau in einer tiefen Höhle.",
+  },
+  {
+    src: "/media/year-recap/recap-15.webp",
+    alt: "Spieler an einer beleuchteten Handelsstation.",
+  },
+  {
+    src: "/media/year-recap/recap-16.webp",
+    alt: "Nebel liegt über einer steinernen Brücke.",
+  },
+  {
+    src: "/media/year-recap/recap-17.webp",
+    alt: "Kirschblüten-Insel mit einem kleinen Garten bei Nacht.",
+  },
+  {
+    src: "/media/year-recap/recap-18.webp",
+    alt: "Holzhaus zwischen Kirschbäumen auf einem Hügel.",
+  },
+  {
+    src: "/media/year-recap/recap-19.webp",
+    alt: "Hohe gotische Burg unter einem hellen Himmel.",
+  },
+  {
+    src: "/media/year-recap/recap-20.webp",
+    alt: "Drei Spieler stehen vor einem Holzhaus.",
+  },
+  {
+    src: "/media/year-recap/recap-21.webp",
+    alt: "Ein Spieler unter Kirschblüten in einer ruhigen Ecke.",
+  },
+  {
+    src: "/media/year-recap/recap-22.webp",
+    alt: "Große Festung mit mehreren Türmen in der Nacht.",
+  },
+  {
+    src: "/media/year-recap/recap-23.webp",
+    alt: "Spieler in einem unterirdischen Gang aus Stein und Kupfer.",
+  },
+  {
+    src: "/media/year-recap/recap-24.webp",
+    alt: "Weißer Tempel auf hohen Säulen.",
+  },
+  {
+    src: "/media/year-recap/recap-25.webp",
+    alt: "Zwei Spieler auf einer Bühne aus Kirschblüten.",
+  },
+  {
+    src: "/media/year-recap/recap-26.webp",
+    alt: "Gedenkkreuz mit Blumen an einem grünen Hang.",
+  },
+  {
+    src: "/media/year-recap/recap-27.webp",
+    alt: "Spieler treffen sich in einem Haus aus Holz und Kupfer.",
+  },
+  {
+    src: "/media/year-recap/recap-28.webp",
+    alt: "Spieler in einem Tempel aus Prismarin.",
+  },
+  {
+    src: "/media/year-recap/recap-29.webp",
+    alt: "Ein Spieler mit rotem Helm über den Wolken.",
+  },
+  {
+    src: "/media/year-recap/recap-30.webp",
+    alt: "Schildkröten schwimmen durch ein Wasserbecken.",
+  },
+  {
+    src: "/media/year-recap/recap-31.webp",
+    alt: "Spieler auf einem hölzernen Dach bei Sonnenaufgang.",
+  },
+  {
+    src: "/media/year-recap/recap-32.webp",
+    alt: "Spieler auf einem hölzernen Dach unter dem Nachthimmel.",
+  },
+  {
+    src: "/media/year-recap/recap-33.webp",
+    alt: "Spieler arbeiten gemeinsam an einer Redstone-Farm.",
+  },
+];
+
+const HERO_MEMORIES_PER_GROUP = 6;
+const HERO_GROUP_INTERVAL_MS = 15_000;
+type YearMemory = (typeof YEAR_MEMORIES)[number];
+
+function MemoryPhotoButton({
+  memory,
+  className,
+  loading,
+  onSelect,
+}: {
+  memory: YearMemory;
+  className: string;
+  loading: "eager" | "lazy";
+  onSelect: (memory: YearMemory) => void;
+}) {
+  return (
+    <button
+      type="button"
+      className={className}
+      aria-label={`Foto vergrößern: ${memory.alt}`}
+      onClick={() => onSelect(memory)}
+    >
+      <span className="memory-card-frame">
+        <img src={memory.src} alt="" decoding="async" loading={loading} />
+      </span>
+      <span className="memory-pin" aria-hidden="true" />
+    </button>
+  );
+}
+
+function YearMemoryWall({
+  isPaused,
+  isPreviewOpen,
+  onPauseChange,
+  onSelect,
+}: {
+  isPaused: boolean;
+  isPreviewOpen: boolean;
+  onPauseChange: (isPaused: boolean) => void;
+  onSelect: (memory: YearMemory) => void;
+}) {
+  const [activeGroup, setActiveGroup] = useState(0);
+  const groupCount = Math.ceil(YEAR_MEMORIES.length / HERO_MEMORIES_PER_GROUP);
+
+  useEffect(() => {
+    if (
+      isPaused ||
+      isPreviewOpen ||
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    ) {
+      return;
+    }
+
+    const timer = window.setTimeout(() => {
+      setActiveGroup((currentGroup) => (currentGroup + 1) % groupCount);
+    }, HERO_GROUP_INTERVAL_MS);
+
+    return () => window.clearTimeout(timer);
+  }, [activeGroup, groupCount, isPaused, isPreviewOpen]);
+
+  const activeMemories = YEAR_MEMORIES.slice(
+    activeGroup * HERO_MEMORIES_PER_GROUP,
+    (activeGroup + 1) * HERO_MEMORIES_PER_GROUP,
+  );
+
+  return (
+    <>
+      <div className={`year-wall${isPaused || isPreviewOpen ? " is-paused" : ""}`}>
+        <div className="year-wall-board">
+          {activeMemories.map((memory, index) => (
+            <MemoryPhotoButton
+              key={`${activeGroup}-${memory.src}`}
+              memory={memory}
+              className={`memory-card memory-card-${index}`}
+              loading="eager"
+              onSelect={onSelect}
+            />
+          ))}
+        </div>
+      </div>
+      <button
+        type="button"
+        className="year-wall-toggle"
+        aria-label={isPaused ? "Pinnwand-Fotos fortsetzen" : "Pinnwand-Fotos pausieren"}
+        aria-pressed={isPaused}
+        onClick={() => onPauseChange(!isPaused)}
+      >
+        {isPaused ? (
+          <Play className="size-4" aria-hidden="true" />
+        ) : (
+          <Pause className="size-4" aria-hidden="true" />
+        )}
+      </button>
+    </>
+  );
+}
+
+function MemoryPreviewDialog({
+  activeMemory,
+  onClose,
+}: {
+  activeMemory: YearMemory | null;
+  onClose: () => void;
+}) {
+  const previewRef = useRef<HTMLDialogElement>(null);
+
+  useEffect(() => {
+    const dialog = previewRef.current;
+    if (!dialog) return;
+    if (activeMemory && !dialog.open) dialog.showModal();
+    else if (!activeMemory && dialog.open) dialog.close();
+  }, [activeMemory]);
+
+  return (
+    <dialog
+      ref={previewRef}
+      className="memory-preview"
+      aria-label={activeMemory ? `Jahresrückblick: ${activeMemory.alt}` : "Jahresrückblick-Foto"}
+      onCancel={(event) => {
+        event.preventDefault();
+        onClose();
+      }}
+      onKeyDown={(event) => {
+        if (event.key === "Escape") onClose();
+      }}
+      onClose={onClose}
+      onClick={(event) => {
+        if (event.target === event.currentTarget) event.currentTarget.close();
+      }}
+    >
+      {activeMemory ? (
+        <>
+          <button
+            type="button"
+            className="memory-preview-close"
+            aria-label="Foto schließen"
+            onClick={() => previewRef.current?.close()}
+          >
+            <X className="size-5" aria-hidden="true" />
+          </button>
+          <img src={activeMemory.src} alt={activeMemory.alt} />
+        </>
+      ) : null}
+    </dialog>
+  );
+}
+
+function YearRecapSection({ onSelect }: { onSelect: (memory: YearMemory) => void }) {
+  const [showAllPhotos, setShowAllPhotos] = useState(false);
+  const visibleMemories = showAllPhotos ? YEAR_MEMORIES : YEAR_MEMORIES.slice(0, 10);
+
+  return (
+    <section id="year-recap" className="year-recap-section">
+      <div className="shell">
+        <div className="year-recap-intro">
+          <p className="kicker">Rückblick 2026</p>
+          <h2 className="display mt-3 text-3xl md:text-5xl">
+            Danke, danke, danke für all die tollen Momente.
+          </h2>
+          <p className="mt-4 max-w-2xl text-muted">
+            Danke, dass ihr AlpenSMP mit euren Builds, Ideen und gemeinsamen Abenteuern gefüllt habt.
+            Hier sammeln wir Erinnerungen an ein großartiges Jahr mit euch.
+          </p>
+        </div>
+        <div
+          id="year-recap-board"
+          className="year-recap-board"
+          role="group"
+          aria-label="Erinnerungsfotos aus dem Jahr 2026"
+        >
+          {visibleMemories.map((memory, index) => (
+            <MemoryPhotoButton
+              key={memory.src}
+              memory={memory}
+              className={`year-recap-photo year-recap-photo-${index}`}
+              loading="lazy"
+              onSelect={onSelect}
+            />
+          ))}
+        </div>
+        <button
+          type="button"
+          className="btn-ghost year-recap-expand"
+          aria-controls="year-recap-board"
+          aria-expanded={showAllPhotos}
+          onClick={() => setShowAllPhotos((shown) => !shown)}
+        >
+          {showAllPhotos ? "Weniger Fotos anzeigen" : `Alle ${YEAR_MEMORIES.length} Fotos ansehen`}
+          <ChevronDown className="year-recap-expand-icon size-4" aria-hidden="true" />
+        </button>
+      </div>
+    </section>
+  );
+}
+
 function Home() {
-  const hero = useHeroParallax();
   const sky = useSky();
+  const [isPaused, setIsPaused] = useState(false);
+  const [activeMemory, setActiveMemory] = useState<YearMemory | null>(null);
   return (
     <Shell>
-      <section className="hero-sky home-hero relative overflow-hidden border-b border-line" data-sky={sky || undefined}>
-        <div ref={hero} className="hero-parallax">
-          <img
-            src="/media/home-hero-sunset.jpg"
-            alt="Sonnenuntergang über einem verschneiten Alpenberg mit Spiegelung im See"
-            className="hero-drift tone-red absolute inset-0 h-full w-full object-cover opacity-75"
-            fetchPriority="high"
-            decoding="async"
-          />
-          <div className="sky-wash" />
-          {sky === "night" ? (
-            <div className="sky-night" aria-hidden="true">
-              <span className="sky-moon" />
-              <span className="sky-stars">
-                {Array.from({ length: 16 }, (_, i) => (
-                  <i key={i} className="sky-star" />
-                ))}
-              </span>
-            </div>
-          ) : sky ? (
-            <span className="sky-sun" aria-hidden="true" />
-          ) : null}
-        </div>
+      <section className="hero-sky home-hero home-year-recap relative overflow-hidden border-b border-line" data-sky={sky || undefined}>
+        <YearMemoryWall
+          isPaused={isPaused}
+          isPreviewOpen={activeMemory !== null}
+          onPauseChange={setIsPaused}
+          onSelect={setActiveMemory}
+        />
         <div className="hero-read" />
         <SeasonalDecorations />
         <div className="shell relative z-[3] hero-layout home-hero-layout">
           <div className="home-hero-copy">
             <p className="kicker">Deutschsprachiger Minecraft Survival Server</p>
-            <SeasonBadge />
+            <SeasonBadge labelOverride="Weihnachten · Rückblick 2026" />
             <h1 className="display mt-3 text-6xl text-fg md:text-8xl">
               Alpen<span className="text-brand">SMP</span>
             </h1>
@@ -161,11 +464,14 @@ function Home() {
             <StatusCard compact />
           </div>
         </div>
-        <a className="home-scroll-cue" href="#home-about" aria-label="Weiter zum nächsten Abschnitt">
+        <a className="home-scroll-cue" href="#year-recap" aria-label="Zum Jahresrückblick 2026">
           <span>Weiter entdecken</span>
           <ChevronDown className="size-4" aria-hidden="true" />
         </a>
       </section>
+
+      <YearRecapSection onSelect={setActiveMemory} />
+      <MemoryPreviewDialog activeMemory={activeMemory} onClose={() => setActiveMemory(null)} />
 
       <section id="home-about" className="shell scroll-mt-24 py-14 md:py-16">
         <div className="max-w-2xl">

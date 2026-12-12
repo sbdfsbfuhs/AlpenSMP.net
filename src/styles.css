@@ -2541,6 +2541,14 @@
   min-height: calc(100svh - 4rem);
 }
 
+.home-year-recap {
+  min-height: max(720px, calc(100svh - 4rem));
+  background:
+    radial-gradient(ellipse at 78% 30%, rgb(198 157 93 / 14%), transparent 35%),
+    radial-gradient(ellipse at 16% 84%, rgb(35 70 49 / 28%), transparent 42%),
+    linear-gradient(145deg, #15231b, #0d1511 68%);
+}
+
 .home-scroll-cue {
   position: absolute;
   z-index: 4;
@@ -2586,8 +2594,384 @@
   background: linear-gradient(90deg, rgb(8 6 8 / 0.66), rgb(8 6 8 / 0.3) 60%, rgb(8 6 8 / 0.08));
 }
 
+.home-year-recap .hero-read {
+  background:
+    linear-gradient(90deg, rgb(36 39 37 / 50%), rgb(36 39 37 / 42%) 48%, rgb(31 35 32 / 18%) 100%),
+    linear-gradient(180deg, rgb(14 19 16 / 5%), rgb(9 13 11 / 18%));
+}
+
+.home-year-recap .home-hero-layout {
+  pointer-events: none;
+}
+
+.home-year-recap .home-hero-layout > * {
+  pointer-events: auto;
+}
+
+.year-wall {
+  position: absolute;
+  z-index: 0;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.year-wall-board {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background:
+    radial-gradient(circle at 12% 18%, rgb(241 224 186 / 7%) 0 1px, transparent 2px),
+    radial-gradient(circle at 84% 28%, rgb(241 224 186 / 8%) 0 1px, transparent 2px),
+    repeating-linear-gradient(90deg, transparent 0 84px, rgb(224 236 225 / 3%) 85px, transparent 88px),
+    linear-gradient(135deg, #173326, #10271e 54%, #183528);
+}
+
+.year-wall-board::before,
+.year-wall-board::after {
+  position: absolute;
+  inset: 0;
+  content: "";
+  pointer-events: none;
+}
+
+.year-wall-board::before {
+  background:
+    radial-gradient(circle at 5% 7%, #f5d69c 0 2px, transparent 5px),
+    radial-gradient(circle at 17% 9%, #e8ba72 0 2px, transparent 5px),
+    radial-gradient(circle at 29% 6%, #f4e3ba 0 2px, transparent 5px),
+    radial-gradient(circle at 41% 8%, #d99a66 0 2px, transparent 5px),
+    radial-gradient(circle at 53% 6%, #f5d69c 0 2px, transparent 5px),
+    radial-gradient(circle at 65% 9%, #e8ba72 0 2px, transparent 5px),
+    radial-gradient(circle at 77% 6%, #f4e3ba 0 2px, transparent 5px),
+    radial-gradient(circle at 89% 8%, #d99a66 0 2px, transparent 5px),
+    linear-gradient(180deg, rgb(244 216 163 / 13%), transparent 15%);
+  opacity: 0.6;
+}
+
+.year-wall-board::after {
+  background:
+    radial-gradient(circle at 12% 30%, rgb(247 246 235 / 52%) 0 1px, transparent 2px),
+    radial-gradient(circle at 24% 64%, rgb(247 246 235 / 40%) 0 1px, transparent 2px),
+    radial-gradient(circle at 38% 25%, rgb(247 246 235 / 38%) 0 1px, transparent 2px),
+    radial-gradient(circle at 72% 48%, rgb(247 246 235 / 44%) 0 1px, transparent 2px),
+    radial-gradient(circle at 89% 72%, rgb(247 246 235 / 38%) 0 1px, transparent 2px);
+}
+
+.memory-card {
+  position: absolute;
+  z-index: 1;
+  width: clamp(16rem, 28vw, 27rem);
+  aspect-ratio: 1.22;
+  margin: 0;
+  border: 0;
+  padding: 0.55rem 0.55rem 1.25rem;
+  background: #f3efe3;
+  box-shadow: 0 12px 30px rgb(0 0 0 / 32%), 0 2px 6px rgb(0 0 0 / 20%);
+  opacity: 0;
+  transform: translate3d(0, -2.5rem, 0) rotate(-5deg) scale(0.96);
+  animation: pinned-memory-cycle 14s ease-in-out 1 both;
+  animation-delay: var(--card-delay, 0s);
+  pointer-events: auto;
+  cursor: zoom-in;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+
+.memory-card-frame {
+  display: block;
+  width: 100%;
+  height: 100%;
+  filter: grayscale(0.2) brightness(1.05) saturate(1.02);
+  transition: filter 240ms ease, transform 240ms ease;
+}
+
+.memory-card img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  background: #211b19;
+}
+
+.memory-card:is(:hover, :focus-visible) {
+  z-index: 4;
+  visibility: visible;
+  opacity: 1;
+  transform: translate3d(0, 0, 0) rotate(var(--card-angle)) scale(1.02);
+  animation-play-state: paused;
+}
+
+.memory-card:is(:hover, :focus-visible) .memory-card-frame {
+  filter: grayscale(0) brightness(1) saturate(1.08);
+  transform: scale(1.025);
+}
+
+.memory-card:focus-visible {
+  outline: 3px solid #f1d29a;
+  outline-offset: 4px;
+}
+
+.memory-card-0 {
+  --card-delay: 0s;
+  --card-angle: -5deg;
+  top: 10%;
+  left: 36%;
+}
+
+.memory-card-1 {
+  --card-delay: 1s;
+  --card-angle: 4deg;
+  top: 58%;
+  left: 66%;
+}
+
+.memory-card-2 {
+  --card-delay: 2s;
+  --card-angle: -3deg;
+  top: 28%;
+  left: 6%;
+}
+
+.memory-card-3 {
+  --card-delay: 3s;
+  --card-angle: 5deg;
+  top: 12%;
+  left: 61%;
+}
+
+.memory-card-4 {
+  --card-delay: 4s;
+  --card-angle: -6deg;
+  top: 62%;
+  left: 34%;
+}
+
+.memory-card-5 {
+  --card-delay: 5s;
+  --card-angle: 3deg;
+  top: 37%;
+  left: 73%;
+}
+
+.memory-pin {
+  position: absolute;
+  z-index: 1;
+  top: -0.48rem;
+  left: 50%;
+  width: 0.82rem;
+  height: 0.82rem;
+  border: 1px solid rgb(255 255 255 / 56%);
+  border-radius: 50%;
+  background: radial-gradient(circle at 34% 27%, #fff7db 0 8%, #d8443d 30%, #851d25 75%);
+  box-shadow: 0 2px 5px rgb(0 0 0 / 50%);
+  transform: translateX(-50%);
+}
+
+.memory-preview {
+  width: min(92vw, 72rem);
+  max-width: none;
+  max-height: 90svh;
+  margin: auto;
+  overflow: visible;
+  border: 1px solid rgb(255 248 241 / 28%);
+  border-radius: 0.85rem;
+  padding: 0;
+  background: #101512;
+  color: #fff8f1;
+  box-shadow: 0 24px 80px rgb(0 0 0 / 55%);
+}
+
+.memory-preview::backdrop {
+  background: rgb(7 10 8 / 78%);
+  backdrop-filter: blur(7px);
+}
+
+.memory-preview > img {
+  display: block;
+  width: 100%;
+  max-height: 86svh;
+  border-radius: inherit;
+  object-fit: contain;
+}
+
+.memory-preview-close {
+  position: absolute;
+  z-index: 1;
+  top: 0.75rem;
+  right: 0.75rem;
+  display: grid;
+  width: 2.75rem;
+  height: 2.75rem;
+  place-items: center;
+  border: 1px solid rgb(255 248 241 / 35%);
+  border-radius: 50%;
+  background: rgb(16 21 18 / 82%);
+  color: #fff8f1;
+}
+
+.memory-preview-close:focus-visible {
+  outline: 2px solid #f1d29a;
+  outline-offset: 3px;
+}
+
+.year-recap-section {
+  scroll-margin-top: 5rem;
+  border-block: 1px solid rgb(241 210 154 / 18%);
+  padding-block: clamp(4rem, 8vw, 7rem);
+  background:
+    radial-gradient(ellipse at 88% 18%, rgb(198 157 93 / 10%), transparent 32%),
+    linear-gradient(145deg, #15231b, #0d1511 68%, #183326);
+}
+
+.year-recap-intro {
+  max-width: 48rem;
+  margin-bottom: clamp(1.5rem, 3vw, 2.5rem);
+}
+
+.year-recap-board {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: clamp(1.25rem, 3vw, 2.25rem);
+  padding: clamp(1.1rem, 3vw, 2.5rem);
+  border: 1px solid rgb(241 210 154 / 22%);
+  border-radius: 1rem;
+  background:
+    repeating-linear-gradient(90deg, transparent 0 84px, rgb(224 236 225 / 3%) 85px, transparent 88px),
+    linear-gradient(135deg, #173326, #10271e 54%, #183528);
+  box-shadow: inset 0 1px rgb(255 255 255 / 5%), 0 24px 64px rgb(0 0 0 / 24%);
+}
+
+.year-recap-photo {
+  position: relative;
+  display: block;
+  min-width: 0;
+  aspect-ratio: 1.28;
+  border: 0;
+  border-radius: 2px;
+  padding: 0.55rem 0.55rem 1rem;
+  background: #f3efe3;
+  box-shadow: 0 12px 30px rgb(0 0 0 / 32%), 0 2px 6px rgb(0 0 0 / 20%);
+  cursor: zoom-in;
+  transform: rotate(var(--pin-angle, 0deg));
+  transition: transform 240ms ease, box-shadow 240ms ease;
+}
+
+.year-recap-photo .memory-card-frame {
+  filter: none;
+  transition: none;
+}
+
+.year-recap-photo:is(:hover, :focus-visible) {
+  z-index: 1;
+  box-shadow: 0 18px 38px rgb(0 0 0 / 40%), 0 2px 6px rgb(0 0 0 / 20%);
+  transform: translateY(-2px) rotate(0deg) scale(1.02);
+}
+
+.year-recap-photo:focus-visible {
+  outline: 3px solid #f1d29a;
+  outline-offset: 5px;
+}
+
+.year-recap-photo-0 { --pin-angle: -2deg; }
+.year-recap-photo-1 { --pin-angle: 1.5deg; }
+.year-recap-photo-2 { --pin-angle: -1deg; }
+.year-recap-photo-3 { --pin-angle: 1deg; }
+.year-recap-photo-4 { --pin-angle: -1.5deg; }
+.year-recap-photo-5 { --pin-angle: 2deg; }
+.year-recap-photo-6 { --pin-angle: -2.2deg; }
+.year-recap-photo-7 { --pin-angle: 1.1deg; }
+.year-recap-photo-8 { --pin-angle: -1.2deg; }
+.year-recap-photo-9 { --pin-angle: 2.2deg; }
+
+.year-recap-expand {
+  display: flex;
+  width: fit-content;
+  min-height: 2.75rem;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  margin: 1.5rem auto 0;
+}
+
+.year-recap-expand-icon {
+  transition: transform 160ms ease;
+}
+
+.year-recap-expand[aria-expanded="true"] .year-recap-expand-icon {
+  transform: rotate(180deg);
+}
+
+.year-wall.is-paused .memory-card {
+  animation-play-state: paused;
+}
+
+.year-wall-toggle {
+  position: absolute;
+  z-index: 4;
+  top: 1rem;
+  right: 1rem;
+  display: grid;
+  width: 2.75rem;
+  height: 2.75rem;
+  place-items: center;
+  border: 1px solid rgb(255 248 241 / 24%);
+  border-radius: 50%;
+  background: rgb(28 34 30 / 58%);
+  color: #fff8f1;
+  backdrop-filter: blur(8px);
+  transition: background-color 160ms ease, border-color 160ms ease;
+}
+
+.year-wall-toggle:hover {
+  border-color: rgb(255 248 241 / 48%);
+  background: rgb(28 34 30 / 84%);
+}
+
+.year-wall-toggle:focus-visible {
+  outline: 2px solid #f1d29a;
+  outline-offset: 3px;
+}
+
+@keyframes pinned-memory-cycle {
+  0%,
+  1% {
+    opacity: 0;
+    visibility: hidden;
+    transform: translate3d(0, -2.5rem, 0) rotate(-9deg) scale(0.96);
+  }
+  2.5% {
+    opacity: 0.9;
+    visibility: visible;
+    transform: translate3d(0, 0, 0) rotate(var(--card-angle)) scale(1);
+  }
+  55%,
+  60% {
+    opacity: 0.88;
+    visibility: visible;
+    transform: translate3d(0, 0, 0) rotate(var(--card-angle)) scale(1);
+  }
+  65% {
+    opacity: 0;
+    visibility: hidden;
+    transform: translate3d(0, 58vh, 0) rotate(calc(var(--card-angle) + 16deg)) scale(0.92);
+  }
+  100% {
+    opacity: 0;
+    visibility: hidden;
+    transform: translate3d(0, 58vh, 0) rotate(calc(var(--card-angle) + 16deg)) scale(0.92);
+  }
+}
+
 .home-hero-copy {
   max-width: 52rem;
+}
+
+.year-recap-season {
+  border-color: rgb(241 210 154 / 48%);
+  background: rgb(18 49 34 / 72%);
+  color: #f1d29a;
 }
 
 .home-hero-live {
@@ -2927,21 +3311,115 @@
 @media (min-width: 900px) {
   .home-hero .home-hero-layout {
     grid-template-columns: minmax(0, 1.15fr) minmax(20rem, 0.75fr);
+    align-items: center;
     padding-block: 2rem;
+    gap: 2.5rem;
+  }
+
+  .home-hero .home-hero-copy {
+    grid-column: 1;
+    grid-row: 1;
   }
 
   .home-hero-live {
+    grid-column: 2;
+    grid-row: 1;
     justify-self: end;
     max-width: 34rem;
   }
 }
 
+@media (max-width: 899px) {
+  .home-year-recap {
+    min-height: calc(100svh - 4rem);
+  }
+
+  .year-recap-board {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 1.1rem;
+    padding: 1rem;
+  }
+
+  .home-year-recap .home-hero-layout {
+    gap: 2rem;
+    padding-block: 3.5rem 4rem;
+  }
+
+  .home-year-recap .hero-read {
+    background:
+      linear-gradient(180deg, rgb(36 39 37 / 42%), rgb(36 39 37 / 38%)),
+      linear-gradient(180deg, rgb(14 19 16 / 5%), rgb(9 13 11 / 18%));
+  }
+
+  .memory-card {
+    width: clamp(10rem, 42vw, 15rem);
+  }
+
+  .memory-card-0 {
+    top: 9%;
+    left: 8%;
+  }
+
+  .memory-card-1 {
+    top: 72%;
+    left: 58%;
+  }
+
+  .memory-card-2 {
+    top: 34%;
+    left: 4%;
+  }
+
+  .memory-card-3 {
+    top: 17%;
+    left: 54%;
+  }
+
+  .memory-card-4 {
+    top: 57%;
+    left: 6%;
+  }
+
+  .memory-card-5 {
+    top: 43%;
+    left: 58%;
+  }
+}
+
+@media (max-width: 599px) {
+  .year-recap-board {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.9rem;
+    padding: 0.75rem;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .home-discovery-card,
+  .year-recap-photo,
+  .year-recap-expand-icon,
+  .year-wall-toggle,
   .home-rankings-disclosure > summary,
   .player-chart-range,
   .player-chart-range-indicator {
     transition: none;
+  }
+
+  .year-wall-toggle {
+    display: none;
+  }
+
+  .memory-card {
+    animation: none;
+    opacity: 0;
+    visibility: hidden;
+  }
+
+  .memory-card-0,
+  .memory-card-3 {
+    opacity: 1;
+    visibility: visible;
+    transform: translate3d(0, 0, 0) rotate(var(--card-angle));
   }
 }
 
