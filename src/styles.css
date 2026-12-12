@@ -6689,3 +6689,325 @@ html {
     font-size: 2rem;
   }
 }
+
+/* Dark public preview: quiet graphite surfaces, one red accent, compact rhythm. */
+.site-root-public {
+  --color-bg: #101412;
+  --color-bg-raised: #151917;
+  --color-surface: #1a1f1c;
+  --color-surface-2: #202621;
+  --color-fg: #f2f0e8;
+  --color-muted: #b8bdb5;
+  --color-faint: #969d95;
+  --color-brand: #d84a55;
+  --color-brand-deep: #b93440;
+  --color-ice: #86aa90;
+  --color-line: rgb(229 233 224 / 10%);
+  background: var(--color-bg);
+  color: var(--color-fg);
+  color-scheme: dark;
+}
+
+.site-root-public .site-header {
+  border-color: var(--color-line);
+  background: rgb(16 20 18 / 94%);
+}
+
+.site-root-public .site-header .nav-link {
+  color: var(--color-muted);
+}
+
+.site-root-public .site-header .nav-link:hover,
+.site-root-public .site-header .nav-link[data-status="active"] {
+  color: var(--color-fg);
+}
+
+.site-root-public .brand,
+.site-root-public .site-footer,
+.site-root-public .site-page-hero,
+.site-root-public .home-rankings-disclosure,
+.site-root-public .card,
+.site-root-public .site-search-dialog,
+.site-root-public .site-more-links,
+.site-root-public .review-form {
+  color: var(--color-fg);
+  border-color: var(--color-line);
+  background: var(--color-surface);
+  box-shadow: none;
+}
+
+.site-root-public .site-footer,
+.site-root-public .site-page-hero,
+.site-root-public .border-y.border-line {
+  border-color: var(--color-line);
+  background: var(--color-bg-raised);
+}
+
+.site-root-public .text-muted,
+.site-root-public .text-faint,
+.site-root-public .text-xs.text-muted,
+.site-root-public .text-sm.text-muted {
+  color: var(--color-muted);
+}
+
+.site-root-public .text-fg {
+  color: var(--color-fg);
+}
+
+.site-root-public .btn-brand {
+  border-color: var(--color-brand);
+  background: #e1ddd1;
+  color: #171a17;
+}
+
+.site-root-public .btn-brand:hover {
+  border-color: #f4f1e7;
+  background: #f4f1e7;
+  color: #171a17;
+}
+
+.site-root-public .btn-ghost,
+.site-root-public .btn-discord,
+.site-root-public .btn-tiktok,
+.site-root-public .copy-slot {
+  border-color: var(--color-line);
+  background: var(--color-surface);
+  color: var(--color-fg);
+}
+
+.site-root-public .btn-ghost:hover,
+.site-root-public .btn-discord:hover,
+.site-root-public .btn-tiktok:hover,
+.site-root-public .copy-slot:hover {
+  border-color: rgb(229 233 224 / 22%);
+  background: var(--color-surface-2);
+  color: var(--color-fg);
+}
+
+.site-root-public .kicker,
+.site-root-public .text-brand,
+.site-root-public .text-ice {
+  color: #a8c2ad;
+}
+
+.site-root-public .home-hero,
+.site-root-public .home-year-recap {
+  min-height: 38rem;
+  background: var(--color-bg);
+}
+
+.site-root-public .home-hero-layout {
+  gap: 1.5rem;
+  padding-block: 2rem;
+}
+
+.site-root-public .home-hero-stage {
+  height: 20rem;
+  border-color: var(--color-line);
+  background: #0d1712;
+  box-shadow: none;
+}
+
+.site-root-public .home-hero-stage .memory-card {
+  width: clamp(7.25rem, 24cqw, 12rem);
+  border-color: rgb(255 255 255 / 12%);
+  background: #eee9da;
+  box-shadow: 0 10px 24px rgb(0 0 0 / 32%);
+}
+
+.site-root-public .home-live-card,
+.site-root-public .home-status-card,
+.site-root-public .home-hero-live > p {
+  border-color: var(--color-line);
+  background: var(--color-surface);
+  color: var(--color-fg);
+  box-shadow: none;
+}
+
+.site-root-public .home-live-card {
+  border-color: rgb(216 74 85 / 28%);
+}
+
+.site-root-public .home-live-card::after,
+.site-root-public .home-live-play {
+  display: none;
+}
+
+.site-root-public .home-scroll-cue {
+  border-color: var(--color-line);
+  background: var(--color-surface);
+  color: var(--color-muted);
+}
+
+.site-root-public .year-recap-season {
+  border-color: rgb(214 190 144 / 24%);
+  background: #1e231f;
+  color: #e4c98f;
+}
+
+.site-root-public .year-recap-section {
+  border-color: var(--color-line);
+  background: #121713;
+  color: var(--color-fg);
+  padding-block: 3.5rem;
+}
+
+.site-root-public .year-recap-intro {
+  margin-bottom: 1.5rem;
+}
+
+.site-root-public .year-recap-board {
+  border-color: rgb(229 233 224 / 8%);
+  background: #0d1712;
+  box-shadow: none;
+}
+
+.site-root-public .year-recap-expand {
+  border-color: var(--color-line);
+  background: var(--color-surface);
+  color: var(--color-fg);
+}
+
+.site-root-public .site-search-trigger,
+.site-root-public .site-search-input-wrap,
+.site-root-public .site-search-trigger kbd,
+.site-root-public .site-search-input-wrap kbd {
+  border-color: var(--color-line);
+  background: var(--color-surface);
+  color: var(--color-muted);
+}
+
+.site-root-public .site-search-result:hover,
+.site-root-public .site-search-result:focus-visible,
+.site-root-public .site-more-links a:hover,
+.site-root-public .site-mobile-more a:hover {
+  background: var(--color-surface-2);
+  color: var(--color-fg);
+}
+
+.site-root-public .card:hover {
+  border-color: rgb(229 233 224 / 18%);
+  box-shadow: none;
+}
+
+.site-root-public .display {
+  color: var(--color-fg);
+}
+
+.site-root-public .home-rankings-disclosure summary,
+.site-root-public .home-rankings-disclosure summary small,
+.site-root-public .home-rankings-disclosure summary strong {
+  color: var(--color-fg);
+}
+
+.site-root-public .player-chart-range,
+.site-root-public .player-chart-range.is-active {
+  background: var(--color-surface);
+  color: var(--color-muted);
+}
+
+.site-root-public .player-chart-range.is-active {
+  border-color: rgb(229 233 224 / 18%);
+  color: var(--color-fg);
+}
+
+.site-root-public .memory-preview {
+  background: #101412;
+  color: var(--color-fg);
+  border-color: rgb(229 233 224 / 12%);
+}
+
+.site-root-public .memory-preview-close {
+  border-color: rgb(229 233 224 / 16%);
+  background: #1a1f1c;
+  color: var(--color-fg);
+}
+
+.site-root-public input,
+.site-root-public textarea,
+.site-root-public select {
+  border-color: var(--color-line);
+  background: var(--color-surface);
+  color: var(--color-fg);
+}
+
+@media (min-width: 62rem) {
+  .site-root-public .home-hero-layout {
+    grid-template-columns: minmax(0, 0.86fr) minmax(0, 1.14fr);
+    align-items: center;
+  }
+
+  .site-root-public .home-hero-copy h1 {
+    max-width: 10ch;
+    font-size: 4.25rem;
+  }
+
+  .site-root-public .home-hero-copy > p:not(.kicker) {
+    max-width: 34rem;
+  }
+
+  .site-root-public .home-hero-stage {
+    height: 20rem;
+  }
+
+  .site-root-public #home-about,
+  .site-root-public #entdecken,
+  .site-root-public #join {
+    min-height: 0;
+  }
+
+  .site-root-public .border-y.border-line,
+  .site-root-public .year-recap-section,
+  .site-root-public .site-footer {
+    min-height: 0;
+  }
+
+  .site-root-public .shell.py-14,
+  .site-root-public .shell.py-12,
+  .site-root-public .shell.md\:py-16,
+  .site-root-public .shell.py-10 {
+    padding-block: 3rem;
+  }
+}
+
+@media (max-width: 61.99rem) {
+  .site-root-public .home-hero-layout {
+    gap: 1.25rem;
+  }
+
+  .site-root-public .home-hero-stage {
+    height: 17rem;
+  }
+}
+
+@media (max-width: 39.99rem) {
+  .site-root-public .home-hero,
+  .site-root-public .home-year-recap {
+    min-height: 0;
+  }
+
+  .site-root-public .home-hero-layout {
+    gap: 1rem;
+    padding-block: 1rem;
+  }
+
+  .site-root-public .home-hero-copy h1 {
+    font-size: 2.75rem;
+  }
+
+  .site-root-public .home-hero-copy > p:not(.kicker) {
+    margin-top: 0.75rem;
+  }
+
+  .site-root-public .home-hero-stage {
+    height: 11.5rem;
+  }
+
+  .site-root-public .home-hero-stage .memory-card {
+    width: clamp(5.5rem, 24cqw, 8rem);
+  }
+
+  .site-root-public .year-recap-section {
+    padding-block: 2.5rem;
+  }
+}
