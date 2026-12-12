@@ -2662,10 +2662,10 @@
   position: absolute;
   z-index: 1;
   width: clamp(16rem, 28vw, 27rem);
-  aspect-ratio: 1.22;
+  aspect-ratio: 1.38;
   margin: 0;
   border: 0;
-  padding: 0.55rem 0.55rem 1.25rem;
+  padding: 0.5rem 0.5rem 0.75rem;
   background: #f3efe3;
   box-shadow: 0 12px 30px rgb(0 0 0 / 32%), 0 2px 6px rgb(0 0 0 / 20%);
   opacity: 0;
@@ -2847,10 +2847,10 @@
   position: relative;
   display: block;
   min-width: 0;
-  aspect-ratio: 1.28;
+  aspect-ratio: 1.38;
   border: 0;
   border-radius: 2px;
-  padding: 0.55rem 0.55rem 1rem;
+  padding: 0.5rem 0.5rem 0.75rem;
   background: #f3efe3;
   box-shadow: 0 12px 30px rgb(0 0 0 / 32%), 0 2px 6px rgb(0 0 0 / 20%);
   cursor: zoom-in;
