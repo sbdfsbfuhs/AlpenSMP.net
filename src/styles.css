@@ -2687,7 +2687,7 @@
   transition: filter 240ms ease, transform 240ms ease;
 }
 
-.memory-card img {
+.memory-card-frame img {
   display: block;
   width: 100%;
   height: 100%;
