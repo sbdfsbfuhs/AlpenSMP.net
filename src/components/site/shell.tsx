@@ -64,7 +64,7 @@ export function Shell({ children }: { children: ReactNode }) {
         <span /><span /><span /><span /><span /><span /><span /><span />
       </div>
       <div className="relative z-10">
-      {customBanner ? null : <CautionTape notice={notice} />}
+      {customBanner ? <CautionTape notice={notice} /> : <CautionTape notice={notice} />}
       <a
         href="#main"
         className="sr-only focus:not-sr-only focus:absolute focus:top-3 focus:left-3 focus:z-50 focus:rounded-md focus:bg-brand focus:px-3 focus:py-2 focus:text-fg"
@@ -72,7 +72,7 @@ export function Shell({ children }: { children: ReactNode }) {
         Zum Inhalt springen
       </a>
       <Header />
-      <ServerStatusBanner />
+      {customBanner ? null : <ServerStatusBanner />}
       {path === "/" ? null : <LiveDock />}
       <main id="main" className={path.startsWith("/team") ? undefined : "page-enter"}>{children}</main>
       <Footer />

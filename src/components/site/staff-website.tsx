@@ -190,9 +190,30 @@ export function Website({ user, note }: { user: StaffSession; note: (text: strin
             Titel
             <input className="field mt-1" placeholder="Zum Beispiel: Bedrock aus" value={title} onChange={(event) => setTitle(event.target.value)} />
           </label>
-          <label className="flex items-center gap-3 rounded-lg border border-line p-3 text-sm font-medium">
+          <label className="flex flex-wrap items-center gap-3 rounded-lg border border-line p-3 text-sm font-medium">
             Bannerfarbe
-            <input className="h-10 w-14 cursor-pointer rounded border-0 bg-transparent" type="color" value={color} aria-label="Bannerfarbe auswählen" onChange={(event) => setColor(event.target.value)} />
+            <input
+              className="h-10 w-14 cursor-pointer rounded border border-line bg-transparent p-1"
+              type="color"
+              value={/^#[0-9a-f]{6}$/i.test(color) ? color : "#f5c400"}
+              aria-label="Bannerfarbe auswählen"
+              onChange={(event) => setColor(event.target.value)}
+            />
+            <input
+              className="field w-28"
+              type="text"
+              inputMode="text"
+              maxLength={7}
+              value={color}
+              aria-label="Hex-Farbe des Banners"
+              onChange={(event) => {
+                const value = event.target.value;
+                setColor(value);
+              }}
+              onBlur={() => {
+                if (!/^#[0-9a-f]{6}$/i.test(color)) setColor("#f5c400");
+              }}
+            />
           </label>
         </div>
         <label className="block text-sm font-medium">
