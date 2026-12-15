@@ -540,6 +540,7 @@ function Login({
 }) {
   const [name, setName] = useState(initialName || "");
   const [password, setPassword] = useState("");
+  const [offlinePopup, setOfflinePopup] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [recoveryEmail, setRecoveryEmail] = useState("");
@@ -573,6 +574,19 @@ function Login({
   const [emailSetupAlreadyVerified, setEmailSetupAlreadyVerified] = useState(false);
   const [emailSetupMessage, setEmailSetupMessage] = useState("");
   const [emailSetupError, setEmailSetupError] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    fetch("https://panel.alpensmp.net/api/public/status", { credentials: "omit" })
+      .then((response) => response.ok ? response.json() : null)
+      .then((state) => {
+        if (active && state && !state.running) setOfflinePopup(true);
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     try {
@@ -965,6 +979,21 @@ function Login({
 
   return (
     <div className="mx-auto max-w-md space-y-4">
+      {offlinePopup ? (
+        <div className="fixed inset-0 z-[100] grid place-items-center bg-black/75 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="team-offline-title">
+          <div className="w-full max-w-lg rounded-2xl border border-red-500/30 bg-[#17191f] p-6 text-fg shadow-2xl">
+            <p className="kicker">Serverstatus</p>
+            <h2 id="team-offline-title" className="mt-2 text-2xl font-semibold">Minecraft-Server ist offline</h2>
+            <p className="mt-3 text-sm leading-6 text-muted">
+              Das Staff-Center bleibt erreichbar. Du kannst dich anmelden und Website-Infos, Teamwerkzeuge, Regeln,
+              Backups oder Einstellungen verwalten. Live-Serverbefehle und die Minecraft-Konsole sind derzeit nicht verfügbar.
+            </p>
+            <button type="button" className="btn-brand mt-5 w-full" onClick={() => setOfflinePopup(false)}>
+              Trotzdem öffnen
+            </button>
+          </div>
+        </div>
+      ) : null}
       <form className="card card-still panel-in p-6" onSubmit={submit}>
         <h2 className="text-xl font-semibold">Anmelden</h2>
         <p className="mt-2 text-sm text-muted">Melde dich mit E-Mail und Passwort an. Bei älteren Konten funktioniert auch der Teamname.</p>
