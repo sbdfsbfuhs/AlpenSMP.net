@@ -4,7 +4,11 @@ import { Neu } from "@/components/site/staff-shared";
 import { ensureIdToken } from "@/lib/alpen/fb-auth";
 import { asRole, roleLabel, ROLES } from "@/lib/alpen/roles";
 import { requestStaffInactivityReminder } from "@/lib/alpen/staff-email";
-import { isStaffInactive } from "@/lib/alpen/staff-inactivity";
+import {
+  dateInZurich,
+  formatStaffLastSeenAge,
+  isStaffInactive,
+} from "@/lib/alpen/staff-inactivity";
 import { securityJson } from "@/lib/alpen/security";
 import { SITE } from "@/lib/alpen/site";
 import {
@@ -52,16 +56,6 @@ function weekStart() {
   date.setHours(0, 0, 0, 0);
   date.setDate(date.getDate() - day);
   return date.getTime();
-}
-
-function dateInZurich(timestamp = Date.now()) {
-  const parts = new Intl.DateTimeFormat("en-US", {
-    timeZone: "Europe/Zurich",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).formatToParts(new Date(timestamp));
-  return `${parts.find((part) => part.type === "year")?.value}-${parts.find((part) => part.type === "month")?.value}-${parts.find((part) => part.type === "day")?.value}`;
 }
 
 function dateOffset(date: string, days: number) {
@@ -1023,7 +1017,7 @@ export function Roster({
                   : online
                     ? " · online"
                     : seen
-                      ? ` · vor ${Math.max(1, Math.floor(days))} Tag${Math.floor(days) === 1 ? "" : "en"} · ${formatWhen(seen)}`
+                    ? ` · ${formatStaffLastSeenAge(seen, now)} · ${formatWhen(seen)}`
                       : " · noch nie online"}
                 {typing ? " · schreibt" : ""}
               </p>

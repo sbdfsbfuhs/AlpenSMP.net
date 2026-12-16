@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { isStaffInactive, staffInactivityThreshold } from "./staff-inactivity.ts";
+import {
+  formatStaffLastSeenAge,
+  isStaffInactive,
+  staffInactivityThreshold,
+} from "./staff-inactivity.ts";
 
 const DAY_MS = 86_400_000;
 
@@ -23,4 +27,18 @@ test("staff inactivity threshold keeps the roster default and clamps configured 
   assert.equal(staffInactivityThreshold(2.6), 3);
   assert.equal(staffInactivityThreshold(0), 1);
   assert.equal(staffInactivityThreshold(31), 30);
+});
+
+test("staff roster last-seen labels use Zurich calendar days and correct singular/plural", () => {
+  const now = Date.parse("2026-12-16T21:12:00+01:00");
+
+  assert.equal(formatStaffLastSeenAge(Date.parse("2026-12-16T19:24:00+01:00"), now), "heute");
+  assert.equal(
+    formatStaffLastSeenAge(Date.parse("2026-12-15T23:59:00+01:00"), Date.parse("2026-12-16T00:01:00+01:00")),
+    "vor 1 Tag",
+  );
+  assert.equal(
+    formatStaffLastSeenAge(Date.parse("2026-12-14T12:00:00+01:00"), now),
+    "vor 2 Tagen",
+  );
 });
