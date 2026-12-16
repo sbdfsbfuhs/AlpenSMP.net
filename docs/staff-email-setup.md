@@ -52,7 +52,7 @@ Einladungen zur erstmaligen Einrichtung verwenden eine separate Willkommensmail 
 
 ## Inaktivitätserinnerungen
 
-Bei roten Teamkarten kann ein Owner eine Erinnerung manuell per Klick senden. Der Server prüft vor dem Versand erneut die Owner-Berechtigung, die aktuelle Aktivität, den eingestellten Schwellenwert und aktive Abwesenheiten. Pausierte Konten und aktuell abwesende Teammitglieder erhalten keine Erinnerung. Die Mail geht an die persönliche E-Mail-Adresse des Staff-Kontos und wird serverseitig gegen zu häufige Anfragen begrenzt.
+Ein Owner kann auf der eigenen Teamkarte jederzeit den eigenen Aktivitätsstatus per E-Mail anfordern. Für andere Teammitglieder bleibt die manuelle Erinnerung auf überfällige, nicht abwesende Konten beschränkt. Der Server prüft vor dem Versand die Owner-Berechtigung, die Verknüpfung des Kontos und die aktuelle Aktivität. Pausierte Konten erhalten keine Erinnerung. Die Mail geht an die persönliche E-Mail-Adresse des Staff-Kontos und wird serverseitig gegen zu häufige Anfragen begrenzt.
 
 Die Nachricht nennt die erfasste Inaktivitätsdauer und weist darauf hin, dass Staff-Center-Aktivität nicht beweist, ob Aufgaben erledigt wurden. Es wird keine automatische Erinnerung versendet.
 

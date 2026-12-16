@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { staffSetupDatabaseRequest } from "./staff-email-database.ts";
+import {
+  readStaffSetupRecordWithCredentialFallback,
+  staffSetupDatabaseRequest,
+} from "./staff-email-database.ts";
 
 describe("staff setup Firebase database authentication", () => {
   it("sends a Firebase ID token through the RTDB auth parameter", () => {
@@ -24,5 +27,67 @@ describe("staff setup Firebase database authentication", () => {
 
     assert.equal(request.url.search, "");
     assert.equal(request.headers.Authorization, "Bearer google-access-token");
+  });
+
+  it("retries with the alternate credential only after an authorization failure", async () => {
+    const attempts: string[] = [];
+    const result = await readStaffSetupRecordWithCredentialFallback(
+      async (credential) => {
+        attempts.push(credential.kind);
+        if (credential.kind === "oauth-access-token") {
+          throw Object.assign(new Error("Unauthorized"), { status: 401 });
+        }
+        return "setup-record";
+      },
+      { kind: "oauth-access-token", token: "google-access-token" },
+      async () => ({ kind: "firebase-id-token", token: "firebase-id-token" }),
+    );
+
+    assert.deepEqual(attempts, ["oauth-access-token", "firebase-id-token"]);
+    assert.equal(result.record, "setup-record");
+    assert.deepEqual(result.credential, {
+      kind: "firebase-id-token",
+      token: "firebase-id-token",
+    });
+  });
+
+  it("uses the service credential when an unverified user's Firebase token is denied", async () => {
+    const attempts: string[] = [];
+    const result = await readStaffSetupRecordWithCredentialFallback(
+      async (credential) => {
+        attempts.push(credential.kind);
+        if (credential.kind === "firebase-id-token") {
+          throw Object.assign(new Error("Permission denied"), { status: 403 });
+        }
+        return "setup-record";
+      },
+      { kind: "firebase-id-token", token: "firebase-id-token" },
+      async () => ({ kind: "oauth-access-token", token: "google-access-token" }),
+    );
+
+    assert.deepEqual(attempts, ["firebase-id-token", "oauth-access-token"]);
+    assert.equal(result.record, "setup-record");
+    assert.deepEqual(result.credential, {
+      kind: "oauth-access-token",
+      token: "google-access-token",
+    });
+  });
+
+  it("does not retry transient database failures", async () => {
+    const fallback = () => {
+      throw new Error("Fallback must not be used");
+    };
+    const failure = Object.assign(new Error("Unavailable"), { status: 500 });
+
+    await assert.rejects(
+      readStaffSetupRecordWithCredentialFallback(
+        async () => {
+          throw failure;
+        },
+        { kind: "oauth-access-token", token: "google-access-token" },
+        fallback,
+      ),
+      failure,
+    );
   });
 });

@@ -29,6 +29,19 @@ test("staff email templates include a matching subject, call to action, and text
       inactiveDays: 5,
       thresholdDays: 3,
       lastSeenLabel: "18. Okt. 2026, 12:30",
+      selfRequested: false,
+    },
+  });
+  const selfActivityStatus = renderStaffEmail({
+    kind: "staff-inactivity",
+    actionUrl: "https://alpensmp.net/team",
+    email: "owner@example.com",
+    inactivity: {
+      memberName: "Owner",
+      inactiveDays: 0,
+      thresholdDays: 3,
+      lastSeenLabel: "16. Dez. 2026, 19:00",
+      selfRequested: true,
     },
   });
 
@@ -60,6 +73,10 @@ test("staff email templates include a matching subject, call to action, and text
   assert.match(inactivityReminder.text, /18\. Okt\. 2026/);
   assert.match(inactivityReminder.text, /sagt nicht aus, ob Aufgaben erledigt wurden/);
   assert.match(inactivityReminder.html, /href="https:\/\/alpensmp\.net\/team"/);
+  assert.match(selfActivityStatus.subject, /Dein Aktivitätsstatus/);
+  assert.match(selfActivityStatus.text, /Deine letzte erfasste Aktivität im Staff-Center war am 16\. Dez\. 2026/);
+  assert.match(selfActivityStatus.text, /selbst angefordert/);
+  assert.doesNotMatch(selfActivityStatus.text, /Schwelle .* ist erreicht/);
   for (const email of [verification, reset, invitation, inactivityReminder]) {
     assert.match(email.html, /href="https:\/\/alpensmp\.net\/impressum"/);
     assert.match(email.html, /href="https:\/\/alpensmp\.net\/datenschutz"/);
@@ -90,6 +107,7 @@ test("staff inactivity reminder requires valid data and escapes member-provided 
       inactiveDays: 4,
       thresholdDays: 3,
       lastSeenLabel: "<script>alert(1)</script>",
+      selfRequested: false,
     },
   });
 
@@ -106,6 +124,7 @@ test("staff inactivity reminder requires valid data and escapes member-provided 
       inactiveDays: 1,
       thresholdDays: 1,
       lastSeenLabel: "gestern",
+      selfRequested: false,
     },
   });
   assert.match(oneDayReminder.text, /seit 1 Tag keine Aktivität/);

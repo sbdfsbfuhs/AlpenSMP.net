@@ -9,6 +9,7 @@ export type StaffInactivityEmailContext = {
   inactiveDays: number | null;
   thresholdDays: number;
   lastSeenLabel: string;
+  selfRequested: boolean;
 };
 
 type StaffEmailTemplateInput = {
@@ -46,6 +47,7 @@ export function renderStaffEmail({ kind, actionUrl, email, inactivity }: StaffEm
     && (
       !reminder
       || !reminder.memberName.trim()
+      || typeof reminder.selfRequested !== "boolean"
       || !Number.isInteger(reminder.thresholdDays)
       || reminder.thresholdDays < 1
       || reminder.thresholdDays > 30
@@ -63,14 +65,18 @@ export function renderStaffEmail({ kind, actionUrl, email, inactivity }: StaffEm
     : isStaffInvitation
       ? "Willkommen im Team"
       : isStaffInactivity
-        ? "Kurze Erinnerung ans Staff-Center"
+        ? reminder?.selfRequested
+          ? "Dein Aktivitätsstatus im Staff-Center"
+          : "Kurze Erinnerung ans Staff-Center"
         : "E-Mail-Adresse bestätigen";
   const subject = isPasswordReset
     ? "Setze dein AlpenSMP-Passwort sicher zurück"
     : isStaffInvitation
       ? "Willkommen im AlpenSMP-Team – richte deinen Zugang ein"
       : isStaffInactivity
-        ? "Kurze Erinnerung: Aktivität im Staff-Center"
+        ? reminder?.selfRequested
+          ? "Dein Aktivitätsstatus im AlpenSMP-Team"
+          : "Kurze Erinnerung: Aktivität im Staff-Center"
         : "Bestätige deine persönliche AlpenSMP-E-Mail";
   const buttonLabel = isPasswordReset
     ? "Neues Passwort festlegen"
@@ -83,9 +89,13 @@ export function renderStaffEmail({ kind, actionUrl, email, inactivity }: StaffEm
   const escapedActionUrl = escapeHtml(actionUrl);
   const escapedPasswordResetUrl = passwordResetUrl ? escapeHtml(passwordResetUrl) : "";
   const inactivityIntro = reminder
-    ? reminder.inactiveDays === null
-      ? `Bisher wurde keine Aktivität deines Kontos im Staff-Center erfasst. Die eingestellte Erinnerungsschwelle von ${reminder.thresholdDays} Tagen ist erreicht.`
-      : `Im Staff-Center wurde seit ${reminder.inactiveDays} ${reminder.inactiveDays === 1 ? "Tag" : "Tagen"} keine Aktivität deines Kontos erfasst. Die eingestellte Erinnerungsschwelle beträgt ${reminder.thresholdDays} Tage. Der letzte erfasste Besuch war am ${reminder.lastSeenLabel}.`
+    ? reminder.selfRequested
+      ? reminder.inactiveDays === null
+        ? `Bisher wurde keine Aktivität deines Kontos im Staff-Center erfasst. Die eingestellte Erinnerungsschwelle beträgt ${reminder.thresholdDays} Tage.`
+        : `Deine letzte erfasste Aktivität im Staff-Center war am ${reminder.lastSeenLabel}. Die eingestellte Erinnerungsschwelle beträgt ${reminder.thresholdDays} Tage.`
+      : reminder.inactiveDays === null
+        ? `Bisher wurde keine Aktivität deines Kontos im Staff-Center erfasst. Die eingestellte Erinnerungsschwelle von ${reminder.thresholdDays} Tagen ist erreicht.`
+        : `Im Staff-Center wurde seit ${reminder.inactiveDays} ${reminder.inactiveDays === 1 ? "Tag" : "Tagen"} keine Aktivität deines Kontos erfasst. Die eingestellte Erinnerungsschwelle beträgt ${reminder.thresholdDays} Tage. Der letzte erfasste Besuch war am ${reminder.lastSeenLabel}.`
     : "";
   const intro = isPasswordReset
     ? "Für dein AlpenSMP-Teamkonto wurde eine Passwortänderung angefordert. Wenn du das warst, kannst du über den sicheren Link ein neues Passwort festlegen."
@@ -99,7 +109,9 @@ export function renderStaffEmail({ kind, actionUrl, email, inactivity }: StaffEm
     : isStaffInvitation
       ? "Der Einrichtungslink ist aus Sicherheitsgründen nur kurze Zeit gültig. Ist er abgelaufen, nutze den zweiten Button, um einen neuen Passwort-Link anzufordern. Deine E-Mail-Adresse ist dort bereits eingetragen. Nach dem Festlegen deines Passworts meldest du dich unter alpensmp.net/team an. Falls du diese Einladung nicht erwartet hast, ignoriere die E-Mail und wende dich an den AlpenSMP-Owner."
       : isStaffInactivity
-        ? "Diese Erinnerung wurde manuell versendet. Die Aktivitätsanzeige erfasst nur die Nutzung des Staff-Centers und sagt nicht aus, ob Aufgaben erledigt wurden. Wenn du gerade abwesend bist oder nicht mehr im Team mitarbeiten kannst, gib bitte dem Owner Bescheid."
+        ? reminder?.selfRequested
+          ? "Du hast diesen Aktivitätsstatus selbst angefordert. Die Anzeige erfasst nur die Nutzung des Staff-Centers und sagt nicht aus, ob Aufgaben erledigt wurden."
+          : "Diese Erinnerung wurde manuell versendet. Die Aktivitätsanzeige erfasst nur die Nutzung des Staff-Centers und sagt nicht aus, ob Aufgaben erledigt wurden. Wenn du gerade abwesend bist oder nicht mehr im Team mitarbeiten kannst, gib bitte dem Owner Bescheid."
         : "Der Link ist nur kurze Zeit gültig. Nach der Bestätigung wirst du zum Staff-Center zurückgeleitet. Bei der Ersteinrichtung legst du dort dein eigenes Passwort fest und meldest dich anschließend neu an.";
   const renewalInstructions = isStaffInvitation
     ? `Link abgelaufen? Neuen Passwort-Link anfordern: ${passwordResetUrl}\nDeine E-Mail-Adresse ist dort bereits eingetragen.`

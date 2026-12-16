@@ -900,7 +900,11 @@ export function Roster({
       if (!idToken) throw new Error("Bitte melde dich erneut an.");
       await requestStaffInactivityReminder({ idToken, username: targetUsername });
       setRemindersSent((current) => ({ ...current, [targetUsername]: true }));
-      note(`Inaktivitätserinnerung an ${targetUsername} versendet`);
+      note(
+        targetUsername.toLowerCase() === username.toLowerCase()
+          ? "Aktivitätsstatus per E-Mail an dich gesendet"
+          : `Inaktivitätserinnerung an ${targetUsername} versendet`,
+      );
     } catch (error) {
       note(error instanceof Error ? error.message : "Die Erinnerung konnte nicht gesendet werden.");
     } finally {
@@ -990,6 +994,7 @@ export function Roster({
           return task.acceptedBy === name || task.assignee === name;
         });
         const overdue = !absent && !item.disabled && isStaffInactive(seen, limit, now);
+        const selfReminder = name.toLowerCase() === username.toLowerCase();
         return (
           <div key={name}>
             {!hasBuildmanager && index === buildmanagerInsertIndex ? emptyBuildmanagerSection : null}
@@ -1056,23 +1061,27 @@ export function Roster({
                   ))}
                 </ul>
               ) : <p className="mt-1 text-muted">Keine offene Aufgabe</p>}
-              {owner && overdue && name !== username ? (
+              {owner && (selfReminder || overdue) ? (
                 <div className="mt-3">
                   <button
                     className="btn-ghost"
                     type="button"
-                    disabled={Boolean(reminderSending) || remindersSent[name] === true}
+                    disabled={Boolean(reminderSending) || (!selfReminder && remindersSent[name] === true)}
                     onClick={() => void sendInactivityReminder(name)}
                   >
                     {reminderSending === name
                       ? "Erinnerung wird gesendet…"
-                      : remindersSent[name]
-                        ? "Erinnerung gesendet"
-                        : "Inaktivitätserinnerung per E-Mail"}
+                      : selfReminder
+                        ? "Aktivitätsstatus an mich senden"
+                        : remindersSent[name]
+                          ? "Erinnerung gesendet"
+                          : "Inaktivitätserinnerung per E-Mail"}
                   </button>
                   {remindersSent[name] ? (
                     <p className="mt-1 text-xs text-muted" role="status">
-                      An die hinterlegte persönliche E-Mail-Adresse gesendet.
+                      {selfReminder
+                        ? "Aktivitätsstatus per E-Mail gesendet."
+                        : "An die hinterlegte persönliche E-Mail-Adresse gesendet."}
                     </p>
                   ) : null}
                 </div>
