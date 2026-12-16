@@ -8,6 +8,9 @@ import {
   dateInZurich,
   formatStaffLastSeenAge,
   isStaffInactive,
+  staffAbsenceDaysRemaining,
+  staffActivityBaselineAfterAbsences,
+  type StaffAbsencePeriod,
 } from "@/lib/alpen/staff-inactivity";
 import { securityJson } from "@/lib/alpen/security";
 import { SITE } from "@/lib/alpen/site";
@@ -854,12 +857,22 @@ export function Roster({
   const [reminderSending, setReminderSending] = useState<string | null>(null);
   const [remindersSent, setRemindersSent] = useState<Record<string, boolean>>({});
   const now = Date.now();
-  const today = new Date().toISOString().slice(0, 10);
-  const away = new Set(
-    entries(absences)
-      .filter(([, item]) => item.from && item.until && item.from <= today && today <= item.until)
-      .map(([, item]) => item.by || ""),
-  );
+  const today = dateInZurich(now);
+  const absencePeriodsByName = new Map<string, StaffAbsencePeriod[]>();
+  const activeAbsenceUntil = new Map<string, string>();
+  for (const [, absence] of entries(absences)) {
+    if (!absence.by || !absence.from || !absence.until) continue;
+    const periods = absencePeriodsByName.get(absence.by) ?? [];
+    periods.push(absence);
+    absencePeriodsByName.set(absence.by, periods);
+    if (absence.from <= today && today <= absence.until) {
+      const currentUntil = activeAbsenceUntil.get(absence.by);
+      if (!currentUntil || absence.until > currentUntil) {
+        activeAbsenceUntil.set(absence.by, absence.until);
+      }
+    }
+  }
+  const away = new Set(activeAbsenceUntil.keys());
   const rank = new Map(ROLES.map((role, index) => [role, index]));
   const people = entries(users).filter(([, item]) => !item.disabled).sort((a, b) => {
     const left = rank.get(asRole(a[1].role)) ?? ROLES.length;
@@ -881,9 +894,13 @@ export function Roster({
   );
   const late = people.filter(([name, item]) => {
     if (item.disabled || away.has(name)) return false;
-    const seen = presence[name]?.lastSeen || 0;
+    const activity = staffActivityBaselineAfterAbsences(
+      presence[name]?.lastSeen,
+      absencePeriodsByName.get(name) ?? [],
+      now,
+    );
     const limit = lateDays(item.lateDays);
-    return isStaffInactive(seen, limit, now);
+    return isStaffInactive(activity.timestamp, limit, now);
   });
 
   async function sendInactivityReminder(targetUsername: string) {
@@ -938,7 +955,7 @@ export function Roster({
     <div className="space-y-3">
       <h2 className="text-lg font-semibold">Team</h2>
       <p className="text-sm text-muted">
-        Standard sind 3 Tage, bis eine Karte rot wird. Abwesenheiten zählen nicht.
+        Standard sind 3 Tage, bis eine Karte rot wird. Abwesenheitszeit zählt nicht; nach der Rückkehr beginnt die Zählung neu.
         {owner ? " Die Zahl stellst du pro Account ein." : ""}
       </p>
       {late.length ? (
@@ -969,8 +986,21 @@ export function Roster({
         const online = now - seen < 45_000;
         const typing = now - writing < 8_000;
         const absent = away.has(name);
+        const activity = staffActivityBaselineAfterAbsences(
+          seen,
+          absencePeriodsByName.get(name) ?? [],
+          now,
+        );
+        const absenceUntil = activeAbsenceUntil.get(name);
+        const absenceDaysRemaining = staffAbsenceDaysRemaining(absenceUntil, today);
+        const absenceUntilLabel = absenceUntil && absenceDaysRemaining !== null
+          ? new Intl.DateTimeFormat("de-CH", {
+              dateStyle: "medium",
+              timeZone: "UTC",
+            }).format(new Date(`${absenceUntil}T12:00:00.000Z`))
+          : null;
         const limit = lateDays(item.lateDays);
-        const days = seen ? (now - seen) / 86_400_000 : limit;
+        const days = activity.timestamp !== null ? (now - activity.timestamp) / 86_400_000 : limit;
         const ratio = days / limit;
         const tone = item.disabled
           ? "border-red-500 bg-red-950/40"
@@ -987,7 +1017,7 @@ export function Roster({
           if (task.status === "archived" || task.done) return false;
           return task.acceptedBy === name || task.assignee === name;
         });
-        const overdue = !absent && !item.disabled && isStaffInactive(seen, limit, now);
+        const overdue = !absent && !item.disabled && isStaffInactive(activity.timestamp, limit, now);
         const selfReminder = name.toLowerCase() === username.toLowerCase();
         return (
           <div key={name}>
@@ -1013,11 +1043,27 @@ export function Roster({
                 {roleLabel(role)}
                 {item.disabled ? " · pausiert" : ""}
                 {absent
-                  ? " · abwesend"
+                  ? ` · abwesend${
+                      absenceUntilLabel
+                        ? ` · ${
+                            absenceDaysRemaining === 0
+                              ? "bis heute"
+                              : absenceDaysRemaining === 1
+                                ? "noch 1 Tag"
+                                : `noch ${absenceDaysRemaining} Tage`
+                          } · bis ${absenceUntilLabel}`
+                        : ""
+                    }`
                   : online
                     ? " · online"
-                    : seen
-                    ? ` · ${formatStaffLastSeenAge(seen, now)} · ${formatWhen(seen)}`
+                    : activity.timestamp !== null
+                      ? ` · ${
+                          activity.resumedAt !== null
+                            ? `seit Rückkehr ${formatStaffLastSeenAge(activity.timestamp, now)}`
+                            : formatStaffLastSeenAge(activity.timestamp, now)
+                        } · ${
+                          seen ? `zuletzt online ${formatWhen(seen)}` : "noch nie online"
+                        }`
                       : " · noch nie online"}
                 {typing ? " · schreibt" : ""}
               </p>

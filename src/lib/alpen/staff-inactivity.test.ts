@@ -3,6 +3,8 @@ import test from "node:test";
 import {
   formatStaffLastSeenAge,
   isStaffInactive,
+  staffAbsenceDaysRemaining,
+  staffActivityBaselineAfterAbsences,
   staffInactivityThreshold,
 } from "./staff-inactivity.ts";
 
@@ -41,4 +43,47 @@ test("staff roster last-seen labels use Zurich calendar days and correct singula
     formatStaffLastSeenAge(Date.parse("2026-12-14T12:00:00+01:00"), now),
     "vor 2 Tagen",
   );
+});
+
+test("staff inactivity resumes from the local return date after an absence", () => {
+  const lastSeen = Date.parse("2026-12-10T12:00:00+01:00");
+  const now = Date.parse("2026-12-16T21:12:00+01:00");
+  const result = staffActivityBaselineAfterAbsences(
+    lastSeen,
+    [{ from: "2026-12-12", until: "2026-12-15" }],
+    now,
+  );
+
+  assert.notEqual(result.resumedAt, null);
+  assert.equal(formatStaffLastSeenAge(result.timestamp, now), "heute");
+  assert.equal(isStaffInactive(result.timestamp, 3, now), false);
+  const later = Date.parse("2026-12-19T00:05:00+01:00");
+  assert.equal(
+    isStaffInactive(
+      staffActivityBaselineAfterAbsences(
+        lastSeen,
+        [{ from: "2026-12-12", until: "2026-12-15" }],
+        later,
+      ).timestamp,
+      3,
+      later,
+    ),
+    true,
+  );
+});
+
+test("an active absence is not treated as a completed return and its remaining days are counted", () => {
+  const lastSeen = Date.parse("2026-12-10T12:00:00+01:00");
+  const now = Date.parse("2026-12-16T21:12:00+01:00");
+  const result = staffActivityBaselineAfterAbsences(
+    lastSeen,
+    [{ from: "2026-12-12", until: "2026-12-18" }],
+    now,
+  );
+
+  assert.equal(result.timestamp, lastSeen);
+  assert.equal(result.resumedAt, null);
+  assert.equal(staffAbsenceDaysRemaining("2026-12-18", "2026-12-16"), 2);
+  assert.equal(staffAbsenceDaysRemaining("2026-12-16", "2026-12-16"), 0);
+  assert.equal(staffAbsenceDaysRemaining("2026-12-15", "2026-12-16"), null);
 });

@@ -9,6 +9,7 @@ export type StaffInactivityEmailContext = {
   inactiveDays: number | null;
   thresholdDays: number;
   lastSeenLabel: string;
+  absenceResetDate: string | null;
   selfRequested: boolean;
 };
 
@@ -48,12 +49,17 @@ export function renderStaffEmail({ kind, actionUrl, email, inactivity }: StaffEm
       !reminder
       || !reminder.memberName.trim()
       || typeof reminder.selfRequested !== "boolean"
+      || (reminder.absenceResetDate !== null && typeof reminder.absenceResetDate !== "string")
       || !Number.isInteger(reminder.thresholdDays)
       || reminder.thresholdDays < 1
       || reminder.thresholdDays > 30
       || (
         reminder.inactiveDays !== null
-        && (!Number.isInteger(reminder.inactiveDays) || reminder.inactiveDays < 0 || !reminder.lastSeenLabel)
+        && (
+          !Number.isInteger(reminder.inactiveDays)
+          || reminder.inactiveDays < 0
+          || (reminder.absenceResetDate === null && !reminder.lastSeenLabel)
+        )
       )
     )
   ) {
@@ -90,10 +96,24 @@ export function renderStaffEmail({ kind, actionUrl, email, inactivity }: StaffEm
   const escapedPasswordResetUrl = passwordResetUrl ? escapeHtml(passwordResetUrl) : "";
   const inactivityIntro = reminder
     ? reminder.selfRequested
-      ? reminder.inactiveDays === null
+      ? reminder.absenceResetDate
+        ? reminder.lastSeenLabel
+          ? `Deine letzte erfasste Aktivität im Staff-Center war am ${reminder.lastSeenLabel}. Für die Inaktivitätszählung zählt deine Rückkehr am ${reminder.absenceResetDate}; seitdem sind ${reminder.inactiveDays ?? 0} Tage vergangen.`
+          : `Seit deiner Rückkehr am ${reminder.absenceResetDate} wurde keine Aktivität im Staff-Center erfasst. Die eingestellte Erinnerungsschwelle beträgt ${reminder.thresholdDays} Tage.`
+        : reminder.inactiveDays === null
         ? `Bisher wurde keine Aktivität deines Kontos im Staff-Center erfasst. Die eingestellte Erinnerungsschwelle beträgt ${reminder.thresholdDays} Tage.`
         : `Deine letzte erfasste Aktivität im Staff-Center war am ${reminder.lastSeenLabel}. Die eingestellte Erinnerungsschwelle beträgt ${reminder.thresholdDays} Tage.`
-      : reminder.inactiveDays === null
+      : reminder.absenceResetDate
+        ? `Seit der Rückkehr am ${reminder.absenceResetDate} wurde seit ${reminder.inactiveDays ?? 0} ${
+            reminder.inactiveDays === 1 ? "Tag" : "Tagen"
+          } keine Aktivität im Staff-Center erfasst. Die eingestellte Erinnerungsschwelle beträgt ${
+            reminder.thresholdDays
+          } Tage.${
+            reminder.lastSeenLabel
+              ? ` Der letzte erfasste Besuch war am ${reminder.lastSeenLabel}.`
+              : " Seit der Rückkehr wurde noch kein Besuch erfasst."
+          }`
+        : reminder.inactiveDays === null
         ? `Bisher wurde keine Aktivität deines Kontos im Staff-Center erfasst. Die eingestellte Erinnerungsschwelle von ${reminder.thresholdDays} Tagen ist erreicht.`
         : `Im Staff-Center wurde seit ${reminder.inactiveDays} ${reminder.inactiveDays === 1 ? "Tag" : "Tagen"} keine Aktivität deines Kontos erfasst. Die eingestellte Erinnerungsschwelle beträgt ${reminder.thresholdDays} Tage. Der letzte erfasste Besuch war am ${reminder.lastSeenLabel}.`
     : "";

@@ -3,7 +3,12 @@ import { isIP } from "node:net";
 import { getRequest } from "@tanstack/react-start/server";
 import { GoogleAuth } from "google-auth-library";
 import { SITE } from "@/lib/alpen/site";
-import { isStaffInactive, staffInactivityThreshold } from "@/lib/alpen/staff-inactivity";
+import {
+  dateInZurich,
+  isStaffInactive,
+  staffActivityBaselineAfterAbsences,
+  staffInactivityThreshold,
+} from "@/lib/alpen/staff-inactivity";
 import { STAFF_PASSWORD_RESET_COOLDOWN_MS } from "./staff-email-cooldown.ts";
 import {
   canManageStaffEmailSetup,
@@ -760,12 +765,21 @@ export async function sendStaffInactivityReminder(input: {
   const lastSeen = isRecord(presence) ? presence.lastSeen : undefined;
   const thresholdDays = staffInactivityThreshold(directory.lateDays);
   const now = Date.now();
-  if (!selfRequested && !isStaffInactive(lastSeen, thresholdDays, now)) {
+  const absences = await readRecord("absences");
+  const absencePeriods = isRecord(absences)
+    ? Object.values(absences)
+        .filter((absence) => isRecord(absence) && absence.by === username)
+        .map((absence) => ({
+          from: isRecord(absence) ? absence.from : undefined,
+          until: isRecord(absence) ? absence.until : undefined,
+        }))
+    : [];
+  const activity = staffActivityBaselineAfterAbsences(lastSeen, absencePeriods, now);
+  if (!selfRequested && !isStaffInactive(activity.timestamp, thresholdDays, now)) {
     throw new Error("Das Teammitglied ist inzwischen wieder aktiv; es wurde keine E-Mail gesendet.");
   }
 
-  const absences = await readRecord("absences");
-  const today = new Date(now).toISOString().slice(0, 10);
+  const today = dateInZurich(now);
   const isAbsent = isRecord(absences)
     && Object.values(absences).some((absence) => (
       isRecord(absence)
@@ -786,13 +800,22 @@ export async function sendStaffInactivityReminder(input: {
   }
 
   const validLastSeen = typeof lastSeen === "number" && Number.isFinite(lastSeen) && lastSeen > 0;
+  const absenceResetDate = activity.resumedAt === null
+    ? null
+    : new Intl.DateTimeFormat("de-DE", {
+        dateStyle: "medium",
+        timeZone: "Europe/Zurich",
+      }).format(activity.resumedAt);
   const inactivity: StaffInactivityEmailContext = {
     memberName: typeof directory.displayName === "string" && directory.displayName.trim()
       ? directory.displayName.trim()
       : username,
-    inactiveDays: validLastSeen ? Math.floor((now - lastSeen) / 86_400_000) : null,
+    inactiveDays: activity.timestamp !== null
+      ? Math.max(0, Math.floor((now - activity.timestamp) / 86_400_000))
+      : null,
     thresholdDays,
     selfRequested,
+    absenceResetDate,
     lastSeenLabel: validLastSeen
       ? new Intl.DateTimeFormat("de-DE", {
           dateStyle: "medium",

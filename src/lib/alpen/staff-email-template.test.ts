@@ -29,6 +29,7 @@ test("staff email templates include a matching subject, call to action, and text
       inactiveDays: 5,
       thresholdDays: 3,
       lastSeenLabel: "18. Okt. 2026, 12:30",
+      absenceResetDate: null,
       selfRequested: false,
     },
   });
@@ -41,6 +42,7 @@ test("staff email templates include a matching subject, call to action, and text
       inactiveDays: 0,
       thresholdDays: 3,
       lastSeenLabel: "16. Dez. 2026, 19:00",
+      absenceResetDate: null,
       selfRequested: true,
     },
   });
@@ -77,6 +79,21 @@ test("staff email templates include a matching subject, call to action, and text
   assert.match(selfActivityStatus.text, /Deine letzte erfasste Aktivität im Staff-Center war am 16\. Dez\. 2026/);
   assert.match(selfActivityStatus.text, /selbst angefordert/);
   assert.doesNotMatch(selfActivityStatus.text, /Schwelle .* ist erreicht/);
+  const returnedActivityReminder = renderStaffEmail({
+    kind: "staff-inactivity",
+    actionUrl: "https://alpensmp.net/team",
+    email: "member@example.com",
+    inactivity: {
+      memberName: "Alex",
+      inactiveDays: 4,
+      thresholdDays: 3,
+      lastSeenLabel: "10. Dez. 2026, 12:30",
+      absenceResetDate: "16. Dez. 2026",
+      selfRequested: false,
+    },
+  });
+  assert.match(returnedActivityReminder.text, /Seit der Rückkehr am 16\. Dez\. 2026 wurde seit 4 Tagen/);
+  assert.match(returnedActivityReminder.text, /Der letzte erfasste Besuch war am 10\. Dez\. 2026/);
   for (const email of [verification, reset, invitation, inactivityReminder]) {
     assert.match(email.html, /href="https:\/\/alpensmp\.net\/impressum"/);
     assert.match(email.html, /href="https:\/\/alpensmp\.net\/datenschutz"/);
@@ -107,6 +124,7 @@ test("staff inactivity reminder requires valid data and escapes member-provided 
       inactiveDays: 4,
       thresholdDays: 3,
       lastSeenLabel: "<script>alert(1)</script>",
+      absenceResetDate: null,
       selfRequested: false,
     },
   });
@@ -124,6 +142,7 @@ test("staff inactivity reminder requires valid data and escapes member-provided 
       inactiveDays: 1,
       thresholdDays: 1,
       lastSeenLabel: "gestern",
+      absenceResetDate: null,
       selfRequested: false,
     },
   });
