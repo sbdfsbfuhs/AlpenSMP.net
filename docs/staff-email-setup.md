@@ -50,6 +50,10 @@ Nach einer Anfrage zeigt der Button einen Countdown von 60 Sekunden und blockier
 
 Einladungen zur erstmaligen Einrichtung verwenden eine separate Willkommensmail („Willkommen im Team“) mit einem Link zum Festlegen des Passworts. Eine reguläre Passwort-Reset-Anfrage behält weiterhin den Betreff und Inhalt „Passwort zurücksetzen“. Alle Staff-Mails enthalten eine passende AlpenSMP-Gestaltung sowie Kontakt-, Impressums- und Datenschutzhinweise in HTML- und Textversion.
 
+## Inaktivitätserinnerungen
+
+Ein Owner kann auf der eigenen Teamkarte jederzeit den eigenen Aktivitätsstatus per E-Mail anfordern. Für andere Teammitglieder bleibt die manuelle Erinnerung auf überfällige, nicht abwesende Konten beschränkt. Es werden keine automatischen Erinnerungen verschickt; der Versand ist serverseitig begrenzt.
+
 ## Neue Teamkonten einrichten
 
 Im Staff-Center kann der Owner Teamkonten mit Teamname und Rolle anlegen. Buildmanager können Builder-Konten sehen, verwalten und hinzufügen; Builder selbst können keine Konten erstellen. Streamer-Konten anlegen und das Teamverzeichnis synchronisieren kann nur der Owner. Es gibt keine öffentliche Registrierung und der Teamname allein ist kein Zugang.

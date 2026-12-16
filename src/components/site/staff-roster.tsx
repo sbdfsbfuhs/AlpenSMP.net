@@ -3,6 +3,7 @@ import { useLive } from "@/components/site/staff-live";
 import { Neu } from "@/components/site/staff-shared";
 import { ensureIdToken } from "@/lib/alpen/fb-auth";
 import { asRole, roleLabel, ROLES } from "@/lib/alpen/roles";
+import { requestStaffInactivityReminder } from "@/lib/alpen/staff-email";
 import { isStaffInactive } from "@/lib/alpen/staff-inactivity";
 import { securityJson } from "@/lib/alpen/security";
 import { SITE } from "@/lib/alpen/site";
@@ -856,6 +857,8 @@ export function Roster({
   const presence = useLive<{ lastSeen?: number; writingAt?: number }>("presence", !buildmanagerView);
   const tasks = useLive<{ title?: string; assignee?: string; by?: string; acceptedBy?: string; status?: string; done?: boolean; ts?: number; updatedAt?: number }>("tasks", !buildmanagerView);
   const absences = useLive<{ by?: string; from?: string; until?: string }>("absences", !buildmanagerView);
+  const [reminderSending, setReminderSending] = useState<string | null>(null);
+  const [remindersSent, setRemindersSent] = useState<Record<string, boolean>>({});
   const now = Date.now();
   const today = new Date().toISOString().slice(0, 10);
   const away = new Set(
@@ -888,6 +891,26 @@ export function Roster({
     const limit = lateDays(item.lateDays);
     return isStaffInactive(seen, limit, now);
   });
+
+  async function sendInactivityReminder(targetUsername: string) {
+    if (reminderSending) return;
+    setReminderSending(targetUsername);
+    try {
+      const idToken = await ensureIdToken();
+      if (!idToken) throw new Error("Bitte melde dich erneut an.");
+      await requestStaffInactivityReminder({ idToken, username: targetUsername });
+      setRemindersSent((current) => ({ ...current, [targetUsername]: true }));
+      note(
+        targetUsername.toLowerCase() === username.toLowerCase()
+          ? "Aktivitätsstatus per E-Mail an dich gesendet"
+          : `Inaktivitätserinnerung an ${targetUsername} versendet`,
+      );
+    } catch (error) {
+      note(error instanceof Error ? error.message : "Die Erinnerung konnte nicht gesendet werden.");
+    } finally {
+      setReminderSending(null);
+    }
+  }
 
   if (buildmanagerView) {
     const selfRole = typeof ownDirectory.role === "string" ? ownDirectory.role : "";
@@ -971,6 +994,7 @@ export function Roster({
           return task.acceptedBy === name || task.assignee === name;
         });
         const overdue = !absent && !item.disabled && isStaffInactive(seen, limit, now);
+        const selfReminder = name.toLowerCase() === username.toLowerCase();
         return (
           <div key={name}>
             {!hasBuildmanager && index === buildmanagerInsertIndex ? emptyBuildmanagerSection : null}
@@ -1037,6 +1061,31 @@ export function Roster({
                   ))}
                 </ul>
               ) : <p className="mt-1 text-muted">Keine offene Aufgabe</p>}
+              {owner && (selfReminder || overdue) ? (
+                <div className="mt-3">
+                  <button
+                    className="btn-ghost"
+                    type="button"
+                    disabled={Boolean(reminderSending) || (!selfReminder && remindersSent[name] === true)}
+                    onClick={() => void sendInactivityReminder(name)}
+                  >
+                    {reminderSending === name
+                      ? "Erinnerung wird gesendet…"
+                      : selfReminder
+                        ? "Aktivitätsstatus an mich senden"
+                        : remindersSent[name]
+                          ? "Erinnerung gesendet"
+                          : "Inaktivitätserinnerung per E-Mail"}
+                  </button>
+                  {remindersSent[name] ? (
+                    <p className="mt-1 text-xs text-muted" role="status">
+                      {selfReminder
+                        ? "Aktivitätsstatus per E-Mail gesendet."
+                        : "An die hinterlegte persönliche E-Mail-Adresse gesendet."}
+                    </p>
+                  ) : null}
+                </div>
+              ) : null}
             </article>
           </div>
         );

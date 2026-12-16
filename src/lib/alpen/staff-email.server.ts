@@ -12,6 +12,7 @@ import {
   normalizeStaffEmail,
 } from "./staff-account-flow.ts";
 import {
+  readStaffSetupRecordWithCredentialFallback,
   staffSetupDatabaseRequest,
   type StaffSetupDatabaseCredential,
 } from "./staff-email-database.ts";
@@ -578,17 +579,39 @@ async function updateFirebaseAccountForPasswordSetup(
   }
 }
 
-async function isAwaitingFirstPasswordSetup(uid: string) {
-  const credential: StaffSetupDatabaseCredential = {
-    kind: "oauth-access-token",
-    token: await getAccessToken(),
+async function isAwaitingFirstPasswordSetup(uid: string, idToken: string) {
+  const firebaseCredential: StaffSetupDatabaseCredential = {
+    kind: "firebase-id-token",
+    token: idToken,
   };
-  const link = await readStaffSetupRecord(`staffByUid/${encodeURIComponent(uid)}`, credential);
+  let serviceCredential: StaffSetupDatabaseCredential | undefined;
+  const getServiceCredential = async () => {
+    if (!serviceCredential) {
+      serviceCredential = { kind: "oauth-access-token", token: await getAccessToken() };
+    }
+    return serviceCredential;
+  };
+  let credential: StaffSetupDatabaseCredential = firebaseCredential;
+  const readSetupRecord = async (path: string) => {
+    const result = await readStaffSetupRecordWithCredentialFallback(
+      (candidate) =>
+        readStaffSetupRecord(
+          path,
+          candidate,
+          candidate.kind === "firebase-id-token",
+        ),
+      credential,
+        async () => credential.kind === "firebase-id-token" ? getServiceCredential() : firebaseCredential,
+    );
+    credential = result.credential;
+    return result.record;
+  };
+  const link = await readSetupRecord(`staffByUid/${encodeURIComponent(uid)}`);
   if (!isRecord(link) || typeof link.username !== "string" || !/^[a-z0-9._-]{2,24}$/i.test(link.username)) {
     throw new Error("Das Staff-Konto ist keiner aktiven Teamzuordnung zugeordnet.");
   }
   const username = encodeURIComponent(link.username);
-  const account = await readStaffSetupRecord(`staffUsers/${username}`, credential);
+  const account = await readSetupRecord(`staffUsers/${username}`);
   if (!isRecord(account) || typeof link.role !== "string" || typeof account.role !== "string") {
     throw new Error("Der Einrichtungsstatus des Staff-Kontos ist ungültig.");
   }
@@ -617,7 +640,7 @@ export async function sendStaffEmailVerification(input: {
     return { email: targetEmail, alreadyVerified: true, firstPasswordSetupRequired: false };
   }
 
-  const firstPasswordSetupRequired = await isAwaitingFirstPasswordSetup(user.uid);
+  const firstPasswordSetupRequired = await isAwaitingFirstPasswordSetup(user.uid, input.idToken);
   const ip = getClientIp();
   if (!allowEmailRequest(targetEmail, ip, user.uid)) {
     throw new Error("Zu viele E-Mail-Anfragen. Bitte warte eine Weile und versuche es erneut.");
@@ -655,22 +678,38 @@ export async function sendStaffInactivityReminder(input: {
   const actor = await lookupFirebaseUser(input.idToken);
   if (!actor.emailVerified) throw new Error("Bitte melde dich erneut an.");
 
-  const credential: StaffSetupDatabaseCredential = {
-    kind: "oauth-access-token",
-    token: await getAccessToken(),
+  const firebaseCredential: StaffSetupDatabaseCredential = {
+    kind: "firebase-id-token",
+    token: input.idToken,
   };
-  const actorLink = await readStaffSetupRecord(
-    `staffByUid/${encodeURIComponent(actor.uid)}`,
-    credential,
-  );
+  let serviceCredential: StaffSetupDatabaseCredential | undefined;
+  const getServiceCredential = async () => {
+    if (!serviceCredential) {
+      serviceCredential = { kind: "oauth-access-token", token: await getAccessToken() };
+    }
+    return serviceCredential;
+  };
+  let credential: StaffSetupDatabaseCredential = firebaseCredential;
+  const readRecord = async (path: string) => {
+    const result = await readStaffSetupRecordWithCredentialFallback(
+      (candidate) =>
+        readStaffSetupRecord(
+          path,
+          candidate,
+          candidate.kind === "firebase-id-token",
+        ),
+      credential,
+        async () => credential.kind === "firebase-id-token" ? getServiceCredential() : firebaseCredential,
+    );
+    credential = result.credential;
+    return result.record;
+  };
+  const actorLink = await readRecord(`staffByUid/${encodeURIComponent(actor.uid)}`);
   if (!isRecord(actorLink) || typeof actorLink.username !== "string") {
     throw new Error("Nur ein aktiver Owner darf Inaktivitätserinnerungen senden.");
   }
   const actorUsername = actorLink.username.toLowerCase();
-  const actorAccount = await readStaffSetupRecord(
-    `staffUsers/${encodeURIComponent(actorUsername)}`,
-    credential,
-  );
+  const actorAccount = await readRecord(`staffUsers/${encodeURIComponent(actorUsername)}`);
   if (
     !/^[a-z0-9._-]{2,24}$/.test(actorUsername)
     || !isRecord(actorAccount)
@@ -686,14 +725,9 @@ export async function sendStaffInactivityReminder(input: {
   ) {
     throw new Error("Nur ein aktiver Owner darf Inaktivitätserinnerungen senden.");
   }
-  if (actorUsername === username) {
-    throw new Error("Du kannst dir selbst keine Inaktivitätserinnerung senden.");
-  }
+  const selfRequested = actorUsername === username;
 
-  const targetAccount = await readStaffSetupRecord(
-    `staffUsers/${encodeURIComponent(username)}`,
-    credential,
-  );
+  const targetAccount = await readRecord(`staffUsers/${encodeURIComponent(username)}`);
   if (
     !isRecord(targetAccount)
     || typeof targetAccount.uid !== "string"
@@ -703,10 +737,7 @@ export async function sendStaffInactivityReminder(input: {
   ) {
     throw new Error("Das Teamkonto ist pausiert oder besitzt keine gültige persönliche E-Mail-Adresse.");
   }
-  const targetLink = await readStaffSetupRecord(
-    `staffByUid/${encodeURIComponent(targetAccount.uid)}`,
-    credential,
-  );
+  const targetLink = await readRecord(`staffByUid/${encodeURIComponent(targetAccount.uid)}`);
   if (
     !isRecord(targetLink)
     || targetLink.username !== username
@@ -717,10 +748,7 @@ export async function sendStaffInactivityReminder(input: {
     throw new Error("Das Teamkonto ist pausiert oder nicht sicher verknüpft.");
   }
 
-  const directory = await readStaffSetupRecord(
-    `staffDirectory/${encodeURIComponent(username)}`,
-    credential,
-  );
+  const directory = await readRecord(`staffDirectory/${encodeURIComponent(username)}`);
   if (
     !isRecord(directory)
     || directory.disabled === true
@@ -728,18 +756,15 @@ export async function sendStaffInactivityReminder(input: {
   ) {
     throw new Error("Der Aktivitätsstatus des Teamkontos konnte nicht sicher geprüft werden.");
   }
-  const presence = await readStaffSetupRecord(
-    `presence/${encodeURIComponent(username)}`,
-    credential,
-  );
+  const presence = await readRecord(`presence/${encodeURIComponent(username)}`);
   const lastSeen = isRecord(presence) ? presence.lastSeen : undefined;
   const thresholdDays = staffInactivityThreshold(directory.lateDays);
   const now = Date.now();
-  if (!isStaffInactive(lastSeen, thresholdDays, now)) {
+  if (!selfRequested && !isStaffInactive(lastSeen, thresholdDays, now)) {
     throw new Error("Das Teammitglied ist inzwischen wieder aktiv; es wurde keine E-Mail gesendet.");
   }
 
-  const absences = await readStaffSetupRecord("absences", credential);
+  const absences = await readRecord("absences");
   const today = new Date(now).toISOString().slice(0, 10);
   const isAbsent = isRecord(absences)
     && Object.values(absences).some((absence) => (
@@ -750,7 +775,7 @@ export async function sendStaffInactivityReminder(input: {
       && absence.from <= today
       && today <= absence.until
     ));
-  if (isAbsent) {
+  if (!selfRequested && isAbsent) {
     throw new Error("Das Teammitglied ist aktuell als abwesend eingetragen; es wurde keine E-Mail gesendet.");
   }
 
@@ -767,6 +792,7 @@ export async function sendStaffInactivityReminder(input: {
       : username,
     inactiveDays: validLastSeen ? Math.floor((now - lastSeen) / 86_400_000) : null,
     thresholdDays,
+    selfRequested,
     lastSeenLabel: validLastSeen
       ? new Intl.DateTimeFormat("de-DE", {
           dateStyle: "medium",
