@@ -1,6 +1,6 @@
 # Staff-E-Mail-Versand einrichten
 
-Der Staff-Login verschickt Bestätigungs-, Passwort-Reset- und manuell ausgelöste Inaktivitätserinnerungen über Resend. Firebase Identity Platform erzeugt die einmaligen Aktionslinks für Bestätigung und Passwort; private Schlüssel und der Resend-API-Key bleiben ausschließlich auf dem Server.
+Der Staff-Login verschickt Bestätigungs- und Passwort-Reset-E-Mails über Resend. Firebase Identity Platform erzeugt die einmaligen Aktionslinks für Bestätigung und Passwort; private Schlüssel und der Resend-API-Key bleiben ausschließlich auf dem Server.
 
 ## 1. Absenderdomain in Resend verifizieren
 
@@ -49,12 +49,6 @@ Der Service-Account-Schlüssel und Resend-API-Key sind Secrets: niemals in Git, 
 Nach einer Anfrage zeigt der Button einen Countdown von 60 Sekunden und blockiert weitere Klicks. Der Server begrenzt zusätzliche Anfragen ebenfalls. Nach erfolgreichem Passwort-Reset führt Firebase zurück zur Team-Anmeldung unter `/team`.
 
 Einladungen zur erstmaligen Einrichtung verwenden eine separate Willkommensmail („Willkommen im Team“) mit einem Link zum Festlegen des Passworts. Eine reguläre Passwort-Reset-Anfrage behält weiterhin den Betreff und Inhalt „Passwort zurücksetzen“. Alle Staff-Mails enthalten eine passende AlpenSMP-Gestaltung sowie Kontakt-, Impressums- und Datenschutzhinweise in HTML- und Textversion.
-
-## Inaktivitätserinnerungen
-
-Bei roten Teamkarten kann ein Owner eine Erinnerung manuell per Klick senden. Der Server prüft vor dem Versand erneut die Owner-Berechtigung, die aktuelle Aktivität, den eingestellten Schwellenwert und aktive Abwesenheiten. Pausierte Konten und aktuell abwesende Teammitglieder erhalten keine Erinnerung. Die Mail geht an die persönliche E-Mail-Adresse des Staff-Kontos und wird serverseitig gegen zu häufige Anfragen begrenzt.
-
-Die Nachricht nennt die erfasste Inaktivitätsdauer und weist darauf hin, dass Staff-Center-Aktivität nicht beweist, ob Aufgaben erledigt wurden. Es wird keine automatische Erinnerung versendet.
 
 ## Neue Teamkonten einrichten
 
