@@ -464,11 +464,9 @@ function YearRecapSection({ onSelect }: { onSelect: (memory: YearMemory) => void
           </button>
           <a
             className="btn-brand year-recap-submit"
-            href={SITE.discord}
-            target="_blank"
-            rel="noreferrer"
+            href="/community#community-review-form"
           >
-            Bild fehlt? Schick es uns im Discord{" "}
+            Rezension in der Community hinterlassen{" "}
             <ArrowRight className="size-4" aria-hidden="true" />
           </a>
         </div>
