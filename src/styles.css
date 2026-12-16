@@ -5952,3 +5952,81 @@ html[data-season="halloween"] {
     animation: none;
   }
 }
+
+.year-recap-intro h2 {
+  max-width: 16ch;
+  font-size: clamp(2.5rem, 5.2vw, 4.75rem);
+  line-height: 1;
+  letter-spacing: -0.035em;
+  text-wrap: balance;
+}
+
+.year-recap-section.is-entered .year-recap-intro h2 {
+  animation: year-recap-headline-in 620ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+}
+
+.year-recap-section.is-entered .year-recap-photo {
+  animation: year-recap-pin-in 520ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+}
+
+.year-recap-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.75rem;
+  margin-top: 1.5rem;
+}
+
+.year-recap-expand {
+  margin: 0;
+}
+
+.year-recap-submit {
+  min-height: 2.75rem;
+  text-align: center;
+}
+
+@keyframes year-recap-headline-in {
+  from {
+    opacity: 0;
+    translate: 0 12px;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+
+@keyframes year-recap-pin-in {
+  from {
+    opacity: 0;
+    translate: 0 -18px;
+    rotate: -4deg;
+    scale: 0.97;
+  }
+  70% {
+    opacity: 1;
+    translate: 0 2px;
+    rotate: 1deg;
+    scale: 1.02;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+    rotate: 0deg;
+    scale: 1;
+  }
+}
+
+@media (max-width: 39.99rem) {
+  .year-recap-actions > * {
+    width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .year-recap-section.is-entered .year-recap-intro h2,
+  .year-recap-section.is-entered .year-recap-photo {
+    animation: none;
+  }
+}

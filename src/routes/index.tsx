@@ -13,6 +13,7 @@ import {
   Users,
   X,
 } from "lucide-react";
+import type { CSSProperties } from "react";
 import { useEffect, useRef, useState } from "react";
 import { DiscordLink, Shell, TikTokLink } from "@/components/site/shell";
 import { ModrinthLink } from "@/components/site/guide/mods";
@@ -239,11 +240,13 @@ function MemoryPhotoButton({
   memory,
   className,
   loading,
+  style,
   onSelect,
 }: {
   memory: YearMemory;
   className: string;
   loading: "eager" | "lazy";
+  style?: CSSProperties;
   onSelect: (memory: YearMemory) => void;
 }) {
   return (
@@ -251,6 +254,7 @@ function MemoryPhotoButton({
       type="button"
       className={className}
       aria-label={`Foto vergrößern: ${memory.alt}`}
+      style={style}
       onClick={() => onSelect(memory)}
     >
       <span className="memory-card-frame">
@@ -379,15 +383,46 @@ function MemoryPreviewDialog({
 }
 
 function YearRecapSection({ onSelect }: { onSelect: (memory: YearMemory) => void }) {
+  const sectionRef = useRef<HTMLElement | null>(null);
+  const [hasEntered, setHasEntered] = useState(false);
   const [showAllPhotos, setShowAllPhotos] = useState(false);
   const visibleMemories = showAllPhotos ? YEAR_MEMORIES : YEAR_MEMORIES.slice(0, 10);
 
+  useEffect(() => {
+    const section = sectionRef.current;
+    if (!section) return;
+
+    if (
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches ||
+      !("IntersectionObserver" in window)
+    ) {
+      setHasEntered(true);
+      return;
+    }
+
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) {
+          setHasEntered(true);
+          observer.disconnect();
+        }
+      },
+      { threshold: 0.12 },
+    );
+    observer.observe(section);
+    return () => observer.disconnect();
+  }, []);
+
   return (
-    <section id="year-recap" className="year-recap-section">
+    <section
+      ref={sectionRef}
+      id="year-recap"
+      className={`year-recap-section${hasEntered ? " is-entered" : ""}`}
+    >
       <div className="shell">
         <div className="year-recap-intro">
           <p className="kicker">Rückblick 2026</p>
-          <h2 className="display mt-3 text-3xl md:text-5xl">
+          <h2 className="display mt-3 text-4xl md:text-6xl">
             Danke, danke, danke für all die tollen Momente.
           </h2>
           <p className="mt-4 max-w-2xl text-muted">
@@ -407,20 +442,36 @@ function YearRecapSection({ onSelect }: { onSelect: (memory: YearMemory) => void
               memory={memory}
               className={`year-recap-photo year-recap-photo-${index}`}
               loading="lazy"
+              style={{
+                animationDelay: `${120 + Math.min(index, 8) * 70}ms`,
+              }}
               onSelect={onSelect}
             />
           ))}
         </div>
-        <button
-          type="button"
-          className="btn-ghost year-recap-expand"
-          aria-controls="year-recap-board"
-          aria-expanded={showAllPhotos}
-          onClick={() => setShowAllPhotos((shown) => !shown)}
-        >
-          {showAllPhotos ? "Weniger Fotos anzeigen" : `Alle ${YEAR_MEMORIES.length} Fotos ansehen`}
-          <ChevronDown className="year-recap-expand-icon size-4" aria-hidden="true" />
-        </button>
+        <div className="year-recap-actions">
+          <button
+            type="button"
+            className="btn-ghost year-recap-expand"
+            aria-controls="year-recap-board"
+            aria-expanded={showAllPhotos}
+            onClick={() => setShowAllPhotos((shown) => !shown)}
+          >
+            {showAllPhotos
+              ? "Weniger Fotos anzeigen"
+              : `Alle ${YEAR_MEMORIES.length} Fotos ansehen`}
+            <ChevronDown className="year-recap-expand-icon size-4" aria-hidden="true" />
+          </button>
+          <a
+            className="btn-brand year-recap-submit"
+            href={SITE.discord}
+            target="_blank"
+            rel="noreferrer"
+          >
+            Bild fehlt? Schick es uns im Discord{" "}
+            <ArrowRight className="size-4" aria-hidden="true" />
+          </a>
+        </div>
       </div>
     </section>
   );
