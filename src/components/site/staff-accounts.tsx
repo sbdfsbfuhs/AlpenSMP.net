@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useLive } from "@/components/site/staff-live";
+import { ensureIdToken } from "@/lib/alpen/fb-auth";
 import {
   createStaffAccount,
   entries,
@@ -16,6 +17,10 @@ import {
   type ModItem,
   type StaffSession,
 } from "@/lib/alpen/staff";
+import {
+  requestStaffEmailTemplateTest,
+  type StaffEmailTestKind,
+} from "@/lib/alpen/staff-email";
 import {
   formatStaffAccountCreationError,
   internalStaffEmail,
@@ -103,6 +108,10 @@ export function Accounts({ note, actor }: { note: (text: string) => void; actor:
 
   return (
     <div className="space-y-4">
+      {actor.role === "owner" ? (
+        <EmailTemplateTestCard note={note} />
+      ) : null}
+
       <section className="card card-still space-y-4 p-4 sm:p-5" aria-labelledby="accounts-heading">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
@@ -391,6 +400,60 @@ export function Accounts({ note, actor }: { note: (text: string) => void; actor:
         </p>
       )}
     </div>
+  );
+}
+
+export function EmailTemplateTestCard({ note }: { note: (text: string) => void }) {
+  const [emailTestKind, setEmailTestKind] = useState<StaffEmailTestKind>("password-reset");
+  const [sendingEmailTest, setSendingEmailTest] = useState(false);
+
+  async function sendEmailTemplateTest() {
+    if (sendingEmailTest) return;
+    setSendingEmailTest(true);
+    try {
+      const idToken = await ensureIdToken();
+      if (!idToken) throw new Error("Bitte melde dich erneut an.");
+      const result = await requestStaffEmailTemplateTest({ idToken, kind: emailTestKind });
+      note(`Testmail an ${result.sentTo} gesendet. Die Aktionslinks sind in der Vorschau nicht aktiv.`);
+    } catch (error) {
+      note(error instanceof Error ? error.message : "Die Testmail konnte nicht gesendet werden.");
+    } finally {
+      setSendingEmailTest(false);
+    }
+  }
+
+  return (
+    <section className="card card-still space-y-3 p-4 sm:p-5" aria-labelledby="email-template-test-heading">
+      <div>
+        <h2 id="email-template-test-heading" className="text-lg font-semibold">E-Mail-Vorlage testen</h2>
+        <p className="mt-1 text-sm text-muted">
+          Sendet eine markierte Vorschau an deine angemeldete persönliche Konto-E-Mail. Die Testlinks lösen keine Passwortänderung oder Bestätigung aus.
+        </p>
+      </div>
+      <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto]">
+        <label className="block text-sm font-medium">
+          E-Mail-Typ
+          <select
+            className="field mt-1"
+            value={emailTestKind}
+            onChange={(event) => setEmailTestKind(event.target.value as StaffEmailTestKind)}
+          >
+            <option value="password-reset">Passwort zurücksetzen</option>
+            <option value="email-verification">E-Mail-Adresse bestätigen</option>
+            <option value="staff-invitation">Team-Einladung / Einrichtung</option>
+            <option value="staff-inactivity">Inaktivitätserinnerung</option>
+          </select>
+        </label>
+        <button
+          type="button"
+          className="btn-ghost self-end"
+          disabled={sendingEmailTest}
+          onClick={() => void sendEmailTemplateTest()}
+        >
+          {sendingEmailTest ? "Testmail wird gesendet…" : "Testmail an mich senden"}
+        </button>
+      </div>
+    </section>
   );
 }
 

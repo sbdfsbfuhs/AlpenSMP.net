@@ -44,6 +44,7 @@ const SeasonDesk = lazy(() => import("@/components/site/staff-broadcast").then((
 const StatusDesk = lazy(() => import("@/components/site/staff-broadcast").then((m) => ({ default: m.StatusDesk })));
 const StreamDesk = lazy(() => import("@/components/site/staff-broadcast").then((m) => ({ default: m.StreamDesk })));
 const Accounts = lazy(() => import("@/components/site/staff-accounts").then((m) => ({ default: m.Accounts })));
+const EmailTemplateTestCard = lazy(() => import("@/components/site/staff-accounts").then((m) => ({ default: m.EmailTemplateTestCard })));
 const Archive = lazy(() => import("@/components/site/staff-archive").then((m) => ({ default: m.Archive })));
 const ChannelsDesk = lazy(() => import("@/components/site/staff-channels").then((m) => ({ default: m.ChannelsDesk })));
 const Commands = lazy(() => import("@/components/site/staff-commands").then((m) => ({ default: m.Commands })));
@@ -1735,7 +1736,10 @@ function Desk({
             ) : null}
             {safeTab === "guide" ? <GuideEditor real={shown} view={shown} note={note} /> : null}
             {safeTab === "roster" ? (
-              <Roster owner={shown === "owner"} viewRole={shown} username={user.username} note={note} />
+              <div className="space-y-4">
+                {real === "owner" && shown === "owner" ? <EmailTemplateTestCard note={note} /> : null}
+                <Roster owner={shown === "owner"} viewRole={shown} username={user.username} note={note} />
+              </div>
             ) : null}
             {safeTab === "settings" ? (
               <Settings user={displayedUser} note={note} onProfileChange={onProfileChange} onLogout={onLogout} />

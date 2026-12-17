@@ -117,17 +117,25 @@ test("staff directories reveal only the sanitized directory to active non-owner 
   await assertFails(get(ref(environment.unauthenticatedContext().database(), "staffDirectory")));
 });
 
-test("unverified accounts cannot access staff data", async () => {
+test("unverified accounts can read only their own active setup records", async () => {
   const unverified = db("helper-uid", false);
-  await assertFails(get(ref(unverified, "staffUsers/helper")));
-  await assertFails(get(ref(unverified, "staffByUid/helper-uid")));
+  await assertSucceeds(get(ref(unverified, "staffUsers/helper")));
+  await assertSucceeds(get(ref(unverified, "staffByUid/helper-uid")));
+  await assertFails(get(ref(unverified, "staffUsers/admin")));
+  await assertFails(get(ref(unverified, "staffByUid/admin-uid")));
   await assertFails(get(ref(unverified, "tickets")));
   await assertFails(get(ref(unverified, "staffDirectory/helper")));
   await assertFails(set(ref(unverified, "presence/helper"), { online: true }));
 
   const internalEmail = db("helper-uid", true, "helper@staff.alpensmp.net");
-  await assertFails(get(ref(internalEmail, "staffUsers/helper")));
+  await assertSucceeds(get(ref(internalEmail, "staffUsers/helper")));
+  await assertSucceeds(get(ref(internalEmail, "staffByUid/helper-uid")));
+  await assertFails(get(ref(internalEmail, "staffUsers/admin")));
   await assertFails(get(ref(internalEmail, "tickets")));
+
+  const paused = db("paused-helper-uid", false, "paused-helper@example.test");
+  await assertFails(get(ref(paused, "staffUsers/pausedhelper")));
+  await assertFails(get(ref(paused, "staffByUid/paused-helper-uid")));
 });
 
 test("staff can update only their own mapped email to their verified auth email", async () => {
@@ -431,7 +439,7 @@ test("owner bootstrap is limited to a pre-provisioned active owner identity", as
     })
     .database();
   await assertSucceeds(get(ref(bootstrapOwner, "staffUsers/owner")));
-  await assertSucceeds(get(ref(bootstrapOwner, "staffByUid/bootstrap-owner-uid")));
+  await assertFails(get(ref(bootstrapOwner, "staffByUid/bootstrap-owner-uid")));
   await assertSucceeds(
     set(ref(bootstrapOwner, "staffByUid/bootstrap-owner-uid"), {
       username: "owner",

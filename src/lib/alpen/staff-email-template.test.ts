@@ -159,3 +159,23 @@ test("staff email templates escape action links before adding them to HTML", () 
   assert.match(email.html, /&quot;&gt;&lt;script&gt;alert\(1\)&lt;\/script&gt;&amp;b=2/);
   assert.doesNotMatch(email.html, /<script>/);
 });
+
+test("staff email test mode is clearly marked and does not change the normal template", () => {
+  const normal = renderStaffEmail({
+    kind: "password-reset",
+    actionUrl: "https://alpensmp.net/team",
+    email: "owner@example.com",
+  });
+  const preview = renderStaffEmail({
+    kind: "password-reset",
+    actionUrl: "https://alpensmp.net/team",
+    email: "owner@example.com",
+    testMode: true,
+  });
+
+  assert.equal(preview.subject, `[TEST] ${normal.subject}`);
+  assert.match(preview.text, /TESTMAIL: Vorschau ohne gültige Passwort- oder Bestätigungslinks/);
+  assert.match(preview.html, /TESTMAIL · Vorschau/);
+  assert.doesNotMatch(normal.text, /TESTMAIL/);
+  assert.doesNotMatch(normal.html, /TESTMAIL/);
+});

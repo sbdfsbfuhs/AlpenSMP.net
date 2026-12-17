@@ -18,6 +18,7 @@ type StaffEmailTemplateInput = {
   actionUrl: string;
   email: string;
   inactivity?: StaffInactivityEmailContext;
+  testMode?: boolean;
 };
 
 const SITE_URL = "https://alpensmp.net";
@@ -38,7 +39,13 @@ function staffPasswordResetUrl(email: string) {
   return url.toString();
 }
 
-export function renderStaffEmail({ kind, actionUrl, email, inactivity }: StaffEmailTemplateInput) {
+export function renderStaffEmail({
+  kind,
+  actionUrl,
+  email,
+  inactivity,
+  testMode = false,
+}: StaffEmailTemplateInput) {
   const isPasswordReset = kind === "password-reset";
   const isStaffInvitation = kind === "staff-invitation";
   const isStaffInactivity = kind === "staff-inactivity";
@@ -84,6 +91,7 @@ export function renderStaffEmail({ kind, actionUrl, email, inactivity }: StaffEm
           ? "Dein Aktivitätsstatus im AlpenSMP-Team"
           : "Kurze Erinnerung: Aktivität im Staff-Center"
         : "Bestätige deine persönliche AlpenSMP-E-Mail";
+  const finalSubject = testMode ? `[TEST] ${subject}` : subject;
   const buttonLabel = isPasswordReset
     ? "Neues Passwort festlegen"
     : isStaffInvitation
@@ -138,8 +146,11 @@ export function renderStaffEmail({ kind, actionUrl, email, inactivity }: StaffEm
     : "";
 
   return {
-    subject,
+    subject: finalSubject,
     text: [
+      ...(testMode
+        ? ["TESTMAIL: Vorschau ohne gültige Passwort- oder Bestätigungslinks.", ""]
+        : []),
       greeting,
       ``,
       intro,
@@ -188,6 +199,9 @@ export function renderStaffEmail({ kind, actionUrl, email, inactivity }: StaffEm
                 <div style="margin-top:28px;font-size:28px;line-height:1.2;font-weight:700;letter-spacing:-.4px">${title}</div>
               </td>
             </tr>
+            ${testMode
+              ? `<tr><td style="padding:12px 24px;background:#fff2cc;color:#684d00;font-size:13px;font-weight:700;text-align:center">TESTMAIL · Vorschau – Aktionslinks führen nicht zur Passwortänderung oder Bestätigung</td></tr>`
+              : ""}
             <tr>
               <td style="padding:34px 34px 38px">
                 <p style="margin:0 0 12px;font-size:16px;line-height:1.6">${escapeHtml(greeting)}</p>

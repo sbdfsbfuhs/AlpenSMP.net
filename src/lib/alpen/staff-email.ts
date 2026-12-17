@@ -23,6 +23,11 @@ const inactivityReminderInput = z.object({
   username: z.string().regex(/^[a-z0-9._-]{2,24}$/i),
 });
 
+const emailTemplateTestInput = z.object({
+  idToken: z.string().min(20).max(8192),
+  kind: z.enum(["password-reset", "email-verification", "staff-invitation", "staff-inactivity"]),
+});
+
 const requestPasswordResetServer = createServerFn({ method: "POST" })
   .validator((input: unknown) => passwordResetInput.parse(input))
   .handler(async ({ data }) => {
@@ -62,6 +67,15 @@ const sendStaffInactivityReminderServer = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+const sendStaffEmailTemplateTestServer = createServerFn({ method: "POST" })
+  .validator((input: unknown) => emailTemplateTestInput.parse(input))
+  .handler(async ({ data }) => {
+    const { assertSameSiteRequest } = await import("@/lib/auth/isolation.server");
+    assertSameSiteRequest();
+    const { sendStaffEmailTemplateTest } = await import("./staff-email.server");
+    return sendStaffEmailTemplateTest(data);
+  });
+
 export function requestStaffPasswordReset(email: string) {
   return requestPasswordResetServer({ data: { email } });
 }
@@ -88,4 +102,13 @@ export function requestStaffInactivityReminder(input: {
   username: string;
 }) {
   return sendStaffInactivityReminderServer({ data: input });
+}
+
+export type StaffEmailTestKind = z.infer<typeof emailTemplateTestInput>["kind"];
+
+export function requestStaffEmailTemplateTest(input: {
+  idToken: string;
+  kind: StaffEmailTestKind;
+}) {
+  return sendStaffEmailTemplateTestServer({ data: input });
 }

@@ -159,6 +159,16 @@ function allowPasswordResetRequest(email: string, ip: string) {
   return consumeRateLimit(`password-reset:${hashKey(email)}`, 1, STAFF_PASSWORD_RESET_COOLDOWN_MS);
 }
 
+function allowEmailTemplateTest(email: string, uid: string, ip: string) {
+  const hour = 60 * 60 * 1000;
+  const day = 24 * hour;
+  const dailyKey = `daily:${new Date().toISOString().slice(0, 10)}`;
+  return consumeRateLimit(dailyKey, 80, day)
+    && consumeRateLimit(`ip:${hashKey(ip)}`, 8, 15 * 60 * 1000)
+    && consumeRateLimit(`email-test:${hashKey(uid)}`, 8, hour)
+    && consumeRateLimit(`email-test-recipient:${hashKey(email)}`, 8, hour);
+}
+
 function publicFirebaseActionError(error: FirebaseActionError) {
   if (error.code === "EMAIL_EXISTS") {
     return new Error("Diese E-Mail-Adresse ist bereits einem anderen Firebase-Konto zugeordnet.");
@@ -225,11 +235,12 @@ async function sendWithResend(
   email: string,
   actionUrl: string,
   inactivity?: StaffInactivityEmailContext,
+  testMode = false,
 ) {
   const apiKey = process.env.RESEND_API_KEY;
   if (!apiKey) throw new Error("Der E-Mail-Versand ist noch nicht vollständig eingerichtet.");
   const from = process.env.ALPEN_EMAIL_FROM || "AlpenSMP <no-reply@alpensmp.net>";
-  const template = renderStaffEmail({ kind, actionUrl, email, inactivity });
+  const template = renderStaffEmail({ kind, actionUrl, email, inactivity, testMode });
   let response: Response;
   try {
     response = await fetch("https://api.resend.com/emails", {
@@ -589,6 +600,34 @@ async function isAwaitingFirstPasswordSetup(uid: string, idToken: string) {
     kind: "firebase-id-token",
     token: idToken,
   };
+  let ownerAccount: unknown;
+  try {
+    ownerAccount = await readStaffSetupRecord("staffUsers/owner", firebaseCredential, true);
+  } catch (error) {
+    if (
+      !(error instanceof FirebaseSetupDatabaseError) ||
+      (error.status !== 401 && error.status !== 403)
+    ) {
+      throw error;
+    }
+  }
+  if (
+    isRecord(ownerAccount) &&
+    ownerAccount.uid === uid &&
+    ownerAccount.role === "owner" &&
+    ownerAccount.disabled !== true
+  ) {
+    return isNewStaffAccountAwaitingPasswordSetup({
+      uid,
+      accountUid: ownerAccount.uid,
+      role: ownerAccount.role,
+      accountRole: ownerAccount.role,
+      mustChangePw: ownerAccount.mustChangePw === true,
+      disabled: ownerAccount.disabled === true,
+      linkedDisabled: false,
+    });
+  }
+
   let serviceCredential: StaffSetupDatabaseCredential | undefined;
   const getServiceCredential = async () => {
     if (!serviceCredential) {
@@ -825,4 +864,91 @@ export async function sendStaffInactivityReminder(input: {
       : "",
   };
   await sendWithResend("staff-inactivity", email, SITE.staff, inactivity);
+}
+
+export async function sendStaffEmailTemplateTest(input: {
+  idToken: string;
+  kind: StaffEmailKind;
+}) {
+  const actor = await lookupFirebaseUser(input.idToken);
+  if (!actor.emailVerified) throw new Error("Bitte melde dich erneut an.");
+
+  let credential: StaffSetupDatabaseCredential = {
+    kind: "firebase-id-token",
+    token: input.idToken,
+  };
+  let serviceCredential: StaffSetupDatabaseCredential | undefined;
+  const readRecord = async (path: string) => {
+    const result = await readStaffSetupRecordWithCredentialFallback(
+      (candidate) =>
+        readStaffSetupRecord(
+          path,
+          candidate,
+          candidate.kind === "firebase-id-token",
+        ),
+      credential,
+      async () => {
+        if (!serviceCredential) {
+          serviceCredential = { kind: "oauth-access-token", token: await getAccessToken() };
+        }
+        return credential.kind === "firebase-id-token"
+          ? serviceCredential
+          : { kind: "firebase-id-token", token: input.idToken };
+      },
+    );
+    credential = result.credential;
+    return result.record;
+  };
+
+  const actorLink = await readRecord(`staffByUid/${encodeURIComponent(actor.uid)}`);
+  const username = isRecord(actorLink) && typeof actorLink.username === "string"
+    ? actorLink.username.toLowerCase()
+    : "";
+  const account = username
+    ? await readRecord(`staffUsers/${encodeURIComponent(username)}`)
+    : null;
+  if (
+    !/^[a-z0-9._-]{2,24}$/.test(username)
+    || !isRecord(actorLink)
+    || actorLink.role !== "owner"
+    || actorLink.disabled === true
+    || !isRecord(account)
+    || account.uid !== actor.uid
+    || account.role !== "owner"
+    || account.disabled === true
+    || (
+      account.ownerUntil != null
+      && (!Number.isFinite(Number(account.ownerUntil)) || Number(account.ownerUntil) <= Date.now())
+    )
+  ) {
+    throw new Error("Nur ein aktiver Owner darf E-Mail-Testnachrichten senden.");
+  }
+
+  const email = normalizeRecoveryEmail(actor.email);
+  const ip = getClientIp();
+  if (!allowEmailTemplateTest(email, actor.uid, ip)) {
+    throw new Error("Zu viele Test-E-Mails. Bitte warte eine Weile und versuche es erneut.");
+  }
+
+  const now = Date.now();
+  const inactivity: StaffInactivityEmailContext = {
+    memberName: "Beispiel-Teammitglied",
+    inactiveDays: 5,
+    thresholdDays: 3,
+    selfRequested: false,
+    absenceResetDate: null,
+    lastSeenLabel: new Intl.DateTimeFormat("de-DE", {
+      dateStyle: "medium",
+      timeStyle: "short",
+      timeZone: "Europe/Zurich",
+    }).format(now - 5 * 86_400_000),
+  };
+  await sendWithResend(
+    input.kind,
+    email,
+    SITE.staff,
+    input.kind === "staff-inactivity" ? inactivity : undefined,
+    true,
+  );
+  return { ok: true, sentTo: email };
 }
