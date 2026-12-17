@@ -1,4 +1,7 @@
 const DAY_MS = 86_400_000;
+const HOUR_MS = 3_600_000;
+const DEFAULT_INACTIVITY_HOURS = 72;
+const MAX_INACTIVITY_HOURS = 720;
 
 export type StaffAbsencePeriod = {
   from?: unknown;
@@ -11,12 +14,65 @@ export function staffInactivityThreshold(value: unknown) {
   return Math.min(30, Math.max(1, Math.round(days)));
 }
 
+export function staffInactivityHours(value: unknown) {
+  const hours = Number(value);
+  if (!Number.isFinite(hours)) return DEFAULT_INACTIVITY_HOURS;
+  return Math.min(MAX_INACTIVITY_HOURS, Math.max(1, Math.round(hours)));
+}
+
 export function isStaffInactive(lastSeen: unknown, thresholdDays: number, now: number) {
   if (!Number.isFinite(thresholdDays) || thresholdDays < 1 || thresholdDays > 30) {
     throw new Error("Die Inaktivitätsschwelle muss zwischen 1 und 30 Tagen liegen.");
   }
   if (typeof lastSeen !== "number" || !Number.isFinite(lastSeen) || lastSeen <= 0) return true;
   return now - lastSeen >= thresholdDays * DAY_MS;
+}
+
+export function isStaffInactiveForHours(lastSeen: unknown, thresholdHours: number, now: number) {
+  if (!Number.isFinite(thresholdHours) || thresholdHours < 1 || thresholdHours > MAX_INACTIVITY_HOURS) {
+    throw new Error("Die Inaktivitätsschwelle muss zwischen 1 und 720 Stunden liegen.");
+  }
+  if (typeof lastSeen !== "number" || !Number.isFinite(lastSeen) || lastSeen <= 0) return true;
+  return now - lastSeen >= thresholdHours * HOUR_MS;
+}
+
+export function isStaffInactiveOnWebsiteAndMinecraft(
+  websiteLastSeen: unknown,
+  websiteThresholdDays: number,
+  minecraftLastSeen: unknown,
+  minecraftThresholdHours: number,
+  now: number,
+) {
+  return isStaffInactive(websiteLastSeen, websiteThresholdDays, now)
+    && isStaffInactiveForHours(minecraftLastSeen, minecraftThresholdHours, now);
+}
+
+export function latestMinecraftActivityAt(value: unknown, now: number) {
+  if (!isRecord(value)) return null;
+  const hourly = isRecord(value.hourly) ? value.hourly : value;
+  let latest: number | null = null;
+  for (const [date, hours] of Object.entries(hourly)) {
+    if (calendarDateTimestamp(date) === null || !isRecord(hours)) continue;
+    for (const [hour, bucket] of Object.entries(hours)) {
+      if (!/^(?:0|[1-9]|1\d|2[0-3])$/.test(hour) || !isRecord(bucket)) continue;
+      if (typeof bucket.active !== "number" || !Number.isFinite(bucket.active) || bucket.active <= 0) continue;
+      const start = Date.parse(`${date}T${hour.padStart(2, "0")}:00:00.000Z`);
+      if (!Number.isFinite(start) || start > now) continue;
+      const bucketEnd = Math.min(now, start + HOUR_MS);
+      latest = latest === null ? bucketEnd : Math.max(latest, bucketEnd);
+    }
+  }
+  const active = isRecord(value.active) ? value.active : null;
+  const daily = active && isRecord(active.daily) ? active.daily : null;
+  if (daily) {
+    for (const [date, seconds] of Object.entries(daily)) {
+      const start = calendarDateTimestamp(date);
+      if (start === null || typeof seconds !== "number" || !Number.isFinite(seconds) || seconds <= 0 || start > now) continue;
+      const dayEnd = start + DAY_MS;
+      latest = latest === null ? dayEnd : Math.max(latest, dayEnd);
+    }
+  }
+  return latest;
 }
 
 export function dateInZurich(timestamp = Date.now()) {
@@ -46,6 +102,10 @@ function calendarDateTimestamp(value: unknown) {
   return Number.isFinite(timestamp) && new Date(timestamp).toISOString().slice(0, 10) === value
     ? timestamp
     : null;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return Boolean(value) && typeof value === "object" && !Array.isArray(value);
 }
 
 function addCalendarDays(value: string, days: number) {

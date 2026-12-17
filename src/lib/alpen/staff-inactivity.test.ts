@@ -3,12 +3,17 @@ import test from "node:test";
 import {
   formatStaffLastSeenAge,
   isStaffInactive,
+  isStaffInactiveForHours,
+  isStaffInactiveOnWebsiteAndMinecraft,
+  latestMinecraftActivityAt,
   staffAbsenceDaysRemaining,
   staffActivityBaselineAfterAbsences,
+  staffInactivityHours,
   staffInactivityThreshold,
 } from "./staff-inactivity.ts";
 
 const DAY_MS = 86_400_000;
+const HOUR_MS = 3_600_000;
 
 test("staff inactivity follows the configured threshold and treats missing presence as inactive", () => {
   const now = Date.UTC(2026, 11, 3);
@@ -29,6 +34,45 @@ test("staff inactivity threshold keeps the roster default and clamps configured 
   assert.equal(staffInactivityThreshold(2.6), 3);
   assert.equal(staffInactivityThreshold(0), 1);
   assert.equal(staffInactivityThreshold(31), 30);
+});
+
+test("staff inactivity in hours defaults to three days and clamps configured values", () => {
+  assert.equal(staffInactivityHours(undefined), 72);
+  assert.equal(staffInactivityHours(2.6), 3);
+  assert.equal(staffInactivityHours(0), 1);
+  assert.equal(staffInactivityHours(721), 720);
+});
+
+test("red inactivity requires both website days and Minecraft hours to be exceeded", () => {
+  const now = Date.UTC(2026, 11, 3);
+  const websiteLastSeen = now - 4 * DAY_MS;
+  const minecraftLastSeen = now - 4 * HOUR_MS;
+
+  assert.equal(isStaffInactive(websiteLastSeen, 3, now), true);
+  assert.equal(isStaffInactiveForHours(minecraftLastSeen, 5, now), false);
+  assert.equal(isStaffInactiveOnWebsiteAndMinecraft(websiteLastSeen, 3, minecraftLastSeen, 5, now), false);
+  assert.equal(isStaffInactiveOnWebsiteAndMinecraft(websiteLastSeen, 3, now - 6 * HOUR_MS, 5, now), true);
+  assert.equal(isStaffInactiveOnWebsiteAndMinecraft(now - DAY_MS, 3, now - 6 * HOUR_MS, 5, now), false);
+});
+
+test("Minecraft activity uses the end of the latest active hour bucket", () => {
+  const now = Date.UTC(2026, 11, 3, 10, 30);
+
+  assert.equal(
+    latestMinecraftActivityAt({
+      hourly: {
+        "2026-12-02": { "22": { active: 10 } },
+        "2026-12-03": { "09": { active: 2 }, "10": { active: 5 } },
+      },
+    }, now),
+    now,
+  );
+  assert.equal(latestMinecraftActivityAt({ "2026-12-02": { "22": { active: 0 } } }, now), null);
+  assert.equal(latestMinecraftActivityAt({ invalid: { "22": { active: 10 } } }, now), null);
+  assert.equal(
+    latestMinecraftActivityAt({ active: { daily: { "2026-12-03": 60 } } }, now),
+    Date.UTC(2026, 11, 4),
+  );
 });
 
 test("staff roster last-seen labels use Zurich calendar days and correct singular/plural", () => {

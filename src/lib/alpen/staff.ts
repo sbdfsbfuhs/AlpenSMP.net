@@ -672,6 +672,8 @@ export async function createStaffAccount(input: {
       disabled: false,
       createdAt: Date.now(),
       createdBy: input.createdBy,
+      lateDays: 3,
+      lateHours: 72,
     });
     accountCreated = true;
     await writeStaffDirectory(name, {

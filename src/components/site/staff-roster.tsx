@@ -7,9 +7,11 @@ import { requestStaffInactivityReminder } from "@/lib/alpen/staff-email";
 import {
   dateInZurich,
   formatStaffLastSeenAge,
-  isStaffInactive,
+  isStaffInactiveOnWebsiteAndMinecraft,
+  latestMinecraftActivityAt,
   staffAbsenceDaysRemaining,
   staffActivityBaselineAfterAbsences,
+  staffInactivityHours,
   type StaffAbsencePeriod,
 } from "@/lib/alpen/staff-inactivity";
 import { securityJson } from "@/lib/alpen/security";
@@ -149,6 +151,21 @@ function isActivityReport(value: unknown): value is ActivityReport {
     if (member.minecraft === undefined) return true;
     return isMinecraftActivity(member.minecraft);
   });
+}
+
+async function loadMinecraftActivity(token: string): Promise<ActivityReport> {
+  const response = await fetch(`${SITE.panelControlApi}/api/minecraft/staff-activity`, {
+    headers: { Authorization: `Bearer ${token}` },
+    signal: AbortSignal.timeout(8000),
+  });
+  if (!response.ok) {
+    throw new Error(`Minecraft-Tracking nicht verfügbar (${response.status}).`);
+  }
+  const result: unknown = await response.json();
+  if (!isActivityReport(result) || result.trackingReady !== true) {
+    throw new Error("Minecraft-Tracking liefert derzeit keine verlässlichen Aktivitätsdaten.");
+  }
+  return result;
 }
 
 function currentWeekActivity(buckets: ActivityBuckets | undefined, start: string) {
@@ -847,6 +864,7 @@ export function Roster({
     true,
     buildmanagerView ? { orderBy: "role", equalTo: "builder" } : undefined,
   );
+  const accountSettings = useLive<{ lateHours?: number }>("staffUsers", owner);
   const ownDirectory = useLive<unknown>(
     `staffDirectory/${encodeURIComponent(username)}`,
     buildmanagerView,
@@ -854,8 +872,48 @@ export function Roster({
   const presence = useLive<{ lastSeen?: number; writingAt?: number }>("presence", !buildmanagerView);
   const tasks = useLive<{ title?: string; assignee?: string; by?: string; acceptedBy?: string; status?: string; done?: boolean; ts?: number; updatedAt?: number }>("tasks", !buildmanagerView);
   const absences = useLive<{ by?: string; from?: string; until?: string }>("absences", !buildmanagerView);
+  const [gameReport, setGameReport] = useState<ActivityReport | null>(null);
+  const [gameActivityError, setGameActivityError] = useState<string | null>(null);
   const [reminderSending, setReminderSending] = useState<string | null>(null);
   const [remindersSent, setRemindersSent] = useState<Record<string, boolean>>({});
+
+  useEffect(() => {
+    if (!owner) {
+      setGameReport(null);
+      setGameActivityError(null);
+      return;
+    }
+
+    let active = true;
+    let refreshing = false;
+    const refresh = async () => {
+      if (refreshing) return;
+      refreshing = true;
+      try {
+        const token = await ensureIdToken();
+        if (!token) throw new Error("Bitte melde dich erneut an, um Minecraft-Aktivität zu prüfen.");
+        const report = await loadMinecraftActivity(token);
+        if (!active) return;
+        setGameReport(report);
+        setGameActivityError(null);
+      } catch (error) {
+        if (!active) return;
+        setGameReport(null);
+        setGameActivityError(error instanceof Error
+          ? error.message
+          : "Minecraft-Aktivität konnte nicht geprüft werden.");
+      } finally {
+        refreshing = false;
+      }
+    };
+
+    void refresh();
+    const timer = window.setInterval(() => void refresh(), 60_000);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
+  }, [owner]);
   const now = Date.now();
   const today = dateInZurich(now);
   const absencePeriodsByName = new Map<string, StaffAbsencePeriod[]>();
@@ -892,15 +950,57 @@ export function Roster({
       <p className="card card-still mt-2 p-4 text-sm text-muted">Noch keine Buildmanager im Team.</p>
     </section>
   );
-  const late = people.filter(([name, item]) => {
-    if (item.disabled || away.has(name)) return false;
-    const activity = staffActivityBaselineAfterAbsences(
+  const inactivityByName = new Map<string, {
+    websiteLimitDays: number;
+    websiteProgress: number;
+    gameTracked: boolean;
+    gameTimestamp: number | null;
+    gameLimitHours: number;
+    gameProgress: number;
+    overdue: boolean;
+  }>();
+  for (const [name, item] of people) {
+    const websiteActivity = staffActivityBaselineAfterAbsences(
       presence[name]?.lastSeen,
       absencePeriodsByName.get(name) ?? [],
       now,
     );
-    const limit = lateDays(item.lateDays);
-    return isStaffInactive(activity.timestamp, limit, now);
+    const websiteLimitDays = lateDays(item.lateDays);
+    const websiteAgeDays = websiteActivity.timestamp !== null
+      ? Math.max(0, (now - websiteActivity.timestamp) / 86_400_000)
+      : websiteLimitDays;
+    const gameLimitHours = staffInactivityHours(accountSettings[name]?.lateHours);
+    const gameTracked = Boolean(
+      gameReport?.trackingReady === true && gameReport.minecraftNames?.[name],
+    );
+    const gameTimestamp = gameTracked
+      ? latestMinecraftActivityAt(gameReport?.members[name]?.minecraft, now)
+      : null;
+    const gameAgeHours = gameTimestamp !== null
+      ? Math.max(0, (now - gameTimestamp) / 3_600_000)
+      : gameLimitHours;
+    inactivityByName.set(name, {
+      websiteLimitDays,
+      websiteProgress: websiteAgeDays / websiteLimitDays,
+      gameTracked,
+      gameTimestamp,
+      gameLimitHours,
+      gameProgress: gameAgeHours / gameLimitHours,
+      overdue: gameTracked
+        && !away.has(name)
+        && !item.disabled
+        && isStaffInactiveOnWebsiteAndMinecraft(
+          websiteActivity.timestamp,
+          websiteLimitDays,
+          gameTimestamp,
+          gameLimitHours,
+          now,
+        ),
+    });
+  }
+  const late = people.filter(([name, item]) => {
+    if (item.disabled || away.has(name)) return false;
+    return inactivityByName.get(name)?.overdue === true;
   });
 
   async function sendInactivityReminder(targetUsername: string) {
@@ -955,12 +1055,20 @@ export function Roster({
     <div className="space-y-3">
       <h2 className="text-lg font-semibold">Team</h2>
       <p className="text-sm text-muted">
-        Standard sind 3 Tage, bis eine Karte rot wird. Abwesenheitszeit zählt nicht; nach der Rückkehr beginnt die Zählung neu.
-        {owner ? " Die Zahl stellst du pro Account ein." : ""}
+        Eine Karte wird nur rot, wenn sowohl im Staff-Center als auch in Minecraft länger keine Aktivität erfasst wurde.
+        Standard: 3 Tage ohne Website-Aktivität und 72 Stunden ohne aktive Spielzeit. Abwesenheitszeit zählt nicht.
+        {owner ? " Beide Schwellen stellst du pro Account ein." : ""}
       </p>
+      {owner && !gameReport ? (
+        <p className="rounded-md border border-line px-3 py-2 text-sm text-muted" role="status">
+          {gameActivityError
+            ? `Minecraft-Aktivität konnte nicht geprüft werden; es wird keine rote Inaktivitätsmarkierung vergeben. ${gameActivityError}`
+            : "Minecraft-Aktivität wird geprüft; bis dahin wird keine rote Inaktivitätsmarkierung vergeben."}
+        </p>
+      ) : null}
       {late.length ? (
         <p className="rounded-md border border-red-500 bg-red-950/40 px-3 py-2 text-sm text-red-200">
-          Nicht online und nicht abwesend: {late.map(([name]) => name).join(", ")}
+          Weder auf der Website noch in Minecraft aktiv und nicht abwesend: {late.map(([name]) => name).join(", ")}
         </p>
       ) : null}
       {owner ? (
@@ -999,25 +1107,27 @@ export function Roster({
               timeZone: "UTC",
             }).format(new Date(`${absenceUntil}T12:00:00.000Z`))
           : null;
-        const limit = lateDays(item.lateDays);
-        const days = activity.timestamp !== null ? (now - activity.timestamp) / 86_400_000 : limit;
-        const ratio = days / limit;
+        const inactivity = inactivityByName.get(name)!;
+        const limit = inactivity.websiteLimitDays;
+        const ratio = Math.min(inactivity.websiteProgress, inactivity.gameProgress);
         const tone = item.disabled
           ? "border-red-500 bg-red-950/40"
           : absent
             ? "border-sky-700"
-            : ratio < 0.34
-              ? "border-emerald-500"
-              : ratio < 0.67
-                ? "border-lime-600"
-                : ratio < 1
-                  ? "border-amber-500 bg-amber-950/30"
-                  : "border-red-600 bg-red-950/50";
+            : !inactivity.gameTracked
+              ? "border-zinc-700"
+              : ratio < 0.34
+                ? "border-emerald-500"
+                : ratio < 0.67
+                  ? "border-lime-600"
+                  : ratio < 1
+                    ? "border-amber-500 bg-amber-950/30"
+                    : "border-red-600 bg-red-950/50";
         const open = entries(tasks).filter(([, task]) => {
           if (task.status === "archived" || task.done) return false;
           return task.acceptedBy === name || task.assignee === name;
         });
-        const overdue = !absent && !item.disabled && isStaffInactive(activity.timestamp, limit, now);
+        const overdue = inactivity.overdue;
         const selfReminder = name.toLowerCase() === username.toLowerCase();
         return (
           <div key={name}>
@@ -1068,31 +1178,66 @@ export function Roster({
                 {typing ? " · schreibt" : ""}
               </p>
               {owner ? (
-                <label className="mt-2 flex items-center gap-2 text-xs text-muted">
-                  Rot nach
-                  <input
-                    className="field w-16 py-1"
-                    type="number"
-                    min={1}
-                    max={30}
-                    defaultValue={limit}
-                    key={`${name}-${limit}`}
-                    onBlur={(event) => {
-                      const next = lateDays(event.target.value);
-                      event.target.value = String(next);
-                      if (next === limit) return;
-                      void fbUpdate(`staffUsers/${name}`, { lateDays: next })
-                        .then(() => fbUpdate(`staffDirectory/${name}`, { lateDays: next }))
-                        .then(() => note("Abwesenheitsschwelle gespeichert"))
-                        .catch((error) =>
-                          note(error instanceof Error ? error.message : "Speichern fehlgeschlagen"),
-                        );
-                    }}
-                  />
-                  Tagen
-                </label>
+                <p className="mt-1 text-xs text-faint">
+                  Ingame-Aktivität: {inactivity.gameTracked
+                    ? inactivity.gameTimestamp !== null
+                      ? formatStaffLastSeenAge(inactivity.gameTimestamp, now)
+                      : "keine aktive Spielzeit erfasst"
+                    : "Tracking nicht zugeordnet"}
+                </p>
+              ) : null}
+              {owner ? (
+                <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-muted">
+                  <label className="flex items-center gap-2">
+                    Website rot nach
+                    <input
+                      className="field w-16 py-1"
+                      type="number"
+                      min={1}
+                      max={30}
+                      defaultValue={limit}
+                      key={`${name}-days-${limit}`}
+                      onBlur={(event) => {
+                        const next = lateDays(event.target.value);
+                        event.target.value = String(next);
+                        if (next === limit) return;
+                        void fbUpdate(`staffUsers/${name}`, { lateDays: next })
+                          .then(() => fbUpdate(`staffDirectory/${name}`, { lateDays: next }))
+                          .then(() => note("Website-Inaktivitätsschwelle gespeichert"))
+                          .catch((error) =>
+                            note(error instanceof Error ? error.message : "Speichern fehlgeschlagen"),
+                          );
+                      }}
+                    />
+                    Tagen
+                  </label>
+                  <label className="flex items-center gap-2">
+                    Ingame rot nach
+                    <input
+                      className="field w-20 py-1"
+                      type="number"
+                      min={1}
+                      max={720}
+                      defaultValue={inactivity.gameLimitHours}
+                      key={`${name}-hours-${inactivity.gameLimitHours}`}
+                      onBlur={(event) => {
+                        const next = staffInactivityHours(event.target.value);
+                        event.target.value = String(next);
+                        if (next === inactivity.gameLimitHours) return;
+                        void fbUpdate(`staffUsers/${name}`, { lateHours: next })
+                          .then(() => note("Minecraft-Inaktivitätsschwelle gespeichert"))
+                          .catch((error) =>
+                            note(error instanceof Error ? error.message : "Speichern fehlgeschlagen"),
+                          );
+                      }}
+                    />
+                    h
+                  </label>
+                </div>
               ) : (
-                <p className="mt-1 text-xs text-faint">Rot nach {limit} Tagen</p>
+                <p className="mt-1 text-xs text-faint">
+                  Rot erst nach {limit} Tagen ohne Website-Aktivität und {inactivity.gameLimitHours} h ohne Ingame-Aktivität
+                </p>
               )}
               {open.length ? (
                 <ul className="mt-2 space-y-1 text-muted">
