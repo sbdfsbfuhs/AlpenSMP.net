@@ -1,11 +1,13 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  formatMinecraftActivitySlot,
   formatStaffLastSeenAge,
   isStaffInactive,
   isStaffInactiveForHours,
   isStaffInactiveOnWebsiteAndMinecraft,
   latestMinecraftActivityAt,
+  latestMinecraftActivitySlot,
   staffAbsenceDaysRemaining,
   staffActivityBaselineAfterAbsences,
   staffInactivityHours,
@@ -73,6 +75,35 @@ test("Minecraft activity uses the end of the latest active hour bucket", () => {
     latestMinecraftActivityAt({ active: { daily: { "2026-12-03": 60 } } }, now),
     Date.UTC(2026, 11, 4),
   );
+});
+
+test("Minecraft last-seen display uses the latest Zurich hour bucket and labels its precision", () => {
+  const now = Date.parse("2026-12-03T09:30:00.000Z");
+  const slot = latestMinecraftActivitySlot({
+    hourly: {
+      "2026-12-02": { "23": { active: 10 } },
+      "2026-12-03": {
+        "09": { active: 2 },
+        "10": { active: 5 },
+        "11": { active: 20 },
+      },
+    },
+  }, now);
+
+  assert.deepEqual(slot, { date: "2026-12-03", hour: 10 });
+  assert.ok(slot);
+  assert.equal(formatMinecraftActivitySlot(slot, now), "Heute · ca. 10:00–11:00 Uhr");
+});
+
+test("Minecraft daily-only activity is shown without inventing an hour", () => {
+  const now = Date.parse("2026-12-03T09:30:00.000Z");
+  const slot = latestMinecraftActivitySlot({
+    active: { daily: { "2026-12-02": 60, "2026-12-04": 30 } },
+  }, now);
+
+  assert.deepEqual(slot, { date: "2026-12-02", hour: null });
+  assert.ok(slot);
+  assert.equal(formatMinecraftActivitySlot(slot, now), "02.12.2026 · nur Tageswert");
 });
 
 test("staff roster last-seen labels use Zurich calendar days and correct singular/plural", () => {

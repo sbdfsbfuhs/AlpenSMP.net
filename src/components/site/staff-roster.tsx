@@ -6,9 +6,11 @@ import { asRole, roleLabel, ROLES } from "@/lib/alpen/roles";
 import { requestStaffInactivityReminder } from "@/lib/alpen/staff-email";
 import {
   dateInZurich,
+  formatMinecraftActivitySlot,
   formatStaffLastSeenAge,
   isStaffInactiveOnWebsiteAndMinecraft,
   latestMinecraftActivityAt,
+  latestMinecraftActivitySlot,
   staffAbsenceDaysRemaining,
   staffActivityBaselineAfterAbsences,
   staffInactivityHours,
@@ -955,6 +957,7 @@ export function Roster({
     websiteProgress: number;
     gameTracked: boolean;
     gameTimestamp: number | null;
+    gameSlot: ReturnType<typeof latestMinecraftActivitySlot>;
     gameLimitHours: number;
     gameProgress: number;
     overdue: boolean;
@@ -973,8 +976,12 @@ export function Roster({
     const gameTracked = Boolean(
       gameReport?.trackingReady === true && gameReport.minecraftNames?.[name],
     );
+    const gameActivity = gameReport?.members[name]?.minecraft;
     const gameTimestamp = gameTracked
-      ? latestMinecraftActivityAt(gameReport?.members[name]?.minecraft, now)
+      ? latestMinecraftActivityAt(gameActivity, now)
+      : null;
+    const gameSlot = gameTracked
+      ? latestMinecraftActivitySlot(gameActivity, now)
       : null;
     const gameAgeHours = gameTimestamp !== null
       ? Math.max(0, (now - gameTimestamp) / 3_600_000)
@@ -984,6 +991,7 @@ export function Roster({
       websiteProgress: websiteAgeDays / websiteLimitDays,
       gameTracked,
       gameTimestamp,
+      gameSlot,
       gameLimitHours,
       gameProgress: gameAgeHours / gameLimitHours,
       overdue: gameTracked
@@ -1094,11 +1102,6 @@ export function Roster({
         const online = now - seen < 45_000;
         const typing = now - writing < 8_000;
         const absent = away.has(name);
-        const activity = staffActivityBaselineAfterAbsences(
-          seen,
-          absencePeriodsByName.get(name) ?? [],
-          now,
-        );
         const absenceUntil = activeAbsenceUntil.get(name);
         const absenceDaysRemaining = staffAbsenceDaysRemaining(absenceUntil, today);
         const absenceUntilLabel = absenceUntil && absenceDaysRemaining !== null
@@ -1166,28 +1169,37 @@ export function Roster({
                     }`
                   : online
                     ? " · online"
-                    : activity.timestamp !== null
-                      ? ` · ${
-                          activity.resumedAt !== null
-                            ? `seit Rückkehr ${formatStaffLastSeenAge(activity.timestamp, now)}`
-                            : formatStaffLastSeenAge(activity.timestamp, now)
-                        } · ${
-                          seen ? `zuletzt online ${formatWhen(seen)}` : "noch nie online"
-                        }`
-                      : " · noch nie online"}
+                    : " · offline"}
                 {typing ? " · schreibt" : ""}
               </p>
+              <dl className={`mt-3 grid gap-x-4 gap-y-3 border-t border-line pt-3${owner ? " sm:grid-cols-2" : ""}`}>
+                <div>
+                  <dt className="text-xs font-medium text-faint">Zuletzt auf der Website</dt>
+                  <dd className="mt-1 text-sm text-muted">
+                    {seen
+                      ? `${formatWhen(seen)} · ${formatStaffLastSeenAge(seen, now)}`
+                      : "Noch nie online"}
+                  </dd>
+                </div>
+                {owner ? (
+                  <div>
+                    <dt className="text-xs font-medium text-faint">Zuletzt in Minecraft</dt>
+                    <dd className="mt-1 text-sm text-muted">
+                      {!gameReport
+                        ? gameActivityError
+                          ? "Tracking nicht verfügbar"
+                          : "Aktivität wird geprüft…"
+                        : !inactivity.gameTracked
+                          ? "Tracking nicht zugeordnet"
+                          : inactivity.gameSlot
+                            ? formatMinecraftActivitySlot(inactivity.gameSlot, now)
+                            : "Keine aktive Spielzeit erfasst"}
+                    </dd>
+                  </div>
+                ) : null}
+              </dl>
               {owner ? (
-                <p className="mt-1 text-xs text-faint">
-                  Ingame-Aktivität: {inactivity.gameTracked
-                    ? inactivity.gameTimestamp !== null
-                      ? formatStaffLastSeenAge(inactivity.gameTimestamp, now)
-                      : "keine aktive Spielzeit erfasst"
-                    : "Tracking nicht zugeordnet"}
-                </p>
-              ) : null}
-              {owner ? (
-                <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-muted">
+                <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-line pt-3 text-xs text-muted">
                   <label className="flex items-center gap-2">
                     Website rot nach
                     <input
@@ -1235,7 +1247,7 @@ export function Roster({
                   </label>
                 </div>
               ) : (
-                <p className="mt-1 text-xs text-faint">
+                <p className="mt-3 border-t border-line pt-3 text-xs text-faint">
                   Rot erst nach {limit} Tagen ohne Website-Aktivität und {inactivity.gameLimitHours} h ohne Ingame-Aktivität
                 </p>
               )}

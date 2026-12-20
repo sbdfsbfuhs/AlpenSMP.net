@@ -75,6 +75,68 @@ export function latestMinecraftActivityAt(value: unknown, now: number) {
   return latest;
 }
 
+export type MinecraftActivitySlot = { date: string; hour: number | null };
+
+export function latestMinecraftActivitySlot(value: unknown, now: number): MinecraftActivitySlot | null {
+  if (!isRecord(value)) return null;
+  const hourly = isRecord(value.hourly) ? value.hourly : value;
+  const today = dateInZurich(now);
+  const currentHour = Number(new Intl.DateTimeFormat("en-US", {
+    timeZone: "Europe/Zurich",
+    hour: "2-digit",
+    hourCycle: "h23",
+  }).format(new Date(now)));
+  let latest: MinecraftActivitySlot | null = null;
+
+  for (const [date, hours] of Object.entries(hourly)) {
+    if (calendarDateTimestamp(date) === null || date > today || !isRecord(hours)) continue;
+    for (const [hour, bucket] of Object.entries(hours)) {
+      if (!/^(?:0|[1-9]|1\d|2[0-3])$/.test(hour) || !isRecord(bucket)) continue;
+      const hourNumber = Number(hour);
+      if (date === today && hourNumber > currentHour) continue;
+      if (typeof bucket.active !== "number" || !Number.isFinite(bucket.active) || bucket.active <= 0) continue;
+      if (
+        latest === null
+        || date > latest.date
+        || (date === latest.date && hourNumber > (latest.hour ?? -1))
+      ) {
+        latest = { date, hour: hourNumber };
+      }
+    }
+  }
+  if (latest) return latest;
+
+  const active = isRecord(value.active) ? value.active : null;
+  const daily = active && isRecord(active.daily) ? active.daily : null;
+  if (!daily) return null;
+  for (const [date, seconds] of Object.entries(daily)) {
+    if (
+      calendarDateTimestamp(date) === null
+      || date > today
+      || typeof seconds !== "number"
+      || !Number.isFinite(seconds)
+      || seconds <= 0
+    ) continue;
+    if (latest === null || date > latest.date) latest = { date, hour: null };
+  }
+  return latest;
+}
+
+export function formatMinecraftActivitySlot(slot: MinecraftActivitySlot, now: number) {
+  const dateLabel = slot.date === dateInZurich(now)
+    ? "Heute"
+    : new Intl.DateTimeFormat("de-CH", {
+        day: "2-digit",
+        month: "2-digit",
+        year: "numeric",
+        timeZone: "UTC",
+      }).format(new Date(`${slot.date}T12:00:00.000Z`));
+  if (slot.hour === null) return `${dateLabel} · nur Tageswert`;
+  const start = String(slot.hour).padStart(2, "0");
+  const end = String((slot.hour + 1) % 24).padStart(2, "0");
+  return `${dateLabel} · ca. ${start}:00–${end}:00 Uhr`;
+}
+
 export function dateInZurich(timestamp = Date.now()) {
   const parts = new Intl.DateTimeFormat("en-US", {
     timeZone: "Europe/Zurich",
