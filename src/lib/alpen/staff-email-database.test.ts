@@ -29,6 +29,19 @@ describe("staff setup Firebase database authentication", () => {
     assert.equal(request.headers.Authorization, "Bearer google-access-token");
   });
 
+  it("encodes a buildmanager absence query and keeps its Firebase ID token", () => {
+    const request = staffSetupDatabaseRequest(
+      "https://alpensmp-ad844-default-rtdb.firebaseio.com",
+      "absences",
+      { kind: "firebase-id-token", token: "firebase-id-token" },
+      { orderByChild: "by", equalTo: "builder" },
+    );
+
+    assert.equal(request.url.searchParams.get("orderBy"), '"by"');
+    assert.equal(request.url.searchParams.get("equalTo"), '"builder"');
+    assert.equal(request.url.searchParams.get("auth"), "firebase-id-token");
+  });
+
   it("retries with the alternate credential only after an authorization failure", async () => {
     const attempts: string[] = [];
     const result = await readStaffSetupRecordWithCredentialFallback(

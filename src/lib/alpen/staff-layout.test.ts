@@ -1,6 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { staffLayoutForView } from "./staff-layout.ts";
+import {
+  countStaffNotifications,
+  mergeStaffSeen,
+  normalizeStaffSeen,
+  sumStaffNotifications,
+} from "./staff-notifications.ts";
 
 test("role preview uses a complete role navigation instead of the owner's saved layout", () => {
   const layout = staffLayoutForView(
@@ -22,4 +28,68 @@ test("normal view keeps the saved personal navigation", () => {
   );
 
   assert.deepEqual(layout, { quickTabs: ["users"], moreTabs: ["absence", "help"] });
+});
+
+test("staff notification counts include unread updates and exclude resolved work", () => {
+  const counts = countStaffNotifications({
+    seen: { moderation: 100, absence: 100, help: 100, community: 100, tasks: 100 },
+    username: "helper",
+    role: "helper",
+    now: 1_000,
+    bans: {
+      new: { ts: 200 },
+      old: { ts: 90 },
+      archived: { ts: 300, archived: true },
+    },
+    warnings: {
+      active: { ts: 200, endsAt: 2_000 },
+      expired: { ts: 300, endsAt: 900 },
+    },
+    absences: { current: { ts: 200 } },
+    helpRequests: {
+      new: { ts: 200 },
+      archived: { ts: 300, archived: true },
+    },
+    communityReviews: {
+      pending: { ts: 200 },
+      approved: { ts: 300, status: "approved" },
+    },
+    communityImages: { pending: { ts: 200 } },
+    tasks: {
+      assigned: { ts: 200, assignee: "helper" },
+      forAll: { ts: 300, scope: "all" },
+      forOther: { ts: 300, assignee: "owner" },
+      completed: { ts: 400, done: true },
+    },
+  });
+
+  assert.deepEqual(counts, {
+    moderation: 2,
+    absence: 1,
+    help: 1,
+    community: 2,
+    tasks: 2,
+  });
+  assert.equal(sumStaffNotifications(["tasks", "help"], counts), 3);
+  assert.equal(sumStaffNotifications(["website", "settings"], counts), 0);
+});
+
+test("staff seen timestamps are validated and merged to the latest cross-device value", () => {
+  assert.deepEqual(
+    normalizeStaffSeen({
+      moderation: 100,
+      tasks: 200,
+      help: "invalid",
+      website: 300,
+      community: Number.POSITIVE_INFINITY,
+    }),
+    { moderation: 100, tasks: 200 },
+  );
+  assert.deepEqual(
+    mergeStaffSeen(
+      { moderation: 100, help: 300 },
+      { moderation: 200, community: 150 },
+    ),
+    { moderation: 200, help: 300, community: 150 },
+  );
 });

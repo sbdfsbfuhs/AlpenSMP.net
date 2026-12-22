@@ -81,6 +81,11 @@ before(async () => {
         builder: { lastSeen: 100 },
         buildertwo: { lastSeen: 110 },
       },
+      absences: {
+        "builder-leave": { by: "builder", from: "2026-12-20", until: "2026-12-22", reason: "Test" },
+        "buildertwo-leave": { by: "buildertwo", from: "2026-12-20", until: "2026-12-22", reason: "Test" },
+        "helper-leave": { by: "helper", from: "2026-12-20", until: "2026-12-22", reason: "Test" },
+      },
     });
   });
 });
@@ -268,6 +273,76 @@ test("only an active owner can maintain staff accounts and the sanitized directo
     set(ref(admin, "staffDirectory/helper"), { role: "admin", disabled: false, lateDays: 4 }),
   );
   await assertFails(remove(ref(admin, "staffDirectory/helper")));
+});
+
+test("staff read markers persist on the authenticated account and stay private", async () => {
+  const helper = db("helper-uid");
+  const readAt = 1_800_000_000_000;
+
+  await assertSucceeds(set(
+    ref(helper, "staffUsers/helper/teamCenterSeen/help"),
+    readAt,
+  ));
+  const ownState = await assertSucceeds(get(
+    ref(helper, "staffUsers/helper/teamCenterSeen"),
+  ));
+  assert.equal(ownState.child("help").val(), readAt);
+
+  await assertFails(get(ref(helper, "staffUsers/builder/teamCenterSeen")));
+  await assertFails(set(
+    ref(helper, "staffUsers/builder/teamCenterSeen/help"),
+    readAt,
+  ));
+});
+
+test("owners can read absences and buildmanagers can query only active builder absences", async () => {
+  const ownerAbsences = await assertSucceeds(get(ref(db("owner-uid"), "absences")));
+  assert.equal(ownerAbsences.child("helper-leave/by").val(), "helper");
+
+  await assertFails(get(ref(db("helper-uid"), "absences")));
+  await assertFails(get(ref(db("owner-uid", false), "absences")));
+  await assertFails(get(ref(db("owner-uid", true, "owner@staff.alpensmp.net"), "absences")));
+  await assertFails(get(ref(db("pending-uid"), "absences")));
+  await assertFails(get(ref(db("paused-owner-uid"), "absences")));
+  await assertFails(get(ref(db("expired-owner-uid"), "absences")));
+  await assertFails(get(ref(environment.unauthenticatedContext().database(), "absences")));
+  await assertFails(set(ref(db("owner-uid"), "absences/forged"), {
+    by: "owner",
+    from: "2026-12-20",
+    until: "2026-12-22",
+    reason: "Test",
+  }));
+
+  const manager = db("buildmanager-uid");
+  const builderAbsences = await assertSucceeds(get(query(
+    ref(manager, "absences"),
+    orderByChild("by"),
+    equalTo("builder"),
+  )));
+  assert.deepEqual(Object.keys(builderAbsences.val()).sort(), ["builder-leave"]);
+  await assertSucceeds(get(query(
+    ref(manager, "absences"),
+    orderByChild("by"),
+    equalTo("buildertwo"),
+  )));
+  await assertFails(get(ref(manager, "absences")));
+  await assertFails(get(ref(manager, "absences/builder-leave")));
+  await assertFails(get(query(
+    ref(manager, "absences"),
+    orderByChild("from"),
+    equalTo("builder"),
+  )));
+  await assertFails(get(query(
+    ref(manager, "absences"),
+    orderByChild("by"),
+    equalTo("helper"),
+  )));
+  await assertFails(set(ref(manager, "absences/forged"), {
+    by: "builder",
+    from: "2026-12-20",
+    until: "2026-12-22",
+    reason: "Test",
+  }));
 });
 
 test("buildmanager access is limited to queried Builder accounts and Builder management", async () => {

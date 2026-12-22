@@ -20,6 +20,7 @@ import {
   readStaffSetupRecordWithCredentialFallback,
   staffSetupDatabaseRequest,
   type StaffSetupDatabaseCredential,
+  type StaffSetupDatabaseQuery,
 } from "./staff-email-database.ts";
 import {
   renderStaffEmail,
@@ -495,9 +496,10 @@ async function readStaffSetupRecord(
   path: string,
   credential: StaffSetupDatabaseCredential,
   suppressPermissionLog = false,
+  query?: StaffSetupDatabaseQuery,
 ) {
   let response: Response;
-  const request = staffSetupDatabaseRequest(SITE.fb, path, credential);
+  const request = staffSetupDatabaseRequest(SITE.fb, path, credential, query);
   try {
     response = await fetch(request.url, {
       headers: request.headers,
@@ -734,13 +736,14 @@ export async function sendStaffInactivityReminder(input: {
     return serviceCredential;
   };
   let credential: StaffSetupDatabaseCredential = firebaseCredential;
-  const readRecord = async (path: string) => {
+  const readRecord = async (path: string, query?: StaffSetupDatabaseQuery) => {
     const result = await readStaffSetupRecordWithCredentialFallback(
       (candidate) =>
         readStaffSetupRecord(
           path,
           candidate,
           candidate.kind === "firebase-id-token",
+          query,
         ),
       credential,
       async () => credential.kind === "firebase-id-token" ? getServiceCredential() : firebaseCredential,
@@ -750,24 +753,26 @@ export async function sendStaffInactivityReminder(input: {
   };
   const actorLink = await readRecord(`staffByUid/${encodeURIComponent(actor.uid)}`);
   if (!isRecord(actorLink) || typeof actorLink.username !== "string") {
-    throw new Error("Nur ein aktiver Owner darf Inaktivitätserinnerungen senden.");
+    throw new Error("Nur ein aktiver Owner oder Buildmanager darf Inaktivitätserinnerungen senden.");
   }
   const actorUsername = actorLink.username.toLowerCase();
   const actorAccount = await readRecord(`staffUsers/${encodeURIComponent(actorUsername)}`);
+  const actorRole = isRecord(actorAccount) ? actorAccount.role : undefined;
   if (
     !/^[a-z0-9._-]{2,24}$/.test(actorUsername)
     || !isRecord(actorAccount)
     || actorAccount.uid !== actor.uid
-    || actorAccount.role !== "owner"
-    || actorLink.role !== "owner"
+    || (actorRole !== "owner" && actorRole !== "buildmanager")
+    || actorLink.role !== actorRole
     || actorAccount.disabled === true
     || actorLink.disabled === true
     || (
+      actorRole === "owner" &&
       actorAccount.ownerUntil != null
       && (!Number.isFinite(Number(actorAccount.ownerUntil)) || Number(actorAccount.ownerUntil) <= Date.now())
     )
   ) {
-    throw new Error("Nur ein aktiver Owner darf Inaktivitätserinnerungen senden.");
+    throw new Error("Nur ein aktiver Owner oder Buildmanager darf Inaktivitätserinnerungen senden.");
   }
   const selfRequested = actorUsername === username;
 
@@ -780,6 +785,13 @@ export async function sendStaffInactivityReminder(input: {
     || typeof targetAccount.email !== "string"
   ) {
     throw new Error("Das Teamkonto ist pausiert oder besitzt keine gültige persönliche E-Mail-Adresse.");
+  }
+  if (!canManageStaffEmailSetup({
+    actorRole,
+    actorAccountRole: actorRole,
+    targetRole: targetAccount.role,
+  })) {
+    throw new Error("Buildmanager dürfen Inaktivitätserinnerungen nur an Builder senden.");
   }
   const targetLink = await readRecord(`staffByUid/${encodeURIComponent(targetAccount.uid)}`);
   if (
@@ -804,7 +816,10 @@ export async function sendStaffInactivityReminder(input: {
   const lastSeen = isRecord(presence) ? presence.lastSeen : undefined;
   const thresholdDays = staffInactivityThreshold(directory.lateDays);
   const now = Date.now();
-  const absences = await readRecord("absences");
+  const absenceQuery = actorRole === "buildmanager"
+    ? { orderByChild: "by", equalTo: username }
+    : undefined;
+  const absences = await readRecord("absences", absenceQuery);
   const absencePeriods = isRecord(absences)
     ? Object.values(absences)
         .filter((absence) => isRecord(absence) && absence.by === username)

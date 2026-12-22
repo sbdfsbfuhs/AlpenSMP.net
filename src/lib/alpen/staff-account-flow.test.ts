@@ -110,6 +110,7 @@ describe("staff account email recovery", () => {
 
   it("requires a personal address for account recovery", () => {
     assert.equal(normalizeRecoveryEmail("  Owner@example.com "), "owner@example.com");
+    assert.throws(() => normalizeRecoveryEmail(""), /gültige E-Mail/);
     assert.throws(() => normalizeRecoveryEmail("owner@staff.alpensmp.net"), /persönliche E-Mail/);
   });
 

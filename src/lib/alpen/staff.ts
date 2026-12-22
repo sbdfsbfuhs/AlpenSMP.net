@@ -620,14 +620,12 @@ export async function createStaffAccount(input: {
   role: string;
   createdBy: string;
   actorRole: string;
-  inviteEmail?: string;
+  inviteEmail: string;
 }) {
   const name = staffName(input.username);
   const email = internalStaffEmail(name);
   const role = asRole(input.role);
-  const inviteEmail = input.inviteEmail
-    ? normalizeRecoveryEmail(input.inviteEmail)
-    : undefined;
+  const inviteEmail = normalizeRecoveryEmail(input.inviteEmail);
   if (input.actorRole !== "owner" && !(input.actorRole === "buildmanager" && role === "builder")) {
     throw new Error("Buildmanager dürfen nur Builder-Accounts anlegen.");
   }
@@ -683,14 +681,12 @@ export async function createStaffAccount(input: {
     }, builderDirectoryProfile);
     directoryWriteAttempted = true;
     await fbRemove(`staffGate/${name}`);
-    if (inviteEmail) {
-      await setupStaffEmail({
-        idToken: token,
-        username: name,
-        email: inviteEmail,
-        rollbackOnSendFailure: true,
-      });
-    }
+    await setupStaffEmail({
+      idToken: token,
+      username: name,
+      email: inviteEmail,
+      rollbackOnSendFailure: true,
+    });
     accountLinked = true;
   } catch (err) {
     if (keep) window.sessionStorage.setItem("alpen-fb-token", keep);
@@ -749,7 +745,7 @@ export async function createStaffAccount(input: {
     const detail = error instanceof Error ? error.message : "unbekannter Fehler";
     auditWarning = `Account ist angelegt, aber der Audit-Eintrag konnte nicht gespeichert werden: ${detail}`;
   }
-  return { setupCode, ...(auditWarning ? { auditWarning } : {}) };
+  return { ...(auditWarning ? { auditWarning } : {}) };
 }
 
 async function describeLogin(token: string) {

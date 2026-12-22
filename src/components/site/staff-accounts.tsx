@@ -87,7 +87,6 @@ export function Accounts({ note, actor }: { note: (text: string) => void; actor:
   const [inviteEmail, setInviteEmail] = useState("");
   const [role, setRole] = useState("helper");
   const [notifyStreamerLive, setNotifyStreamerLive] = useState(true);
-  const [setupCredential, setSetupCredential] = useState<{ username: string; role: string; code: string } | null>(null);
   const [formError, setFormError] = useState("");
   const [duplicateAuthName, setDuplicateAuthName] = useState(false);
   const [duplicateStaffName, setDuplicateStaffName] = useState(false);
@@ -171,7 +170,7 @@ export function Accounts({ note, actor }: { note: (text: string) => void; actor:
               <span className="mt-1 block text-sm text-muted">
                 {actor.role === "buildmanager"
                   ? "Du kannst Builder hinzufügen. Builder selbst können keine Teamkonten anlegen."
-                  : "Teamname und Rolle festlegen; optional direkt einen Passwort-Link per E-Mail senden."}
+                  : "Teamname und Rolle festlegen; der Passwort-Link wird an die persönliche E-Mail-Adresse gesendet."}
               </span>
             </summary>
             <form
@@ -181,10 +180,9 @@ export function Accounts({ note, actor }: { note: (text: string) => void; actor:
                 setFormError("");
                 setDuplicateAuthName(false);
                 setDuplicateStaffName(false);
-                setSetupCredential(null);
                 let normalizedInviteEmail = "";
                 try {
-                  if (inviteEmail.trim()) normalizedInviteEmail = normalizeRecoveryEmail(inviteEmail);
+                  normalizedInviteEmail = normalizeRecoveryEmail(inviteEmail);
                 } catch (err) {
                   setFormError(err instanceof Error ? err.message : "Bitte eine gültige persönliche E-Mail-Adresse eingeben.");
                   return;
@@ -195,11 +193,12 @@ export function Accounts({ note, actor }: { note: (text: string) => void; actor:
                   role: accountRole,
                   createdBy: actor.username,
                   actorRole: actor.role,
-                  inviteEmail: normalizedInviteEmail || undefined,
+                  inviteEmail: normalizedInviteEmail,
                 })
-                  .then(async ({ setupCode, auditWarning }) => {
+                  .then(async ({ auditWarning }) => {
                     const accountName = username.trim();
                     setUsername("");
+                    setInviteEmail("");
                     setFormError("");
                     let notifyWarning = "";
                     if (accountRole === "streamer") {
@@ -211,20 +210,10 @@ export function Accounts({ note, actor }: { note: (text: string) => void; actor:
                         notifyWarning = `Der Account wurde angelegt, aber der Live-Hinweis konnte nicht gespeichert werden: ${detail}`;
                       }
                     }
-                    if (normalizedInviteEmail) {
-                      setInviteEmail("");
-                      note([
-                        `Account angelegt. Passwort-Link an ${normalizedInviteEmail} gesendet.`,
-                        auditWarning,
-                        notifyWarning,
-                      ].filter(Boolean).join(" "));
-                      return;
-                    }
-                    setSetupCredential({ username: accountName, role: accountRole, code: setupCode });
                     note([
+                      `Account angelegt. Passwort-Link an ${normalizedInviteEmail} gesendet.`,
                       auditWarning,
                       notifyWarning,
-                      auditWarning || notifyWarning ? "" : "Account angelegt. Den Einrichtungscode bitte sicher direkt weitergeben.",
                     ].filter(Boolean).join(" "));
                   })
                   .catch((err) => {
@@ -232,26 +221,17 @@ export function Accounts({ note, actor }: { note: (text: string) => void; actor:
                     const staffNameExists = message === "Existiert schon";
                     setFormError(staffNameExists
                       ? "Der Teamname ist noch in der Staff-Datenbank vorhanden. Die E-Mail wurde dabei noch gar nicht versendet."
-                      : normalizedInviteEmail
-                        ? formatStaffAccountCreationError(message, "team")
-                        : message);
+                      : formatStaffAccountCreationError(message, "team"));
                     setDuplicateStaffName(staffNameExists);
                     setDuplicateAuthName(/bereits registriert/i.test(message));
                   });
               }}
             >
               <p className="text-sm text-muted">
-                Trage den Teamnamen ein. Wenn du eine persönliche E-Mail-Adresse angibst, erhält die Person direkt einen Link zum Einrichten ihres Passworts. Ohne E-Mail erhältst du stattdessen einen Startcode zur Weitergabe.
+                Für jedes neue Teamkonto ist eine persönliche E-Mail-Adresse erforderlich. Der Einrichtungslink wird direkt an diese Adresse gesendet.
               </p>
-              {setupCredential ? (
-                <SetupCodeNotice
-                  credential={setupCredential}
-                  onDismiss={() => setSetupCredential(null)}
-                  note={note}
-                />
-              ) : null}
               <label className="block text-sm font-medium">
-                E-Mail-Adresse des Teammitglieds (optional)
+                E-Mail-Adresse des Teammitglieds
                 <input
                   className="field mt-1"
                   type="email"
@@ -262,8 +242,9 @@ export function Accounts({ note, actor }: { note: (text: string) => void; actor:
                     setFormError("");
                   }}
                   autoComplete="email"
+                  required
                 />
-                <span className="mt-1 block text-xs text-muted">Der Passwort-Link wird direkt nach dem Anlegen gesendet. Leer lassen, um einen Startcode zu erhalten.</span>
+                <span className="mt-1 block text-xs text-muted">Der Passwort-Link wird direkt nach dem Anlegen an diese Adresse gesendet.</span>
               </label>
               <label className="block text-sm font-medium">
                 Teamname
@@ -452,48 +433,6 @@ export function EmailTemplateTestCard({ note }: { note: (text: string) => void }
         >
           {sendingEmailTest ? "Testmail wird gesendet…" : "Testmail an mich senden"}
         </button>
-      </div>
-    </section>
-  );
-}
-
-function SetupCodeNotice({
-  credential,
-  onDismiss,
-  note,
-}: {
-  credential: { username: string; role: string; code: string };
-  onDismiss: () => void;
-  note: (text: string) => void;
-}) {
-  const [copyError, setCopyError] = useState("");
-
-  async function copyCode() {
-    setCopyError("");
-    try {
-      await navigator.clipboard.writeText(credential.code);
-      note("Einrichtungscode kopiert. Bitte sicher direkt weitergeben.");
-    } catch {
-      setCopyError("Kopieren nicht möglich. Markiere den Code und kopiere ihn manuell.");
-    }
-  }
-
-  return (
-    <section className="space-y-3 rounded-xl border border-brand/40 bg-brand/5 p-4" aria-labelledby="setup-code-heading">
-      <div>
-        <h3 id="setup-code-heading" className="font-semibold">Einrichtungscode für {credential.username} ({credential.role})</h3>
-        <p className="mt-1 text-sm text-muted">
-          Dieser Code wird nicht per E-Mail versendet. Teile ihn sicher mit der Person: Sie meldet sich mit Teamname und Startcode an, bestätigt ihre persönliche E-Mail-Adresse und legt ihr Passwort fest. Danach ist der Code ungültig.
-        </p>
-      </div>
-      <label className="block text-sm font-medium">
-        Startcode (8 Zeichen)
-        <input className="field mt-1 font-mono" value={credential.code} readOnly autoComplete="off" onFocus={(event) => event.currentTarget.select()} />
-      </label>
-      {copyError ? <p className="text-sm text-ember" role="alert">{copyError}</p> : null}
-      <div className="flex flex-wrap gap-2">
-        <button className="btn-ghost" type="button" onClick={() => void copyCode()}>Code kopieren</button>
-        <button className="btn-ghost" type="button" onClick={onDismiss}>Code ausblenden</button>
       </div>
     </section>
   );

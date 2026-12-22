@@ -2,6 +2,11 @@ export type StaffSetupDatabaseCredential =
   | { kind: "firebase-id-token"; token: string }
   | { kind: "oauth-access-token"; token: string };
 
+export type StaffSetupDatabaseQuery = {
+  orderByChild: string;
+  equalTo: string;
+};
+
 export async function readStaffSetupRecordWithCredentialFallback<T>(
   readRecord: (credential: StaffSetupDatabaseCredential) => Promise<T>,
   primaryCredential: StaffSetupDatabaseCredential,
@@ -28,9 +33,14 @@ export function staffSetupDatabaseRequest(
   databaseUrl: string,
   path: string,
   credential: StaffSetupDatabaseCredential,
+  query?: StaffSetupDatabaseQuery,
 ) {
   const url = new URL(`${path}.json`, `${databaseUrl}/`);
   const headers: Record<string, string> = { Accept: "application/json" };
+  if (query) {
+    url.searchParams.set("orderBy", JSON.stringify(query.orderByChild));
+    url.searchParams.set("equalTo", JSON.stringify(query.equalTo));
+  }
   if (credential.kind === "firebase-id-token") {
     url.searchParams.set("auth", credential.token);
   } else {

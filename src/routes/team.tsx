@@ -10,6 +10,14 @@ import { can, roleLabel, ROLES, asRole, type Role } from "@/lib/alpen/roles";
 import { suggestMinecraftPlayers } from "@/lib/alpen/minecraft";
 import { moveStaffLayoutTab, normalizeStaffLayout, reorderStaffLayoutTab, staffLayoutForView, type StaffLayout } from "@/lib/alpen/staff-layout";
 import {
+  countStaffNotifications,
+  isStaffNotificationArea,
+  mergeStaffSeen,
+  normalizeStaffSeen,
+  sumStaffNotifications,
+  type StaffSeenState,
+} from "@/lib/alpen/staff-notifications";
+import {
   clearFirebaseAccessToken,
   currentLogin,
   ensureIdToken,
@@ -1262,6 +1270,7 @@ function Desk({
   const [minecraftBans, setMinecraftBans] = useState<MinecraftBan[]>([]);
   const banRows = useLive<ModItem>("bans", canReadMinecraft);
   const warnRows = useLive<ModItem>("warns", canReadMinecraft);
+  const taskRows = useLive<ModItem>("tasks", can(shown, "tasks") && can(real, "tasks"));
   const autoArchiveFailures = useRef(new Map<string, number>());
   useEffect(() => {
     if (!can(real, "moderation")) return;
@@ -1301,6 +1310,12 @@ function Desk({
     const saved = window.sessionStorage.getItem("alpen-team-tab");
     return (saved as Tab) || "moderation";
   });
+  const [optimisticSeen, setOptimisticSeen] = useState<StaffSeenState>(() =>
+    readSeen(user.username),
+  );
+  const seenPath = `staffUsers/${encodeURIComponent(user.username)}/teamCenterSeen`;
+  const syncedSeen = useLive<number>(seenPath, true, undefined, 5000);
+  const seen = mergeStaffSeen(normalizeStaffSeen(syncedSeen), optimisticSeen);
   const [chatOpen, setChatOpen] = useState(false);
   const safeTab = tabs.some((item) => item.id === tab) ? tab : orderedTabs[0]?.id;
   const activeTab = tabs.find((item) => item.id === safeTab);
@@ -1369,39 +1384,46 @@ function Desk({
   const canReadCommunity = can(shown, "community") && can(real, "community");
   const communityReviews = useLive<ModItem>("community_reviews", canReadCommunity);
   const communityImages = useLive<ModItem>("community_images", canReadCommunity);
-  const seen = readSeen(user.username);
-  const fresh = (rows: Record<string, ModItem>, since: number) =>
-    Object.values(rows).filter((item) => item && !item.archived && (item.ts || item.updatedAt || 0) > since).length;
-  const freshCommunity = (rows: Record<string, ModItem>, since: number) =>
-    Object.values(rows).filter(
-      (item) =>
-        item &&
-        !item.archived &&
-        (!item.status || item.status === "pending") &&
-        (item.ts || item.updatedAt || 0) > since,
-    ).length;
-  const badges: Partial<Record<Tab, number>> = {
-    moderation: safeTab === "moderation" ? 0 : fresh(banRows, seen.moderation || 0),
-    absence: safeTab === "absence" ? 0 : fresh(absenceRows, seen.absence || 0),
-    help: safeTab === "help" ? 0 : fresh(helpRows, seen.help || 0),
-    community:
-      safeTab === "community"
-        ? 0
-        : freshCommunity(communityReviews, seen.community || 0) +
-          freshCommunity(communityImages, seen.community || 0),
-  };
+  const notificationCounts = countStaffNotifications({
+    seen,
+    username: user.username,
+    role: shown,
+    now: Date.now(),
+    bans: banRows,
+    warnings: warnRows,
+    absences: absenceRows,
+    helpRequests: helpRows,
+    communityReviews,
+    communityImages,
+    tasks: taskRows,
+  });
+  const badges: Partial<Record<Tab, number>> = Object.fromEntries(
+    Object.entries(notificationCounts).map(([area, count]) => [
+      area,
+      safeTab === area ? 0 : count,
+    ]),
+  ) as Partial<Record<Tab, number>>;
+  const otherUnreadCount = sumStaffNotifications(
+    otherTabs.map((item) => item.id),
+    badges,
+  );
   useEffect(() => {
-    if (
-      safeTab !== "moderation" &&
-      safeTab !== "absence" &&
-      safeTab !== "help" &&
-      safeTab !== "community"
-    )
-      return;
-    const next = readSeen(user.username);
-    next[safeTab] = Date.now();
-    window.localStorage.setItem(seenKey(user.username), JSON.stringify(next));
-  }, [safeTab, user.username]);
+    if (previewing || !safeTab || !isStaffNotificationArea(safeTab)) return;
+    const timestamp = Date.now();
+    setOptimisticSeen((current) => ({ ...current, [safeTab]: timestamp }));
+    try {
+      window.localStorage.setItem(
+        seenKey(user.username),
+        JSON.stringify({ ...readSeen(user.username), [safeTab]: timestamp }),
+      );
+    } catch (error) {
+      console.warn("[Staff Center] Gesehene Bereiche konnten nicht lokal zwischengespeichert werden.", error);
+    }
+    void fbSet(`${seenPath}/${safeTab}`, timestamp).catch((error: unknown) => {
+      console.error("[Staff Center] SEEN-003: Gesehener Bereich konnte nicht gespeichert werden.", error);
+      note("Der Gesehen-Status konnte nicht mit deinem Teamkonto synchronisiert werden.");
+    });
+  }, [previewing, safeTab, seenPath, user.username, note]);
 
   useEffect(() => {
     const beat = (writing = false) => {
@@ -1595,7 +1617,12 @@ function Desk({
           </div>
           {otherTabs.length ? (
             <details className="staff-more">
-              <summary>Weitere Bereiche</summary>
+              <summary aria-label={otherUnreadCount > 0 ? `${otherUnreadCount} neue Hinweise in weiteren Bereichen` : undefined}>
+                Weitere Bereiche
+                {otherUnreadCount > 0 ? (
+                  <span className="staff-nav-badge" aria-hidden="true">{otherUnreadCount}</span>
+                ) : null}
+              </summary>
               <div className="staff-more-panel">
                 {otherGroups.map((group) => (
                   <section key={group} className="staff-more-group">
@@ -2102,13 +2129,10 @@ function seenKey(username: string) {
   return `alpen-seen:${username}`;
 }
 
-function readSeen(
-  username: string,
-): Partial<Record<"moderation" | "absence" | "help" | "community", number>> {
+function readSeen(username: string): StaffSeenState {
+  if (typeof window === "undefined") return {};
   try {
-    return JSON.parse(window.localStorage.getItem(seenKey(username)) || "{}") as Partial<
-      Record<"moderation" | "absence" | "help" | "community", number>
-    >;
+    return normalizeStaffSeen(JSON.parse(window.localStorage.getItem(seenKey(username)) || "{}"));
   } catch {
     return {};
   }

@@ -303,10 +303,16 @@ function StaffActivityStats({
   people,
   title = "Aktivität diese Woche",
   presence,
+  onSendInactivityReminder,
+  reminderSending,
+  remindersSent,
 }: {
   people: Array<{ username: string; label: string; role?: string }>;
   title?: string;
   presence?: Record<string, { lastSeen?: number }>;
+  onSendInactivityReminder?: (username: string) => void;
+  reminderSending?: string | null;
+  remindersSent?: Record<string, boolean>;
 }) {
   const [website, setWebsite] = useState<ActivityReport | null>(null);
   const [minecraft, setMinecraft] = useState<ActivityReport | null>(null);
@@ -778,6 +784,27 @@ function StaffActivityStats({
                       {durationLabel(totalActivity(game?.legacy))}
                     </p>
                   ) : null}
+                  {onSendInactivityReminder && role === "builder" ? (
+                    <div className="mt-3">
+                      <button
+                        className="btn-ghost"
+                        type="button"
+                        disabled={Boolean(reminderSending) || remindersSent?.[username] === true}
+                        onClick={() => onSendInactivityReminder(username)}
+                      >
+                        {reminderSending === username
+                          ? "Erinnerung wird geprüft…"
+                          : remindersSent?.[username]
+                            ? "Erinnerung gesendet"
+                            : "Inaktivität prüfen & erinnern"}
+                      </button>
+                      {remindersSent?.[username] ? (
+                        <p className="mt-1 text-xs text-muted" role="status">
+                          An die hinterlegte persönliche E-Mail-Adresse gesendet.
+                        </p>
+                      ) : null}
+                    </div>
+                  ) : null}
                   <details className="mt-3 rounded-lg border border-white/10 px-3 py-2">
                     <summary className="cursor-pointer text-sm font-medium">
                       Tagesverlauf · letzte 7 Tage
@@ -1054,7 +1081,13 @@ export function Roster({
       <div className="space-y-3">
         <h2 className="text-lg font-semibold">Builder-Team</h2>
         <p className="text-sm text-muted">Aktivität deiner Builder und deines eigenen Kontos. Sortiert nach Rolle.</p>
-        <StaffActivityStats people={activityPeople} title="Aktivität deiner Builder" />
+        <StaffActivityStats
+          people={activityPeople}
+          title="Aktivität deiner Builder"
+          onSendInactivityReminder={sendInactivityReminder}
+          reminderSending={reminderSending}
+          remindersSent={remindersSent}
+        />
       </div>
     );
   }
