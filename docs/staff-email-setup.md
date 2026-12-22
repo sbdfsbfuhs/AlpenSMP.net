@@ -1,6 +1,6 @@
 # Staff-E-Mail-Versand einrichten
 
-Der Staff-Login verschickt Bestätigungs-, Passwort-Reset- und manuell ausgelöste Inaktivitätserinnerungen über Resend. Firebase Identity Platform erzeugt die einmaligen Aktionslinks für Bestätigung und Passwort; private Schlüssel und der Resend-API-Key bleiben ausschließlich auf dem Server.
+Der Staff-Login verschickt Bestätigungs- und Passwort-Reset-E-Mails über Resend. Firebase Identity Platform erzeugt die einmaligen Aktionslinks für Bestätigung und Passwort; private Schlüssel und der Resend-API-Key bleiben ausschließlich auf dem Server.
 
 ## 1. Absenderdomain in Resend verifizieren
 
@@ -54,9 +54,9 @@ Einladungen zur erstmaligen Einrichtung verwenden eine separate Willkommensmail 
 
 ## Inaktivitätserinnerungen
 
-Ein Owner kann auf der eigenen Teamkarte jederzeit den eigenen Aktivitätsstatus per E-Mail anfordern. Für andere Teammitglieder bleibt die manuelle Erinnerung auf überfällige, nicht abwesende Konten beschränkt. Der Server prüft vor dem Versand die Owner-Berechtigung, die Verknüpfung des Kontos und die aktuelle Aktivität. Pausierte Konten erhalten keine Erinnerung. Die Mail geht an die persönliche E-Mail-Adresse des Staff-Kontos und wird serverseitig gegen zu häufige Anfragen begrenzt.
+Owner können jederzeit den eigenen Aktivitätsstatus per E-Mail anfordern. Für andere Teammitglieder können Owner und Buildmanager (nur für Builder) manuelle Erinnerungen an überfällige, nicht abwesende Konten senden. Der Server prüft Berechtigung, Kontoverknüpfung, Aktivität und Abwesenheit erneut; pausierte Konten erhalten keine Erinnerung. Der Versand geht an die persönliche E-Mail-Adresse und ist serverseitig begrenzt.
 
-Die Nachricht nennt die erfasste Inaktivitätsdauer und weist darauf hin, dass Staff-Center-Aktivität nicht beweist, ob Aufgaben erledigt wurden. Es wird keine automatische Erinnerung versendet.
+Die Nachricht nennt die erfasste Inaktivitätsdauer und weist darauf hin, dass Staff-Center-Aktivität nicht beweist, ob Aufgaben erledigt wurden. Es werden keine automatischen Erinnerungen versendet.
 
 ## Neue Teamkonten einrichten
 

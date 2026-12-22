@@ -647,7 +647,8 @@ async function isAwaitingFirstPasswordSetup(uid: string, idToken: string) {
           candidate.kind === "firebase-id-token",
         ),
       credential,
-      async () => credential.kind === "firebase-id-token" ? getServiceCredential() : firebaseCredential,
+      async () =>
+        credential.kind === "firebase-id-token" ? getServiceCredential() : firebaseCredential,
     );
     credential = result.credential;
     return result.record;
@@ -746,7 +747,8 @@ export async function sendStaffInactivityReminder(input: {
           query,
         ),
       credential,
-      async () => credential.kind === "firebase-id-token" ? getServiceCredential() : firebaseCredential,
+      async () =>
+        credential.kind === "firebase-id-token" ? getServiceCredential() : firebaseCredential,
     );
     credential = result.credential;
     return result.record;

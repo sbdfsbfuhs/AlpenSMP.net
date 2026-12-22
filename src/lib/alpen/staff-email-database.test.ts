@@ -42,7 +42,7 @@ describe("staff setup Firebase database authentication", () => {
     assert.equal(request.url.searchParams.get("auth"), "firebase-id-token");
   });
 
-  it("retries with the alternate credential only after an authorization failure", async () => {
+  it("falls back to the alternate credential only for Firebase authorization failures", async () => {
     const attempts: string[] = [];
     const result = await readStaffSetupRecordWithCredentialFallback(
       async (credential) => {
@@ -64,7 +64,7 @@ describe("staff setup Firebase database authentication", () => {
     });
   });
 
-  it("uses the service credential when an unverified user's Firebase token is denied", async () => {
+  it("falls back from a Firebase ID token to OAuth for restricted setup records", async () => {
     const attempts: string[] = [];
     const result = await readStaffSetupRecordWithCredentialFallback(
       async (credential) => {
@@ -86,7 +86,7 @@ describe("staff setup Firebase database authentication", () => {
     });
   });
 
-  it("does not retry transient database failures", async () => {
+  it("does not retry database reads for non-authorization errors", async () => {
     const fallback = () => {
       throw new Error("Fallback must not be used");
     };
