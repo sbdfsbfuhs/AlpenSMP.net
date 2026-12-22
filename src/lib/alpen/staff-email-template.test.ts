@@ -39,9 +39,9 @@ test("staff email templates include a matching subject, call to action, and text
     email: "owner@example.com",
     inactivity: {
       memberName: "Owner",
-      inactiveDays: 0,
+      inactiveDays: 5,
       thresholdDays: 3,
-      lastSeenLabel: "16. Dez. 2026, 19:00",
+      lastSeenLabel: "18. Okt. 2026, 12:30",
       absenceResetDate: null,
       selfRequested: true,
     },
@@ -56,29 +56,35 @@ test("staff email templates include a matching subject, call to action, and text
   assert.match(reset.html, /Neues Passwort festlegen/);
   assert.match(reset.text, /Neues Passwort festlegen/);
   assert.match(invitation.subject, /Willkommen im AlpenSMP-Team/);
-  assert.match(invitation.html, /Willkommen im Team/);
+  assert.match(invitation.html, /Richte deinen Staff-Zugang ein/);
   assert.match(invitation.html, /Passwort festlegen/);
   assert.match(
     invitation.html,
     /href="https:\/\/alpensmp\.net\/team#passwort-vergessen\?email=member%40example\.com"/,
   );
-  assert.match(invitation.html, /Neuen Passwort-Link anfordern/);
-  assert.match(invitation.text, /Dein AlpenSMP-Teamkonto ist bereit/);
+  assert.match(invitation.html, /Neuen Einrichtungslink anfordern/);
+  assert.match(invitation.text, /Dein Teamkonto ist angelegt/);
   assert.match(invitation.text, /alpensmp\.net\/team/);
   assert.match(invitation.text, /Deine E-Mail-Adresse ist dort bereits eingetragen/);
   assert.doesNotMatch(invitation.html, /href="https:\/\/alpensmp\.net\/team\?email=/);
   assert.doesNotMatch(reset.html, /Neuen Passwort-Link anfordern/);
   assert.match(inactivityReminder.subject, /Aktivität im Staff-Center/);
   assert.match(inactivityReminder.text, /Hallo Alex,/);
-  assert.match(inactivityReminder.text, /seit 5 Tagen keine Aktivität/);
-  assert.match(inactivityReminder.text, /Erinnerungsschwelle beträgt 3 Tage/);
+  assert.match(inactivityReminder.text, /seit 5 Tagen keine Aktivität erfasst/);
+  assert.match(inactivityReminder.text, /Erinnerungsschwelle liegt bei 3 Tagen/);
   assert.match(inactivityReminder.text, /18\. Okt\. 2026/);
   assert.match(inactivityReminder.text, /sagt nicht aus, ob Aufgaben erledigt wurden/);
   assert.match(inactivityReminder.html, /href="https:\/\/alpensmp\.net\/team"/);
-  assert.match(selfActivityStatus.subject, /Dein Aktivitätsstatus/);
-  assert.match(selfActivityStatus.text, /Deine letzte erfasste Aktivität im Staff-Center war am 16\. Dez\. 2026/);
-  assert.match(selfActivityStatus.text, /selbst angefordert/);
-  assert.doesNotMatch(selfActivityStatus.text, /Schwelle .* ist erreicht/);
+  assert.equal(selfActivityStatus.subject, inactivityReminder.subject);
+  assert.equal(
+    selfActivityStatus.text.replace("Hallo Owner,", "Hallo Alex,"),
+    inactivityReminder.text,
+  );
+  assert.equal(
+    selfActivityStatus.html.replace("Hallo Owner,", "Hallo Alex,"),
+    inactivityReminder.html,
+  );
+  assert.doesNotMatch(selfActivityStatus.text, /selbst angefordert/);
   const returnedActivityReminder = renderStaffEmail({
     kind: "staff-inactivity",
     actionUrl: "https://alpensmp.net/team",
@@ -92,8 +98,8 @@ test("staff email templates include a matching subject, call to action, and text
       selfRequested: false,
     },
   });
-  assert.match(returnedActivityReminder.text, /Seit der Rückkehr am 16\. Dez\. 2026 wurde seit 4 Tagen/);
-  assert.match(returnedActivityReminder.text, /Der letzte erfasste Besuch war am 10\. Dez\. 2026/);
+  assert.match(returnedActivityReminder.text, /Seit deiner Rückkehr am 16\. Dez\. 2026 sind 4 Tage vergangen/);
+  assert.match(returnedActivityReminder.text, /ohne dass ein neuer Besuch im Staff-Center erfasst wurde/);
   for (const email of [verification, reset, invitation, inactivityReminder]) {
     assert.match(email.html, /href="https:\/\/alpensmp\.net\/impressum"/);
     assert.match(email.html, /href="https:\/\/alpensmp\.net\/datenschutz"/);
@@ -174,8 +180,8 @@ test("staff email test mode is clearly marked and does not change the normal tem
   });
 
   assert.equal(preview.subject, `[TEST] ${normal.subject}`);
-  assert.match(preview.text, /TESTMAIL: Vorschau ohne gültige Passwort- oder Bestätigungslinks/);
-  assert.match(preview.html, /TESTMAIL · Vorschau/);
+  assert.match(preview.text, /TESTMAIL: Diese Vorschau löst keine Kontoänderung aus/);
+  assert.match(preview.html, /TESTVORSCHAU · Diese Nachricht ändert keine Kontodaten/);
   assert.doesNotMatch(normal.text, /TESTMAIL/);
   assert.doesNotMatch(normal.html, /TESTMAIL/);
 });

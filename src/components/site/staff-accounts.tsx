@@ -408,7 +408,7 @@ export function EmailTemplateTestCard({ note }: { note: (text: string) => void }
       <div>
         <h2 id="email-template-test-heading" className="text-lg font-semibold">E-Mail-Vorlage testen</h2>
         <p className="mt-1 text-sm text-muted">
-          Sendet eine markierte Vorschau an deine angemeldete persönliche Konto-E-Mail. Die Testlinks lösen keine Passwortänderung oder Bestätigung aus.
+          Du erhältst die Empfängeransicht an deine persönliche Konto-E-Mail. Beispielnamen und Testhinweis bleiben sichtbar; die Vorschau ändert keine Kontodaten.
         </p>
       </div>
       <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto]">
