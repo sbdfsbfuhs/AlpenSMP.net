@@ -142,7 +142,9 @@ function Queue({
               {item.name} {item.rating ? `· ${item.rating}/5` : ""}
               <Neu ts={item.ts} updatedAt={item.updatedAt} />
             </p>
-            <p className="mt-1 text-sm text-muted">{shots ? item.caption : item.text}</p>
+            <p className="mt-1 max-w-full whitespace-pre-wrap break-words text-sm leading-relaxed text-muted">
+              {shots ? item.caption : item.text}
+            </p>
             {item.imageUrl ? (
               <img
                 src={item.imageUrl}
