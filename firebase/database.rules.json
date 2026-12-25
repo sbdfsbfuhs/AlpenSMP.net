@@ -201,7 +201,7 @@
       ".write": false
     },
     "banGuide": {
-      ".read": false,
+      ".read": "auth != null && auth.token.email_verified == true && !auth.token.email.matches(/.*@staff\\.alpensmp\\.net$/) && root.child('staffByUid').child(auth.uid).child('role').val() == 'helper' && root.child('staffByUid').child(auth.uid).child('disabled').val() != true && root.child('staffUsers').child(root.child('staffByUid').child(auth.uid).child('username').val()).child('uid').val() == auth.uid && root.child('staffUsers').child(root.child('staffByUid').child(auth.uid).child('username').val()).child('role').val() == 'helper' && root.child('staffUsers').child(root.child('staffByUid').child(auth.uid).child('username').val()).child('disabled').val() != true && root.child('staffUsers').child(root.child('staffByUid').child(auth.uid).child('username').val()).child('activityConsent').child('version').val() == 'staff-activity-v3'",
       ".write": false
     },
     "rulesStaff": {

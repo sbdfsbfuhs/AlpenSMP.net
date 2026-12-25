@@ -57,6 +57,9 @@ before(async () => {
         expiredowner: { uid: "expired-owner-uid", role: "owner", disabled: false, ownerUntil: 1, email: "expired-owner@example.test" },
       },
       minecraftKnownPlayers: { TestPlayer: true },
+      banGuide: {
+        theft: { offense: "Diebstahl", duration: "1 Tag" },
+      },
       staffDirectory: {
         owner: { role: "owner", disabled: false, lateDays: 3 },
         admin: { role: "admin", disabled: false, lateDays: 3 },
@@ -128,6 +131,23 @@ test("unverified accounts cannot access staff data", async () => {
   const internalEmail = db("helper-uid", true, "helper@staff.alpensmp.net");
   await assertFails(get(ref(internalEmail, "staffUsers/helper")));
   await assertFails(get(ref(internalEmail, "tickets")));
+});
+
+test("only active helpers with current consent can directly read the ban guide", async () => {
+  const helper = db("helper-uid");
+  const guide = await assertSucceeds(get(ref(helper, "banGuide")));
+  assert.deepEqual(guide.val(), {
+    theft: { offense: "Diebstahl", duration: "1 Tag" },
+  });
+  await assertFails(set(ref(helper, "banGuide/theft"), {
+    offense: "Anderer Eintrag",
+    duration: "1 Tag",
+  }));
+
+  for (const uid of ["owner-uid", "admin-uid", "builder-uid", "buildmanager-uid", "streamer-uid", "pending-uid", "paused-helper-uid"]) {
+    await assertFails(get(ref(db(uid), "banGuide")));
+  }
+  await assertFails(get(ref(environment.unauthenticatedContext().database(), "banGuide")));
 });
 
 test("staff can update only their own mapped email to their verified auth email", async () => {

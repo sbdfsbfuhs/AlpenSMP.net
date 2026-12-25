@@ -113,6 +113,19 @@ async function firebaseGet(path: string) {
 export async function loadPath(path: string) {
   if (isMoved(path)) {
     const moved = await relayDetail(path, "GET");
+    const emptyBanGuide = path === "banGuide"
+      && moved.ok
+      && (!moved.data || (typeof moved.data === "object" && Object.keys(moved.data).length === 0));
+    if (path === "banGuide" && (moved.status === 403 || moved.status === 404 || emptyBanGuide)) {
+      try {
+        return await firebaseGet(path);
+      } catch (error) {
+        if (error instanceof Error && (error.message === "401" || error.message === "403")) {
+          throw new SecurityDenied("keine Berechtigung");
+        }
+        throw new SecurityDown("nicht erreichbar");
+      }
+    }
     if (moved.ok) return moved.data;
     if (moved.status === 404) return null;
     if (moved.status === 401 || moved.status === 403) throw new SecurityDenied("keine Berechtigung");
