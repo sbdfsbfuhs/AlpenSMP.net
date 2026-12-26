@@ -1,4 +1,4 @@
-import { Download, Keyboard, Mic, Package, Play, Search } from "lucide-react";
+import { Download, Keyboard, Mic, Mountain, Package, Play, Search } from "lucide-react";
 import { MOD_CATEGORIES, MOD_FORBIDDEN, MODRINTH_STEPS, VOICE_EXAMPLE } from "@/lib/alpen/content";
 import { SITE } from "@/lib/alpen/site";
 import { DiscordLink } from "@/components/site/shell";
@@ -76,6 +76,27 @@ export function ModsGuide() {
             );
           })}
         </ol>
+      </section>
+
+      <section className="card card-still p-5 sm:p-6" aria-labelledby="voxy-title">
+        <div className="flex items-center gap-3">
+          <span className="grid size-11 shrink-0 place-items-center rounded-md bg-brand/15 text-brand" aria-hidden="true">
+            <Mountain className="size-5" />
+          </span>
+          <div>
+            <p className="kicker">Fernrendern · nur Java</p>
+            <h3 id="voxy-title" className="text-2xl font-semibold">Voxy für mehr Sicht in die Ferne</h3>
+          </div>
+        </div>
+        <p className="mt-4 max-w-2xl text-muted">
+          Installiere beide Mods in dasselbe Fabric-Profil für Minecraft {SITE.version}: Voxy rendert Landschaften in
+          der Ferne, LOD Server Support empfängt die LoDs. Wenn AlpenSMP diese Daten bereitstellt, kannst du damit auch
+          bereits generierte Bereiche sehen, in denen du selbst noch nicht warst. Voxy benötigt OpenGL 4.6.
+        </p>
+        <div className="mt-5 flex flex-wrap gap-3">
+          <ModrinthLink href="https://modrinth.com/mod/voxy">Voxy für Fabric herunterladen</ModrinthLink>
+          <ModrinthLink href="https://modrinth.com/plugin/lod-server-support">LOD Server Support herunterladen</ModrinthLink>
+        </div>
       </section>
 
       <section className="card card-still border border-amber-500/30 p-5 sm:p-6" aria-labelledby="horizon-title">
