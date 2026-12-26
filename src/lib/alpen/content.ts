@@ -192,7 +192,7 @@ export const FEATURES: Feature[] = [
     id: "voice",
     category: "Gemeinsam spielen",
     title: "Simple Voice Chat",
-    summary: "Sprich mit Spielern in deiner Nähe – wenn du möchtest.",
+    summary: "Optionaler Nähe-Voice-Chat für Java-Spieler.",
     body: [
       "Mit dem passenden Client-Mod kannst du direkt im Spiel mit Menschen in deiner Nähe sprechen.",
       "Der Voice Chat ist optional. Du kannst auch ohne Mod ganz normal auf den Server kommen. Eine Installationshilfe findest du im Guide.",
@@ -272,7 +272,14 @@ export const FEATURES: Feature[] = [
   },
 ];
 
-export type PlayerCommand = { cmd: string; text: string; href?: string; hrefLabel?: string };
+export type PlayerCommand = {
+  cmd: string;
+  text: string;
+  bedrockCmd?: string;
+  bedrockUnavailable?: boolean;
+  href?: string;
+  hrefLabel?: string;
+};
 
 export type CommandGroup = {
   id: string;
@@ -292,7 +299,11 @@ export const COMMAND_GROUPS: CommandGroup[] = [
       { cmd: "/abandonallclaims", text: "Löscht alle deine Claims." },
       { cmd: "/trust Spieler", text: "Darf in deinem Claim bauen." },
       { cmd: "/containertrust Spieler", text: "Darf Kisten, Türen, Knöpfe und Tiere benutzen." },
-      { cmd: "/accesstrust Spieler", text: "Darf Knöpfe, Hebel und Betten benutzen." },
+      {
+        cmd: "/accesstrust Spieler",
+        bedrockCmd: "/accesstrust .Spieler",
+        text: "Darf Knöpfe, Hebel und Betten benutzen.",
+      },
       { cmd: "/permissiontrust Spieler", text: "Darf Rechte weitergeben." },
       { cmd: "/untrust Spieler", text: "Nimmt die Rechte in diesem Claim weg." },
       { cmd: "/untrust all", text: "Nimmt jemandem die Rechte in allen deinen Claims weg." },
@@ -308,7 +319,11 @@ export const COMMAND_GROUPS: CommandGroup[] = [
     title: "Homes",
     note: "Höchstens 5 Homes.",
     rows: [
-      { cmd: "/sethome Name", text: "Speichert ein Home an deiner Position." },
+      {
+        cmd: "/sethome Name",
+        bedrockCmd: "/sethome:sethome Name",
+        text: "Speichert ein Home an deiner Position.",
+      },
       { cmd: "/home Name", text: "Teleportiert dich zu diesem Home." },
       { cmd: "/delhome Name", text: "Löscht dieses Home." },
     ],
@@ -373,12 +388,21 @@ export const COMMAND_GROUPS: CommandGroup[] = [
   },
   {
     id: "voice",
-    title: "Voice",
+    title: "Voice · nur Java",
+    note: "Simple Voice Chat benötigt den Java-Client-Mod und ist auf Bedrock nicht verfügbar.",
     rows: [
-      { cmd: "/voicechat invite Spieler", text: "Lädt jemanden in deine Voice-Gruppe." },
-      { cmd: "/voicechat join Name", text: "Tritt einer Gruppe bei." },
-      { cmd: "/voicechat leave", text: "Verlässt die Gruppe." },
-      { cmd: "/voicechat help", text: "Listet die Voice-Befehle." },
+      {
+        cmd: "/voicechat invite Spieler",
+        bedrockUnavailable: true,
+        text: "Lädt jemanden in deine Voice-Gruppe.",
+      },
+      { cmd: "/voicechat join Name", bedrockUnavailable: true, text: "Tritt einer Gruppe bei." },
+      { cmd: "/voicechat leave", bedrockUnavailable: true, text: "Verlässt die Gruppe." },
+      {
+        cmd: "/voicechat help",
+        bedrockUnavailable: true,
+        text: "Listet die Voice-Befehle.",
+      },
     ],
   },
   {
@@ -400,9 +424,8 @@ export const COMMANDS: PlayerCommand[] = COMMAND_GROUPS.flatMap((group) => group
 
 export const BEDROCK_COMMANDS: PlayerCommand[] = COMMANDS.map((row) => ({
   ...row,
-  cmd: row.cmd.replaceAll("Spieler", ".Spieler"),
-  text: row.text,
-}));
+  cmd: row.bedrockCmd ?? row.cmd.replaceAll("Spieler", ".Spieler"),
+})).filter((row) => !row.bedrockUnavailable);
 
 export const TEAM_COMMANDS = COMMAND_GROUPS.find((group) => group.id === "teams")?.rows ?? [];
 
@@ -455,11 +478,11 @@ export const FAQ = [
   },
   {
     q: "Gibt es Simple Voice Chat?",
-    a: "Ja. Simple Voice Chat ist auf dem Server aktiv. Für Java installierst du den Client-Mod (z. B. über Modrinth). Ohne Mod kannst du trotzdem normal spielen.",
+    a: "Ja, aber nur für Java-Spieler mit dem passenden Client-Mod. Simple Voice Chat funktioniert nicht mit Bedrock. Ohne Mod kannst du trotzdem normal spielen.",
   },
   {
     q: "Gibt es /home, /tpa und /back?",
-    a: "Ja. Java und Bedrock nutzen dieselben Befehle. Java öffnet den Chat mit T. Bedrock mit der Chat-Taste, und Namen beginnen mit einem Punkt, also /tpa .Spieler. Die gruppierten Befehle stehen im Guide.",
+    a: "Ja. Manche Eingaben unterscheiden sich je nach Edition: Bei Bedrock beginnt ein Spielername oft mit einem Punkt, zum Beispiel /tpa .Spieler. Einzelne Plugin-Befehle haben dort auch einen anderen Namen, zum Beispiel /sethome:sethome Name. Im Guide stehen die passenden Befehle getrennt.",
   },
   {
     q: "Was passiert, wenn ich sterbe?",
@@ -643,12 +666,12 @@ export const GUIDE: GuideChapter[] = [
   {
     id: "alpen-voice",
     track: "alpen",
-    title: "Voice Chat",
-    description: "Sprich mit Spielern in deiner Nähe – wenn du möchtest.",
+    title: "Voice Chat · Java",
+    description: "Optionaler Voice Chat für Java-Spieler.",
     keywords: "voice modrinth mikro",
     blocks: [
-      "Simple Voice Chat ist optional. Auch ohne Mod kannst du ganz normal mitspielen.",
-      `Für Java brauchst du den Client-Mod passend zu Minecraft ${SITE.version}. Die Anleitung findest du unter „Mods & Voice“.`,
+      "Simple Voice Chat funktioniert nur mit Minecraft Java und ist optional. Bedrock unterstützt den Mod nicht.",
+      `Für Java brauchst du den Client-Mod passend zu Minecraft ${SITE.version}. Die Anleitung findest du unter „Mods & Voice“. Ohne Mod kannst du normal mitspielen.`,
     ],
   },
   {
@@ -667,12 +690,12 @@ export const GUIDE: GuideChapter[] = [
     id: "alpen-commands",
     track: "alpen",
     title: "Wichtige Befehle",
-    description: "Java und Bedrock, jeweils zum Kopieren.",
+    description: "Java und Bedrock mit den jeweils passenden Eingaben.",
     keywords: "spawn home tpa back rtp msg admin java bedrock team prefix",
     blocks: [
       "Öffne oben den Bereich „Spieler-Befehle“. Dort kannst du Befehle nach Name oder Thema suchen und direkt kopieren.",
       "Claimen: goldene Schaufel, Rechtsklick, andere Ecke, nochmal Rechtsklick.",
-      "Bedrock: dieselben Befehle, Chat-Taste, Namen mit Punkt.",
+      "Bedrock: Chat-Taste. Spielernamen beginnen oft mit einem Punkt; manche Plugin-Befehle haben eine andere Schreibweise. Im Guide stehen beide Varianten.",
     ],
   },
 ];

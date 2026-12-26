@@ -218,10 +218,10 @@ export function answerQuestion(raw: string): string {
     return "GriefPrevention schützt deine Builds. Pro 1 Stunde Online-Zeit: +1000 Claim-Blöcke. Freunde kannst du einladen, Fremde können im Claim nicht abbauen oder platzieren.";
   }
   if (/voice|mikro|sprechen|proximity/.test(q)) {
-    return "Simple Voice Chat ist aktiv und nähe-basiert. Für Java brauchst du den Client-Mod (Modrinth), passend zu deiner Minecraft-Version. Ohne Mod kannst du trotzdem joinen.";
+    return "Simple Voice Chat ist optional und nur für Java verfügbar. Du brauchst dafür den passenden Client-Mod. Bedrock unterstützt ihn nicht; ohne Mod kannst du normal joinen.";
   }
-  if (/home|sethome|delhome/.test(q)) return "Mit /sethome Name speicherst du ein Home. Höchstens 5. /home Name bringt dich hin, /delhome Name löscht es.";
-  if (/tpa|teleport/.test(q)) return "/tpa und der Spielername sendet eine Anfrage. Nach Annahme teleportierst du dich zum anderen.";
+  if (/home|sethome|delhome/.test(q)) return "Java: /sethome Name speichert ein Home, /home Name bringt dich hin, /delhome Name löscht es. Auf Bedrock zum Setzen /sethome:sethome Name verwenden. Höchstens 5 Homes.";
+  if (/tpa|teleport/.test(q)) return "Mit /tpa Spieler (Java) oder /tpa .Spieler (Bedrock) sendest du eine Teleport-Anfrage.";
   if (/\bback\b|todesort/.test(q)) return "/back bringt dich zum letzten Todesort – praktisch, um Items zu holen.";
   if (/tod|sterben|grab|items/.test(q)) {
     return "Bei Tod bleiben Items in einem Todesgrab. Du kannst sie holen, solange das Grab erreichbar ist.";
@@ -240,7 +240,7 @@ export function answerQuestion(raw: string): string {
     return "Der Team-Prefix ist nicht der Spielername. Er funktioniert nur, wenn schon ein Team mit /team create Name existiert. Sonst geht /team prefix nicht. Der Teamname hat 3 bis 10 Buchstaben, nur a bis z, ohne Farbcode. Gesperrt sind Gamers, Rise und Up. Danach: /team prefix und direkt Farbcode plus Buchstaben, ohne Leerzeichen. Beispiel: /team prefix &cAlpen. Farbcode und Text zusammen 3 bis 10 Zeichen. Im Tab steht der farbige Team-Prefix nach dem Spielernamen. Im Chat folgt ein Leerzeichen.";
   }
   if (/rtp|spawn|\/msg|call admin|befehl|command/.test(q)) {
-    return "Java (Taste T): /spawn, /sethome Name, /home Name, /delhome Name, /tpa Spieler, /tpaccept, /back, /rtp, /warp, /msg, /w, /duel Spieler. Höchstens 5 Homes. Bedrock: dieselben Befehle, Namen mit Punkt. Claimen geht mit einer goldenen Schaufel. Team zuerst mit /team create Name.";
+    return "Java (Taste T): /spawn, /sethome Name, /home Name, /delhome Name, /tpa Spieler, /tpaccept, /back, /rtp, /warp, /msg, /w, /duel Spieler. Bedrock-Befehle können abweichen, etwa /sethome:sethome Name oder /tpa .Spieler. Im Guide stehen beide Varianten. Höchstens 5 Homes. Claimen geht mit einer goldenen Schaufel. Team zuerst mit /team create Name.";
   }
   if (/strafe|bann|ban|kick|verwarn/.test(q)) {
     return "Laut Regel 14 sind je nach Fall Verwarnung, Kick, temporärer oder permanenter Bann sowie weitere Massnahmen möglich. Nicht jeder Verstoss wird gleich bestraft.";
@@ -266,7 +266,7 @@ export function answerQuestion(raw: string): string {
     return "Ich bin die AlpenKI, das Maskottchen von AlpenSMP. Ein automatischer Assistent, kein Mensch. Ich kenne die Regeln, die IP und die Befehle.";
   }
   if (/was ist alpen|was macht alpen|erzähl.*server|über den server|wer seid ihr/.test(q)) {
-    return "AlpenSMP ist ein deutscher Vanilla-Survival-Server. Java und Bedrock, eine Welt, ohne Pay-to-Win. Community, Claims, Homes und Voice Chat.";
+    return "AlpenSMP ist ein deutscher Vanilla-Survival-Server. Java und Bedrock, eine Welt, ohne Pay-to-Win. Community, Claims, Homes und optionaler Voice Chat für Java.";
   }
   if (/wie join|wie komm|wie verbinde|verbinde(n)? mich|beitreten|joinen|mitspielen/.test(q)) {
     return `Java: ${SITE.ip}, ohne Port. Bedrock: ${SITE.play}, Port ${SITE.bedrockPort}. Version ungefähr ${SITE.version}.`;
@@ -290,7 +290,7 @@ function knownFacts(q: string): string | null {
   const swiss = /swiss\s*red|swissred|\bswiss\b/.test(q);
   const owner = /owner|serverleitung|gründer|gruender/.test(q);
   const cmds =
-    "Java (Taste T): /spawn, /sethome Name, /home Name, /tpa Spieler, /tpaccept, /back, /rtp, /msg, /w. Höchstens 5 Homes. Bedrock: dieselben Befehle, Namen mit Punkt. Team: zuerst /team create Name. Die ganze Liste steht im Guide, nach Gruppen.";
+    "Java (Taste T): /spawn, /sethome Name, /home Name, /tpa Spieler, /tpaccept, /back, /rtp, /msg, /w. Höchstens 5 Homes. Bedrock-Befehle können abweichen: zum Beispiel /sethome:sethome Name und /tpa .Spieler. Die passenden Varianten stehen im Guide. Team: zuerst /team create Name.";
 
   if (/passwort|password|\bseed\b|welt.?seed/.test(q)) {
     return `Passwort und Seed sind nicht öffentlich. Die Server-Adresse ist ${SITE.ip}.`;
@@ -326,7 +326,7 @@ function knownFacts(q: string): string | null {
     return "Auf Bedrock beginnt der Name mit einem Punkt. Beispiel: /tpa .Spieler und /msg .Spieler. Den Chat öffnest du mit der Chat-Taste, nicht mit T.";
   }
   if (/taste t|chat.?taste|wie öffne ich (den )?chat/.test(q)) {
-    return "Java: Taste T, dann den Befehl. Bedrock: Chat-Taste, und Namen mit Punkt.";
+    return "Java: Taste T, dann den Befehl. Bedrock: Chat-Taste. Spielernamen beginnen oft mit einem Punkt; manche Befehle haben eine andere Schreibweise. Im Guide stehen beide Varianten.";
   }
   if (/whitelist|white list/.test(q)) {
     return `Eine Whitelist steht auf der Website nicht. Joinen geht mit der Adresse ${SITE.ip}.`;
@@ -374,7 +374,7 @@ function knownFacts(q: string): string | null {
     return "Eine feste Spielerzahl hab ich nicht. Ob der Server online ist und wie viele drauf sind, steht live auf der Startseite.";
   }
   if (/soundboard|schreien|mikro spam|voice.?regel/.test(q)) {
-    return "Im Voice Chat gelten Respekt und Regel 5. Kein Schreien, Stören oder Soundboard-Spam. Simple Voice Chat ist nähe-basiert und der Mod ist freiwillig.";
+    return "Im Voice Chat gelten Respekt und Regel 5. Kein Schreien, Stören oder Soundboard-Spam. Simple Voice Chat ist optional, nur für Java verfügbar und nähe-basiert.";
   }
   if (/werbung|anderen server|anderen server bewerben/.test(q)) {
     return "Werbung für andere Server oder Projekte ist laut Regel 1 nur mit Team-Erlaubnis erlaubt.";
@@ -420,7 +420,7 @@ function knownFacts(q: string): string | null {
     return "/call admin ruft das Team, wenn du im Spiel Hilfe brauchst. Auf Bedrock ebenfalls über die Chat-Taste.";
   }
   if (/wie viele homes|home limit|mehrere homes/.test(q)) {
-    return "/sethome Name speichert ein Home, höchstens 5. /home Name bringt dich hin, /delhome Name löscht es.";
+    return "Java: /sethome Name speichert ein Home. Bedrock: /sethome:sethome Name. /home Name bringt dich hin, /delhome Name löscht es. Höchstens 5 Homes.";
   }
   if (/tod(es)?grab|items weg|lava|stirbt/.test(q)) {
     return "Beim Tod bleiben die Items in einem Todesgrab, solange das Grab erreichbar ist. /back bringt dich zum Todesort.";

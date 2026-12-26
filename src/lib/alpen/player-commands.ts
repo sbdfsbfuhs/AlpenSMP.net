@@ -2,7 +2,6 @@ import { COMMAND_GROUPS, type CommandGroup, type PlayerCommand } from "./content
 
 export type EditablePlayerCommand = PlayerCommand & {
   id: string;
-  bedrockCmd?: string;
 };
 
 export type EditableCommandGroup = Omit<CommandGroup, "rows"> & {
@@ -25,6 +24,14 @@ function list<T>(value: unknown): T[] {
   return [];
 }
 
+const BEDROCK_CORRECTIONS = new Map(
+  COMMAND_GROUPS.flatMap((group) =>
+    group.rows
+      .filter((row) => row.bedrockCmd || row.bedrockUnavailable)
+      .map((row) => [`${group.id}:${canonicalCommand(row.cmd)}`, row] as const),
+  ),
+);
+
 export function canonicalCommand(value: string) {
   return value
     .trim()
@@ -32,6 +39,16 @@ export function canonicalCommand(value: string) {
     .replace(/\s+/g, " ")
     .toLocaleLowerCase("de");
 }
+
+const BEDROCK_COMMAND_KEYS = new Map(
+  COMMAND_GROUPS.flatMap((group) =>
+    group.rows.flatMap((row) =>
+      row.bedrockCmd
+        ? [[canonicalCommand(row.bedrockCmd), canonicalCommand(row.cmd)] as const]
+        : [],
+    ),
+  ),
+);
 
 export function commandId(groupId: string, command: string) {
   const slug = command
@@ -47,8 +64,21 @@ export function seedCommandGroups(): EditableCommandGroup[] {
     rows: group.rows.map((row) => ({
       ...row,
       id: commandId(group.id, row.cmd),
-      bedrockCmd: row.cmd.replaceAll("Spieler", ".Spieler"),
     })),
+  }));
+}
+
+function applyBedrockCorrections(groups: EditableCommandGroup[]) {
+  return groups.map((group) => ({
+    ...group,
+    rows: group.rows.map((row) => {
+      const correction = BEDROCK_CORRECTIONS.get(`${group.id}:${canonicalCommand(row.cmd)}`);
+      if (!correction) return row;
+      if (correction.bedrockUnavailable) {
+        return { ...row, bedrockCmd: undefined, bedrockUnavailable: true };
+      }
+      return { ...row, bedrockCmd: correction.bedrockCmd };
+    }),
   }));
 }
 
@@ -72,6 +102,7 @@ export function parseCommandCatalog(value: unknown): EditableCommandGroup[] | nu
             ...(typeof rawRow.bedrockCmd === "string" && rawRow.bedrockCmd.trim()
               ? { bedrockCmd: rawRow.bedrockCmd.trim() }
               : {}),
+            ...(rawRow.bedrockUnavailable === true ? { bedrockUnavailable: true } : {}),
             ...(typeof rawRow.href === "string" ? { href: rawRow.href } : {}),
             ...(typeof rawRow.hrefLabel === "string" ? { hrefLabel: rawRow.hrefLabel } : {}),
           },
@@ -96,7 +127,7 @@ export function mergeLegacyCommands(
   bedrock: LegacyCommandMap,
 ): EditableCommandGroup[] {
   const stored = parseCommandCatalog(catalog);
-  if (stored) return stored;
+  if (stored) return applyBedrockCorrections(stored);
 
   const groups = seedCommandGroups();
   const known = new Set(
@@ -111,7 +142,8 @@ export function mergeLegacyCommands(
     for (const item of list<LegacyCommand>(items)) {
       if (typeof item.cmd !== "string" || !item.cmd.trim()) continue;
       const cmd = item.cmd.trim();
-      const key = canonicalCommand(cmd);
+      const normalized = canonicalCommand(cmd);
+      const key = BEDROCK_COMMAND_KEYS.get(normalized) ?? normalized;
       if (known.has(key)) continue;
       const current = legacy.get(key) ?? {
         cmd: cmd.replace(/\.Spieler/g, "Spieler"),

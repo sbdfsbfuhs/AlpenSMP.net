@@ -43,7 +43,8 @@ export function PlayerCommands({ initiallyCollapsed = false }: { initiallyCollap
         </summary>
         <div className="mt-5">
           <p className="max-w-2xl text-sm text-muted">
-            Java: Chat mit T. Bedrock: Chat-Taste; Spielernamen beginnen mit einem Punkt.
+            Java: Chat mit T. Bedrock: Chat-Taste; Spielernamen beginnen oft mit einem Punkt.
+            Einzelne Befehle unterscheiden sich je nach Edition; hier stehen beide Eingaben.
           </p>
           {error ? (
             <details className="mt-4 rounded-md border border-ember/40 bg-ember/10 px-4 py-3 text-sm">
@@ -117,7 +118,12 @@ function CommandRow({ item }: { item: EditableCommandGroup["rows"][number] }) {
   return (
     <li className="card card-still player-command-item p-4">
       <p className="text-sm leading-relaxed text-muted">{item.text}</p>
-      {same ? (
+      {item.bedrockUnavailable ? (
+        <div className="mt-3 space-y-2">
+          <CommandCopy label="Java" command={java} />
+          <p className="text-xs text-faint">Bedrock: nicht verfügbar.</p>
+        </div>
+      ) : same ? (
         <div className="command-copy-row mt-3">
           <span className="command-copy-platform">Java + Bedrock</span>
           <code className="command-copy-value">{java}</code>

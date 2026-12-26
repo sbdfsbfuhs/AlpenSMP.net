@@ -685,7 +685,7 @@ function Home() {
               <span className="rounded-full bg-surface px-2 py-0.5 text-xs text-muted">optional</span>
             </div>
             <p className="mt-2 text-sm text-muted">
-              Simple Voice Chat ist freiwillig. Du kannst auch ohne Mods auf dem Server spielen.
+              Simple Voice Chat ist optional und nur für Java. Bedrock-Spieler können ohne Mods mitspielen.
             </p>
             <div className="mt-3 flex flex-wrap gap-2">
               <Link to="/guide" hash="mods" className="btn-ghost">

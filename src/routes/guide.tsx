@@ -39,7 +39,7 @@ const CHAPTER_PRESENTATION: Record<string, { label: string; icon: LucideIcon }> 
   "alpen-willkommen": { label: "Der Server", icon: Sparkles },
   "alpen-join": { label: "Schnell verbinden", icon: Server },
   "alpen-regeln": { label: "Fair zusammen spielen", icon: ShieldCheck },
-  "alpen-voice": { label: "Optionaler Voice Chat", icon: Headphones },
+  "alpen-voice": { label: "Voice Chat · Java", icon: Headphones },
   "alpen-teams": { label: "Gemeinsam unterwegs", icon: UsersRound },
 };
 

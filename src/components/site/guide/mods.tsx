@@ -36,7 +36,7 @@ export function ModsGuide() {
       <div>
         <p className="kicker">Java</p>
         <h2 id="mods-title" className="display mt-2 text-4xl">Mods und Voice</h2>
-        <p className="mt-3 max-w-2xl text-muted">Zuerst die Modrinth App. Simple Voice Chat zeigt danach, wie eine Mod installiert wird. Ohne Mods kannst du trotzdem joinen.</p>
+        <p className="mt-3 max-w-2xl text-muted">Dieser Abschnitt gilt für Java. Bedrock unterstützt Simple Voice Chat nicht; auch ohne Mods kannst du normal joinen.</p>
       </div>
 
       <section className="card card-still p-5 sm:p-6" aria-labelledby="modrinth-title">

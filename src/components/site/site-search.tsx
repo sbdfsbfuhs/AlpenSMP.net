@@ -118,7 +118,7 @@ export function SiteSearch() {
               description: row.text,
               href: `/features#commands-${group.id}`,
             },
-            ...(bedrockCmd !== row.cmd
+            ...(!row.bedrockUnavailable && bedrockCmd !== row.cmd
               ? [
                   {
                     title: bedrockCmd,
