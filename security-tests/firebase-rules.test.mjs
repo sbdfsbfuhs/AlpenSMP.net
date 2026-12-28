@@ -32,6 +32,7 @@ before(async () => {
         "owner-uid": { username: "owner", role: "owner", disabled: false, email: "owner@example.test" },
         "admin-uid": { username: "admin", role: "admin", disabled: false, email: "admin@example.test" },
         "helper-uid": { username: "helper", role: "helper", disabled: false, email: "helper@example.test" },
+        "supporter-uid": { username: "supporter", role: "supporter", disabled: false, email: "supporter@example.test" },
         "builder-uid": { username: "builder", role: "builder", disabled: false, email: "builder@example.test" },
         "buildmanager-uid": { username: "buildmanager", role: "buildmanager", disabled: false, email: "buildmanager@example.test" },
         "builder-two-uid": { username: "buildertwo", role: "builder", disabled: false, email: "builder-two@example.test" },
@@ -46,6 +47,7 @@ before(async () => {
         owner: { uid: "owner-uid", role: "owner", disabled: false, email: "owner@example.test", activityConsent },
         admin: { uid: "admin-uid", role: "admin", disabled: false, email: "admin@example.test", activityConsent },
         helper: { uid: "helper-uid", role: "helper", disabled: false, email: "helper@example.test", activityConsent },
+        supporter: { uid: "supporter-uid", role: "supporter", disabled: false, email: "supporter@example.test", activityConsent },
         builder: { uid: "builder-uid", role: "builder", disabled: false, email: "builder@example.test", activityConsent },
         buildmanager: { uid: "buildmanager-uid", role: "buildmanager", disabled: false, email: "buildmanager@example.test", activityConsent },
         buildertwo: { uid: "builder-two-uid", role: "builder", disabled: false, email: "builder-two@example.test", activityConsent },
@@ -57,6 +59,9 @@ before(async () => {
         expiredowner: { uid: "expired-owner-uid", role: "owner", disabled: false, ownerUntil: 1, email: "expired-owner@example.test" },
       },
       minecraftKnownPlayers: { TestPlayer: true },
+      banGuide: {
+        theft: { offense: "Diebstahl", duration: "1 Tag" },
+      },
       staffDirectory: {
         owner: { role: "owner", disabled: false, lateDays: 3 },
         admin: { role: "admin", disabled: false, lateDays: 3 },
@@ -141,6 +146,35 @@ test("unverified accounts can read only their own active setup records", async (
   const paused = db("paused-helper-uid", false, "paused-helper@example.test");
   await assertFails(get(ref(paused, "staffUsers/pausedhelper")));
   await assertFails(get(ref(paused, "staffByUid/paused-helper-uid")));
+});
+
+test("active helpers and admins can read the ban guide but cannot edit it", async () => {
+  const expected = { theft: { offense: "Diebstahl", duration: "1 Tag" } };
+
+  for (const uid of ["helper-uid", "admin-uid"]) {
+    const staff = db(uid);
+    assert.deepEqual((await assertSucceeds(get(ref(staff, "banGuide")))).val(), expected);
+    await assertFails(set(ref(staff, "banGuide/theft"), {
+      offense: "Anderer Eintrag",
+      duration: "1 Tag",
+    }));
+  }
+
+  for (const uid of [
+    "owner-uid",
+    "supporter-uid",
+    "builder-uid",
+    "buildmanager-uid",
+    "streamer-uid",
+    "pending-uid",
+    "paused-helper-uid",
+  ]) {
+    await assertFails(get(ref(db(uid), "banGuide")));
+  }
+
+  await assertFails(get(ref(db("admin-uid", false), "banGuide")));
+  await assertFails(get(ref(db("admin-uid", true, "admin@staff.alpensmp.net"), "banGuide")));
+  await assertFails(get(ref(environment.unauthenticatedContext().database(), "banGuide")));
 });
 
 test("staff can update only their own mapped email to their verified auth email", async () => {

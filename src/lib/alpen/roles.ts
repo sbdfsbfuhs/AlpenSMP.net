@@ -87,6 +87,7 @@ const MAP: Record<Role, Area[]> = {
     "commandsEdit",
     "staffCommands",
     "community",
+    "banGuide",
     "rulesRead",
     "tasks",
     "absence",

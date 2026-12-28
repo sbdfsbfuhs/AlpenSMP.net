@@ -2,6 +2,15 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { can } from "./roles.ts";
 
+test("admins and helpers can read the ban guide without edit access; supporters cannot", () => {
+  for (const role of ["admin", "helper"] as const) {
+    assert.equal(can(role, "banGuide"), true);
+    assert.equal(can(role, "banGuideEdit"), false);
+  }
+  assert.equal(can("supporter", "banGuide"), false);
+  assert.equal(can("supporter", "banGuideEdit"), false);
+});
+
 test("builder access is limited to absence calendar, account settings, and builder chat", () => {
   for (const area of ["absence", "settings", "chat", "builderChat"] as const) {
     assert.equal(can("builder", area), true);
