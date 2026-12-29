@@ -70,13 +70,15 @@ export async function relay(path: string, method: string, body?: unknown): Promi
 }
 
 export async function relayDetail(path: string, method: string, body?: unknown): Promise<{ ok: boolean; status: number; error: string; data: unknown }> {
-  if (!isMoved(path)) return { ok: false, status: 0, error: "nicht vorgesehen", data: null };
-  const token = await ensureIdToken().catch(() => null);
+  const publicCommunitySubmit = method === "POST" && path === "public/community-submission";
+  if (!publicCommunitySubmit && !isMoved(path))
+    return { ok: false, status: 0, error: "nicht vorgesehen", data: null };
+  const token = publicCommunitySubmit ? null : await ensureIdToken().catch(() => null);
   const send = async (auth: string | null) => {
     const headers: Record<string, string> = {};
     if (auth) headers.Authorization = `Bearer ${auth}`;
     if (body !== undefined) headers["Content-Type"] = "application/json";
-    return fetch(`${BASE}/api/data/${path}`, {
+    return fetch(`${BASE}${publicCommunitySubmit ? "/api" : "/api/data"}/${path}`, {
       method,
       headers,
       body: body === undefined ? undefined : JSON.stringify(body),

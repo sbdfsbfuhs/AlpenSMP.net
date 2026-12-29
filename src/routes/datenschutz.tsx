@@ -96,6 +96,58 @@ function PrivacyPage() {
       </section>
 
       <section className="space-y-3">
+        <h2 className="text-xl font-semibold text-fg">Cloudflare Turnstile (Bot-Schutz)</h2>
+        <p>
+          Auf den Formularseiten für Community-Beiträge und Website-Tickets laden wir Cloudflare
+          Turnstile der Cloudflare, Inc., 101 Townsend St, San Francisco, CA 94107, USA. Das
+          Widget-Script wird nur dort geladen.
+        </p>
+        <p>
+          Turnstile soll automatisierte Zugriffe und Spam erkennen. Cloudflare nennt als
+          verarbeitete Signale unter anderem die Client-IP-Adresse, TLS-Fingerprint, User-Agent
+          sowie Sitekey und zugehörigen Ursprung der Website. Cloudflare verarbeitet diese Signale
+          zur Bot-Erkennung als Dienstleister für uns und nach eigener Angabe zusätzlich als
+          Verantwortlicher, um die Erkennungsfunktionen zu verbessern. Das Token wird anschliessend
+          von unserer Sicherheits-API serverseitig geprüft; der geheime Prüfschlüssel bleibt dort
+          und wird nicht an den Browser übermittelt.
+        </p>
+        <p>
+          Rechtsgrundlage für den Einsatz zum Schutz unserer Formulare ist, soweit die DSGVO gilt,
+          Art. 6 Abs. 1 lit. f DSGVO (berechtigtes Interesse an der Sicherheit und Funktionsfähigkeit
+          der Website). Die Signale werden für die Bot-Erkennung als technisch erforderliche
+          Sicherheitsverarbeitung eingesetzt.
+        </p>
+        <p>
+          Bei der Nutzung kann eine Verarbeitung ausserhalb der Schweiz beziehungsweise des
+          Europäischen Wirtschaftsraums stattfinden. Die konkreten Übermittlungsgrundlagen richten
+          sich nach den für Cloudflare geltenden Vertrags- und Datenschutzbedingungen. Weitere
+          Informationen:
+        </p>
+        <ul className="list-disc space-y-1 pl-5">
+          <li>
+            <a
+              className="text-brand underline"
+              href="https://www.cloudflare.com/privacypolicy/"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Datenschutzrichtlinie von Cloudflare
+            </a>
+          </li>
+          <li>
+            <a
+              className="text-brand underline"
+              href="https://www.cloudflare.com/turnstile-privacy-policy/"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Turnstile Privacy Addendum
+            </a>
+          </li>
+        </ul>
+      </section>
+
+      <section className="space-y-3">
         <h2 className="text-xl font-semibold text-fg">Minecraft-Spielbetrieb</h2>
         <p>
           Die geprüfte Oracle-Cloud-Instanz meldet die Region{" "}
@@ -158,8 +210,9 @@ function PrivacyPage() {
           Website-Code in die Firebase Realtime Database geschrieben. Supportanfragen, Tickets,
           Rezensionen und Spielerbilder werden ab einem Alter von 365 Tagen beim nächsten täglichen
           Bereinigungslauf aus der aktiven Datenbank gelöscht. Die Bereinigung läuft beim Start der
-          API und danach täglich. Für öffentliche Formulare gelten zusätzlich serverseitige
-          Anfragelimits.
+          API und danach täglich. Turnstile-Tokens werden vor dem Speichern geprüft und nicht in der
+          Ticket- oder Community-Datenbank abgelegt. Für öffentliche Formulare gelten zusätzlich
+          serverseitige Anfragelimits.
         </p>
         <p>
           Ein Ticketcode ist nach 30 Tagen für öffentliche Abfragen ungültig; der gespeicherte
@@ -368,10 +421,12 @@ function PrivacyPage() {
         </h2>
         <p>
           Je nach Funktion erhalten Vercel, Google Firebase/Authentication, die Sicherheits-API
-          unter {PANEL_API_HOST}, Oracle Cloud, Google Drive, Discord, Groq und mcsrvstat.us die
+          unter {PANEL_API_HOST}, Oracle Cloud, Google Drive, Discord, Cloudflare Turnstile, Groq und
+          mcsrvstat.us die
           oben beschriebenen Daten. Für den geprüften Oracle-Host ist Frankfurt bestätigt; für
           Firebase Realtime Database weist die URL auf Belgien hin. Die Verarbeitungsorte von
-          Vercel, Firebase Authentication, Discord, Groq sowie dem Google-Drive-Konto und die
+          Vercel, Firebase Authentication, Discord, Cloudflare Turnstile, Groq sowie dem
+          Google-Drive-Konto und die
           jeweiligen Unterauftragsbearbeiter sind nicht vollständig bestätigt. Anbieter können Daten
           auch ausserhalb der Schweiz oder des EWR bearbeiten. Es wird deshalb keine bestimmte
           Angemessenheitsentscheidung oder Standardvertragsklausel für alle Anbieter behauptet. Die

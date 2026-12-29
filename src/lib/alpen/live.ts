@@ -159,6 +159,7 @@ export async function fetchShots(): Promise<Shot[]> {
 }
 
 export async function submitCommunity(body: {
+  turnstileToken: string;
   name: string;
   text: string;
   rating: number;
@@ -173,8 +174,11 @@ export async function submitCommunity(body: {
   if ((body.kind === "image" || body.kind === "both") && !body.imageUrl) {
     throw new Error("Bitte wähle zuerst ein Bild aus.");
   }
+  if (!body.turnstileToken) throw new Error("Bitte bestätige die Bot-Schutz-Prüfung.");
+  let review: Record<string, unknown> | undefined;
+  let image: Record<string, unknown> | undefined;
   if (body.kind === "review" || body.kind === "both") {
-    const review = {
+    review = {
       name: body.name,
       text: body.text,
       rating: body.rating,
@@ -182,14 +186,9 @@ export async function submitCommunity(body: {
       submissionAcknowledged: true,
       consent: { publication: body.reviewPublicationConsent },
     };
-    const moved = await relayDetail("community_reviews", "POST", review);
-    if (!moved.ok)
-      throw new Error(
-        readableRelayError(moved.error, "Rezension konnte nicht gespeichert werden."),
-      );
   }
   if ((body.kind === "image" || body.kind === "both") && body.imageUrl) {
-    const image = {
+    image = {
       name: body.name,
       caption: body.text.slice(0, 120),
       imageUrl: body.imageUrl,
@@ -200,14 +199,24 @@ export async function submitCommunity(body: {
         imageRights: body.imageRightsConfirmed,
       },
     };
-    const moved = await relayDetail("community_images", "POST", image);
-    if (!moved.ok)
-      throw new Error(readableRelayError(moved.error, "Bild konnte nicht gespeichert werden."));
   }
+  const moved = await relayDetail("public/community-submission", "POST", {
+    turnstileToken: body.turnstileToken,
+    ...(review ? { review } : {}),
+    ...(image ? { image } : {}),
+  });
+  if (!moved.ok)
+    throw new Error(
+      readableRelayError(moved.error, "Community-Beitrag konnte nicht gespeichert werden."),
+    );
 }
 
 function readableRelayError(raw: string, fallback: string) {
   if (raw.includes("rate_limited")) return "Zu viele Anfragen. Bitte versuche es später erneut.";
+  if (raw.includes("turnstile_invalid"))
+    return "Die Bot-Schutz-Prüfung ist abgelaufen oder ungültig. Bitte bestätige sie erneut.";
+  if (raw.includes("turnstile_unavailable"))
+    return "Der Bot-Schutz ist gerade nicht erreichbar. Bitte versuche es später erneut.";
   if (raw.includes("payload_too_large"))
     return "Die übermittelte Nachricht oder Datei ist zu gross. Bitte kürze den Text oder wähle ein kleineres Bild.";
   try {
@@ -220,6 +229,7 @@ function readableRelayError(raw: string, fallback: string) {
 }
 
 export async function submitTicket(input: {
+  turnstileToken: string;
   name: string;
   topic: string;
   msg: string;
@@ -233,12 +243,14 @@ export async function submitTicket(input: {
   const msg = input.msg.trim().slice(0, 800);
   if (name.length < 2 || topic.length < 3 || msg.length < 8)
     throw new Error("Name, Betreff und Beschreibung prüfen.");
+  if (!input.turnstileToken) throw new Error("Bitte bestätige die Bot-Schutz-Prüfung.");
   const last = Number(window.localStorage.getItem("alpen-ticket-at") || 0);
   if (Date.now() - last < 60_000)
     throw new Error("Bitte eine Minute warten, bevor du ein weiteres Ticket sendest.");
   const code = createTicketCode();
   const expiresAt = Date.now() + TICKET_ACCESS_TTL_MS;
   const helpBody = {
+    turnstileToken: input.turnstileToken,
     by: name,
     msg,
     topic,

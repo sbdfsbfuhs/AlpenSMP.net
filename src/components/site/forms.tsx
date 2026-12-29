@@ -3,6 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { lookupTicket, submitCommunity, submitTicket, type TicketView } from "@/lib/alpen/live";
 import { communitySubmissionGaps } from "@/lib/alpen/community-consent";
 import { DiscordLink } from "@/components/site/shell";
+import { TurnstileField } from "@/components/site/turnstile";
 
 const COOLDOWN = 60_000;
 const STAR_LINE = ["", "Autsch 😬", "Na ja...", "Solide", "Stark!", "Legendär! 🏔️"];
@@ -30,6 +31,8 @@ export function ReviewForm() {
   const [preview, setPreview] = useState("");
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
+  const [turnstileToken, setTurnstileToken] = useState("");
+  const [turnstileResetKey, setTurnstileResetKey] = useState(0);
   const [submissionAcknowledged, setSubmissionAcknowledged] = useState(false);
   const [publicationConsent, setPublicationConsent] = useState(false);
   const [rights, setRights] = useState(false);
@@ -156,12 +159,17 @@ export function ReviewForm() {
       setNote("Bitte warte eine Minute zwischen Beiträgen.");
       return;
     }
+    if (!turnstileToken) {
+      setNote("Bitte bestätige die Bot-Schutz-Prüfung.");
+      return;
+    }
     setBusy(true);
     setNote("Wird gesendet…");
     try {
       let imageUrl = "";
       if (file && imageNeeded) imageUrl = await compressImage(file);
       await submitCommunity({
+        turnstileToken,
         name: cleanName,
         text: cleanText,
         rating,
@@ -209,6 +217,7 @@ export function ReviewForm() {
       );
     } finally {
       setBusy(false);
+      setTurnstileResetKey((current) => current + 1);
     }
   }
 
@@ -582,10 +591,11 @@ export function ReviewForm() {
           ) : null}
         </div>
       </fieldset>
+      <TurnstileField onToken={setTurnstileToken} resetKey={turnstileResetKey} />
       <button
         className={sent ? "btn-brand review-send is-sent" : "btn-brand review-send"}
         type="submit"
-        disabled={busy}
+        disabled={busy || !turnstileToken}
       >
         {busy ? "Wird gesendet…" : sent ? "Weiteren Beitrag einreichen" : "Zur Prüfung absenden"}
       </button>
@@ -622,6 +632,8 @@ export function TicketForm() {
   const [company, setCompany] = useState("");
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
+  const [turnstileToken, setTurnstileToken] = useState("");
+  const [turnstileResetKey, setTurnstileResetKey] = useState(0);
   const [code, setCode] = useState("");
   const [sent, setSent] = useState("");
   const [found, setFound] = useState<TicketView | null>(null);
@@ -629,9 +641,14 @@ export function TicketForm() {
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
     if (company) return;
+    if (!turnstileToken) {
+      setNote("Bitte bestätige die Bot-Schutz-Prüfung.");
+      return;
+    }
     setBusy(true);
     try {
       const next = await submitTicket({
+        turnstileToken,
         name: name.trim(),
         topic: topic.trim(),
         msg: msg.trim(),
@@ -647,6 +664,7 @@ export function TicketForm() {
       setNote(err instanceof Error ? err.message : "Senden fehlgeschlagen.");
     } finally {
       setBusy(false);
+      setTurnstileResetKey((current) => current + 1);
     }
   }
 
@@ -732,7 +750,8 @@ export function TicketForm() {
           onChange={(e) => setCompany(e.target.value)}
           aria-hidden="true"
         />
-        <button className="btn-brand" disabled={busy} type="submit">
+        <TurnstileField onToken={setTurnstileToken} resetKey={turnstileResetKey} />
+        <button className="btn-brand" disabled={busy || !turnstileToken} type="submit">
           Ticket senden
         </button>
         {note ? <p className="text-sm text-ice">{note}</p> : null}
