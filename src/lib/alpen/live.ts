@@ -33,7 +33,13 @@ export type LiveReview = {
   imageUrl?: string;
 };
 
-export type Shot = { name: string; caption: string; imageUrl: string; ts: number };
+export type Shot = {
+  name: string;
+  caption: string;
+  captionSource?: string;
+  imageUrl: string;
+  ts: number;
+};
 
 const fetchStatusServer = createServerFn({ method: "POST" }).handler(async () => {
   const server = await import("./live.remote.server.ts");
@@ -137,6 +143,7 @@ export async function fetchShots(): Promise<Shot[]> {
         status?: string;
         name?: string;
         caption?: string;
+        captionSource?: string;
         imageUrl?: string;
         ts?: number;
         publicationConsent?: boolean;
@@ -149,6 +156,7 @@ export async function fetchShots(): Promise<Shot[]> {
       .map((row) => ({
         name: row.name || "Community",
         caption: row.caption || "",
+        captionSource: row.captionSource,
         imageUrl: row.imageUrl as string,
         ts: Number(row.ts) || 0,
       }))
@@ -165,6 +173,7 @@ export async function submitCommunity(body: {
   rating: number;
   kind: "review" | "image" | "both";
   imageUrl: string;
+  caption: string;
   submissionAcknowledged: boolean;
   reviewPublicationConsent: boolean;
   imagePublicationConsent: boolean;
@@ -190,7 +199,7 @@ export async function submitCommunity(body: {
   if ((body.kind === "image" || body.kind === "both") && body.imageUrl) {
     image = {
       name: body.name,
-      caption: body.text.slice(0, 120),
+      caption: body.caption.trim().slice(0, 120),
       imageUrl: body.imageUrl,
       kind: body.kind,
       submissionAcknowledged: true,

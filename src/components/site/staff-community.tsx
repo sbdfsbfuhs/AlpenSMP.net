@@ -142,9 +142,11 @@ function Queue({
               {item.name} {item.rating ? `· ${item.rating}/5` : ""}
               <Neu ts={item.ts} updatedAt={item.updatedAt} />
             </p>
-            <p className="mt-1 max-w-full whitespace-pre-wrap break-words text-sm leading-relaxed text-muted">
-              {shots ? item.caption : item.text}
-            </p>
+            {!shots ? (
+              <p className="mt-1 max-w-full whitespace-pre-wrap break-words text-sm leading-relaxed text-muted">
+                {item.text}
+              </p>
+            ) : null}
             {item.imageUrl ? (
               <img
                 src={item.imageUrl}
@@ -153,6 +155,11 @@ function Queue({
                 loading="lazy"
                 decoding="async"
               />
+            ) : null}
+            {shots && item.caption ? (
+              <p className="mt-2 max-w-full whitespace-pre-wrap break-words text-sm leading-relaxed text-muted">
+                <span className="font-semibold text-fg">Bildunterschrift:</span> {item.caption}
+              </p>
             ) : null}
             <p className="mt-2 text-xs text-faint">
               Veröffentlichung:{" "}

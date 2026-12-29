@@ -6,6 +6,7 @@ import { CommunityChannels } from "@/components/site/channels";
 import { SiteMascot } from "@/components/site/assistant";
 import { ReviewForm } from "@/components/site/forms";
 import { ReviewCard } from "@/components/site/reviews";
+import { communityShotCaption } from "@/lib/alpen/community-caption";
 import { fetchReviews, fetchShots, type LiveReview, type Shot } from "@/lib/alpen/live";
 import { SITE } from "@/lib/alpen/site";
 
@@ -118,20 +119,34 @@ function CommunityPage() {
           ) : null}
           {shots && shots.length > 0 ? (
             <div className="mt-8 grid grid-cols-2 gap-3 md:grid-cols-3">
-              {shots.map((shot) => (
-                <button
-                  key={`${shot.ts}-${shot.name}`}
-                  type="button"
-                  className="card cursor-zoom-in overflow-hidden text-left"
-                  onClick={() => setActive(shot)}
-                >
-                  <img src={shot.imageUrl} alt={shot.caption || shot.name} className="aspect-square w-full object-cover" loading="lazy" decoding="async" />
-                  <p className="px-3 py-2 text-xs text-muted">
-                    {shot.name}
-                    {shot.caption ? ` · ${shot.caption}` : ""}
-                  </p>
-                </button>
-              ))}
+              {shots.map((shot) => {
+                const visibleShot = {
+                  ...shot,
+                  caption: communityShotCaption(shot, reviews ?? []),
+                };
+                return (
+                  <button
+                    key={`${shot.ts}-${shot.name}`}
+                    type="button"
+                    className="card cursor-zoom-in overflow-hidden text-left"
+                    onClick={() => setActive(visibleShot)}
+                  >
+                    <img
+                      src={shot.imageUrl}
+                      alt={`Screenshot von ${shot.name}`}
+                      className="aspect-square w-full object-cover"
+                      loading="lazy"
+                      decoding="async"
+                    />
+                    <p className="break-words whitespace-pre-wrap px-3 py-2 text-xs text-muted">
+                      <span className="block font-semibold text-fg">{shot.name}</span>
+                      {visibleShot.caption ? (
+                        <span className="mt-1 block">{visibleShot.caption}</span>
+                      ) : null}
+                    </p>
+                  </button>
+                );
+              })}
             </div>
           ) : null}
         </div>
@@ -211,7 +226,7 @@ function CommunityPage() {
                 ×
               </button>
               <figure className="relative z-10 max-h-[94vh] max-w-[96vw]">
-                <img src={active.imageUrl} alt={active.caption || active.name} className="max-h-[88vh] max-w-[96vw] rounded-lg object-contain" />
+                <img src={active.imageUrl} alt={`Screenshot von ${active.name}`} className="max-h-[88vh] max-w-[96vw] rounded-lg object-contain" />
                 <figcaption className="mt-3 text-center text-sm text-white">
                   {active.name}
                   {active.caption ? ` · ${active.caption}` : ""}

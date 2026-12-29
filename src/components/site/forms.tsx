@@ -23,6 +23,7 @@ function imageFile(file: File) {
 export function ReviewForm() {
   const [name, setName] = useState("");
   const [text, setText] = useState("");
+  const [caption, setCaption] = useState("");
   const [rating, setRating] = useState(5);
   const [hover, setHover] = useState(0);
   const [starPulse, setStarPulse] = useState(0);
@@ -175,6 +176,7 @@ export function ReviewForm() {
         rating,
         kind,
         imageUrl,
+        caption: imageNeeded ? caption.trim().slice(0, 120) : "",
         submissionAcknowledged,
         reviewPublicationConsent: textNeeded && publicationConsent,
         imagePublicationConsent: imageNeeded && publicationConsent,
@@ -183,6 +185,7 @@ export function ReviewForm() {
       localStorage.setItem("alpensmp_last_submit", String(Date.now()));
       setName("");
       setText("");
+      setCaption("");
       pickFile(null);
       setSubmissionAcknowledged(false);
       setPublicationConsent(false);
@@ -425,6 +428,25 @@ export function ReviewForm() {
             </div>
           ) : null}
         </div>
+      ) : null}
+      {imageNeeded ? (
+        <label className="review-block block text-sm" htmlFor="review-caption">
+          Bildunterschrift <span className="text-xs text-muted">(optional)</span>
+          <textarea
+            id="review-caption"
+            className="field mt-1 min-h-20"
+            name="caption"
+            value={caption}
+            maxLength={120}
+            aria-describedby="review-caption-help"
+            placeholder="Was möchtest du zu deinem Screenshot zeigen?"
+            onChange={(event) => setCaption(event.target.value)}
+          />
+          <span id="review-caption-help" className="mt-1 flex justify-between gap-3 text-xs text-faint">
+            <span>Wird unter deinem Bild angezeigt, unabhängig von deiner Rezension.</span>
+            <span className="shrink-0">{caption.length}/120</span>
+          </span>
+        </label>
       ) : null}
       {textNeeded ? (
         <label className="review-block block text-sm" htmlFor="review-text">

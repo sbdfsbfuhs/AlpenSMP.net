@@ -158,6 +158,7 @@ function createPublicCommunitySubmission(root, body, now = Date.now()) {
     return {
       name: body.name.trim(),
       caption: body.caption.trim(),
+      captionSource: "user",
       imageUrl: body.imageUrl,
       kind: body.kind,
       status: "pending",

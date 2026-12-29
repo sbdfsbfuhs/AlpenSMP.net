@@ -4,11 +4,13 @@ import { PageHero, Shell } from "@/components/site/shell";
 import { SiteMascot } from "@/components/site/assistant";
 import { StaffChat } from "@/components/site/staff-chat";
 import { StaffWorldTimeConsentGate } from "@/components/site/staff-world-time-consent";
+import { StaffOnboarding } from "@/components/site/staff-onboarding";
 import { PlayerSearch } from "@/components/site/staff-search";
 import { useLive } from "@/components/site/staff-live";
 import { can, roleLabel, ROLES, asRole, type Role } from "@/lib/alpen/roles";
 import { suggestMinecraftPlayers } from "@/lib/alpen/minecraft";
 import { moveStaffLayoutTab, normalizeStaffLayout, reorderStaffLayoutTab, staffLayoutForView, type StaffLayout } from "@/lib/alpen/staff-layout";
+import { staffTabsForRole } from "@/lib/alpen/staff-onboarding";
 import {
   countStaffNotifications,
   isStaffNotificationArea,
@@ -193,6 +195,32 @@ const TAB_GROUP_ORDER: TabGroup[] = [
   "Verwaltung",
 ];
 
+const STAFF_GUIDE_ROLE_KEY = "alpen-staff-guide-role";
+
+function readStaffGuideRole(username: string) {
+  if (typeof window === "undefined") return null;
+  try {
+    return window.localStorage.getItem(`${STAFF_GUIDE_ROLE_KEY}:${encodeURIComponent(username)}`);
+  } catch (error) {
+    console.error("[Staff Center] GUIDE-STAFF-001: Einführungsstatus konnte nicht gelesen werden.", error);
+    return null;
+  }
+}
+
+function saveStaffGuideRole(username: string, role: string) {
+  if (typeof window === "undefined") return false;
+  try {
+    window.localStorage.setItem(
+      `${STAFF_GUIDE_ROLE_KEY}:${encodeURIComponent(username)}`,
+      role,
+    );
+    return true;
+  } catch (error) {
+    console.error("[Staff Center] GUIDE-STAFF-002: Einführungsstatus konnte nicht gespeichert werden.", error);
+    return false;
+  }
+}
+
 const DEFAULT_LAYOUT = normalizeStaffLayout(
   null,
   TABS.map((item) => item.id),
@@ -366,6 +394,14 @@ function StaffPage() {
     setUser(next);
   }, []);
 
+  const updateRole = useCallback((role: Role) => {
+    const saved = readSession();
+    if (!saved || saved.role === role) return;
+    const next = { ...saved, role };
+    writeSession(next);
+    setUser(next);
+  }, []);
+
   function logout() {
     const name = user?.username;
     writeSession(null);
@@ -432,7 +468,7 @@ function StaffPage() {
           <ForcePassword user={user} onDone={setUser} note={note} />
         ) : user ? (
           <StaffWorldTimeConsentGate username={user.username} onDecline={logout}>
-            <Desk user={user} onLogout={logout} note={note} onProfileChange={updateProfile} />
+            <Desk user={user} onLogout={logout} note={note} onProfileChange={updateProfile} onRoleChange={updateRole} />
           </StaffWorldTimeConsentGate>
         ) : null}
         {toast ? <p role="status" className="panel-in fixed bottom-6 left-1/2 z-[80] max-w-[calc(100vw-2rem)] -translate-x-1/2 rounded-md bg-brand px-4 py-2 text-sm text-fg shadow-lg">{toast}</p> : null}
@@ -1243,17 +1279,74 @@ function Desk({
   onLogout,
   note,
   onProfileChange,
+  onRoleChange,
 }: {
   user: StaffSession;
   onLogout: () => void;
   note: (text: string) => void;
   onProfileChange: (profile: StaffProfile) => void;
+  onRoleChange: (role: Role) => void;
 }) {
   const real = user.role;
   const [view, setView] = useState<Role>(asRole(user.role));
   const shown = (real === "owner" ? view : user.role) as string;
   const previewing = shown !== real;
   const displayedUser = previewing ? { ...user, role: shown } : user;
+  const liveStaffRecord = useLive<unknown>(`staffUsers/${user.username}`, true, undefined, 30_000);
+  useEffect(() => {
+    if (typeof liveStaffRecord.role !== "string") return;
+    const latestRole = asRole(liveStaffRecord.role);
+    if (latestRole !== user.role) onRoleChange(latestRole);
+  }, [liveStaffRecord.role, user.role, onRoleChange]);
+  const [guideState, setGuideState] = useState(() => {
+    const completedRole = readStaffGuideRole(user.username);
+    return {
+      completedRole,
+      open: completedRole !== user.role,
+      previousRole: completedRole && completedRole !== user.role ? completedRole : null,
+    };
+  });
+  const previousRoleRef = useRef(user.role);
+  useEffect(() => {
+    if (previousRoleRef.current !== user.role) {
+      const previousRole = previousRoleRef.current;
+      previousRoleRef.current = user.role;
+      setGuideState((current) => ({ ...current, open: true, previousRole }));
+      return;
+    }
+    if (guideState.completedRole !== user.role) {
+      setGuideState((current) => ({
+        ...current,
+        open: true,
+        previousRole: current.completedRole,
+      }));
+    }
+  }, [guideState.completedRole, user.role]);
+  const guideTabs = staffTabsForRole(real, TABS);
+  const previousGuideTabs = guideState.previousRole
+    ? staffTabsForRole(guideState.previousRole, TABS)
+    : [];
+  function closeGuide() {
+    const saved = saveStaffGuideRole(user.username, user.role);
+    setGuideState({
+      completedRole: user.role,
+      open: false,
+      previousRole: null,
+    });
+    if (!saved) note("Die Einführung wurde geschlossen, konnte aber nicht dauerhaft gespeichert werden. Sie kann beim nächsten Besuch erneut erscheinen.");
+  }
+  function openGuide() {
+    setGuideState((current) => current.open
+      ? current
+      : { ...current, open: true, previousRole: null });
+  }
+  function navigateFromGuide(id: string) {
+    const selected = TABS.find((item) => item.id === id);
+    if (!selected || !guideTabs.some((item) => item.id === id)) return;
+    if (previewing) setView(asRole(real));
+    setTab(selected.id);
+    closeGuide();
+  }
   useEffect(() => {
     if (user.role === "streamer") return;
     let active = true;
@@ -1280,12 +1373,7 @@ function Desk({
   const [layoutError, setLayoutError] = useState("");
   const layoutWriteQueue = useRef<Promise<void>>(Promise.resolve());
   const layoutWriteRevision = useRef(0);
-  const tabs = TABS.filter((item) => {
-    if (item.id === "moderation") return can(shown, "moderation") || can(shown, "moderationRead") || can(shown, "notes");
-    if (item.id === "commands") return can(shown, "commandsRead") || can(shown, "staffCommands");
-    if (item.id === "rules") return can(shown, "rulesRead") || can(shown, "rulesEdit");
-    return can(shown, item.area);
-  });
+  const tabs = staffTabsForRole(shown, TABS);
   const viewLayout = staffLayoutForView(
     staffLayout,
     previewing,
@@ -1634,9 +1722,31 @@ function Desk({
             <LiveNotices note={note} />
           </Suspense>
         ) : null}
+      {guideState.open ? (
+        <StaffOnboarding
+          name={user.displayName || user.username}
+          role={real}
+          previousRole={guideState.previousRole ? asRole(guideState.previousRole) : null}
+          firstVisit={guideState.completedRole === null && guideState.previousRole === null}
+          tabs={guideTabs}
+          previousTabs={previousGuideTabs}
+          previewing={previewing}
+          onClose={closeGuide}
+          onNavigate={navigateFromGuide}
+        />
+      ) : null}
       <div className={`staff-layout mt-5 min-w-0${dockChat ? " has-chat" : ""}`}>
         <nav className="staff-nav" aria-label="Team-Bereiche">
           <div className="staff-primary-nav">
+            <button
+              type="button"
+              aria-controls={guideState.open ? "staff-onboarding" : undefined}
+              aria-expanded={guideState.open}
+              className={`staff-nav-button${guideState.open ? " is-active" : ""}`}
+              onClick={openGuide}
+            >
+              Einführung
+            </button>
             {quickTabs.map((item) => {
               const count = badges[item.id] || 0;
               const selected = item.id === safeTab;

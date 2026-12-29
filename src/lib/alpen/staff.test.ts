@@ -12,10 +12,12 @@ import {
   canShowCommunityItem,
   communitySubmissionGaps,
 } from "./community-consent.ts";
+import { communityShotCaption } from "./community-caption.ts";
 import { formatBanDuration, shouldArchivePermanentBan, type PermanentBanState } from "./moderation.ts";
 import { can } from "./roles.ts";
 import { moveStaffLayoutTab, normalizeStaffLayout, reorderStaffLayoutTab } from "./staff-layout.ts";
 import { captureStaffLoginSideEffect } from "./staff-login-audit.ts";
+import { diffStaffTabs, staffTabsForRole } from "./staff-onboarding.ts";
 
 describe("moderation role access", () => {
   it("allows owner, admin, and helper to moderate while supporters can only read", () => {
@@ -38,6 +40,39 @@ describe("moderation role access", () => {
     }
     assert.equal(can("builder", "commandsRead"), false);
     assert.equal(can("builder", "commandsEdit"), false);
+  });
+});
+
+describe("staff onboarding area access", () => {
+  const tabs = [
+    { id: "moderation", area: "moderation" },
+    { id: "commands", area: "commandsRead" },
+    { id: "rules", area: "rulesRead" },
+    { id: "roster", area: "roster" },
+    { id: "users", area: "roles" },
+  ] as const;
+
+  it("uses the same role permissions as the Staff-Center navigation", () => {
+    assert.deepEqual(
+      staffTabsForRole("supporter", tabs).map((tab) => tab.id),
+      ["moderation", "commands", "rules", "roster"],
+    );
+    assert.deepEqual(
+      staffTabsForRole("buildmanager", tabs).map((tab) => tab.id),
+      ["roster", "users"],
+    );
+  });
+
+  it("shows which navigation areas were added or removed after a role change", () => {
+    const builderTabs = staffTabsForRole("builder", tabs);
+    const managerTabs = staffTabsForRole("buildmanager", tabs);
+    const promotion = diffStaffTabs(builderTabs, managerTabs);
+    const demotion = diffStaffTabs(managerTabs, builderTabs);
+
+    assert.deepEqual(promotion.added.map((tab) => tab.id), ["roster", "users"]);
+    assert.deepEqual(promotion.removed, []);
+    assert.deepEqual(demotion.added, []);
+    assert.deepEqual(demotion.removed.map((tab) => tab.id), ["roster", "users"]);
   });
 });
 
@@ -234,6 +269,22 @@ describe("community publication consent", () => {
       }),
       ["Bestätigung der Bildrechte"],
     );
+  });
+
+  describe("community image captions", () => {
+    it("restores only truncated legacy captions from the matching public review", () => {
+      const oldCaption = "x".repeat(120);
+      const completeReview = `${oldCaption} and the rest of the review`;
+      const shot = { caption: oldCaption, imageUrl: "shot-url" };
+      const review = { imageUrl: "shot-url", text: completeReview };
+
+      assert.equal(communityShotCaption(shot, [review]), completeReview);
+      assert.equal(communityShotCaption(shot, [{ ...review, imageUrl: "other-shot" }]), oldCaption);
+      assert.equal(
+        communityShotCaption({ ...shot, captionSource: "user" }, [review]),
+        oldCaption,
+      );
+    });
   });
 
   it("requires separate publication consent and image-rights confirmation", () => {

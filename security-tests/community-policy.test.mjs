@@ -107,6 +107,7 @@ test("image submissions record the choices but remain pending", () => {
   assert.equal(submitted.publicationConsent, false);
   assert.equal(submitted.imageRightsConfirmed, true);
   assert.equal(submitted.publicationConsentAt, null);
+  assert.equal(submitted.captionSource, "user");
   assert.throws(
     () =>
       policy.createPublicCommunitySubmission("community_images", {
@@ -128,6 +129,48 @@ test("image submissions record the choices but remain pending", () => {
         kind: "image",
         submissionAcknowledged: true,
         consent: { publication: true },
+      }),
+    /invalid_image/,
+  );
+  assert.throws(
+    () =>
+      policy.createPublicCommunitySubmission("community_images", {
+        name: "TestPlayer",
+        caption: "Spawn",
+        captionSource: "user",
+        imageUrl,
+        kind: "image",
+        submissionAcknowledged: true,
+        consent: { publication: false, imageRights: true },
+      }),
+    /invalid_image/,
+  );
+});
+
+test("image captions are optional and limited to 120 characters", () => {
+  const withoutCaption = policy.createPublicCommunitySubmission(
+    "community_images",
+    {
+      name: "TestPlayer",
+      caption: "",
+      imageUrl,
+      kind: "image",
+      submissionAcknowledged: true,
+      consent: { publication: false, imageRights: true },
+    },
+    789,
+  );
+  assert.equal(withoutCaption.caption, "");
+
+  assert.throws(
+    () =>
+      policy.createPublicCommunitySubmission("community_images", {
+        name: "TestPlayer",
+        caption: "x".repeat(121),
+        imageUrl,
+        kind: "image",
+        submissionAcknowledged: true,
+        consent: { publication: false, imageRights: true },
       }),
     /invalid_image/,
   );
