@@ -21,7 +21,7 @@ export const SITE = {
   fb: "https://alpensmp-ad844-default-rtdb.europe-west1.firebasedatabase.app",
   fbKey: "AIzaSyBugFF4T6y_XEhCYde99bwpSyYZOuKbJHc",
   securityApi: "https://panel.alpensmp.net/alpen-sicherheit",
-  turnstileSiteKey: "0x4AAAAAAHHaQEiT7rqZA9vo",
+  turnstileSiteKey: "0x4AAAAAAHHctR_9fgJecm2m",
 } as const;
 
 export const NAV = [
