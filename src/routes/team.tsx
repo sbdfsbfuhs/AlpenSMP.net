@@ -694,7 +694,9 @@ function Login({
       const session = await loginStaff(
         name,
         password,
-        consentRequired ? { accepted: true, minecraftName: minecraftName.trim() } : undefined,
+        consentRequired
+          ? { accepted: true, worldTimeAccepted: true, minecraftName: minecraftName.trim() }
+          : undefined,
         mfaCode,
       );
       writeSession(session);
@@ -1000,17 +1002,9 @@ function Login({
           <div className="mt-5 space-y-3 rounded-xl border border-brand/40 bg-brand/5 p-4">
             <h3 className="font-semibold">Einwilligung erforderlich</h3>
             <p className="text-sm text-muted">
-              Für die interne Teamverwaltung werden dein letzter Staff-Center-Aktivitätszeitpunkt
-              und dein zugeordneter Minecraft-Name verarbeitet. Website-Nutzungszeit wird nur bei
-              sichtbarem Tab und kürzlicher Bedienung gezählt. AlpenAFK teilt deine Minecraft-
-              Verbindungszeit in aktive und AFK-Zeit. Zusätzlich werden deine öffentlichen
-              Nachrichten und die Nutzung privater Nachrichten-Befehle stündlich gezählt. Private
-              Befehle sind Versuche; eine erfolgreiche Zustellung wird nicht bestätigt. Texte,
-              Empfänger, einzelne Spielaktionen und Daten anderer Spieler werden nicht gespeichert.
-              Tages- und Stundenwerte bleiben 30 Tage, Wochenwerte bis zu einem Jahr erhalten.
-              Frühere Verbindungswerte enthalten nicht getrennte AFK-Zeit und werden separat
-              ausgewiesen. Ohne Zustimmung kannst du nicht fortfahren; wende dich bei Fragen bitte
-              an den Owner.
+              Für den Staff-Center-Zugang sind zwei getrennt gespeicherte Freigaben nötig:
+              Aktivitätsdaten für die Teamverwaltung und Minecraft-Spielzeit je Welt. Die Details
+              kannst du aufklappen.
             </p>
             <label className="block text-sm">
               Minecraft-Name
@@ -1122,17 +1116,47 @@ function Login({
                 onChange={(event) => setConsentAccepted(event.target.checked)}
               />
               <span>
-                Ich willige ein, dass meine aktive Nutzung des Staff-Centers, meine aktive und AFK-
-                Minecraft-Zeit sowie Zähler meiner öffentlichen Nachrichten und verwendeten privaten
-                Nachrichten-Befehle erfasst, meinem Konto zugeordnet und für die Teamverwaltung
-                ausgewertet werden. Meine aktuelle Minecraft-Welt wird nur solange angezeigt, wie
-                ich online bin. Nachrichteninhalte und Empfänger werden nicht gespeichert.
-                Private Befehle werden als Versuche gezählt, nicht als bestätigte Zustellungen.
-                Für den Zugang zum Staff-Center ist zusätzlich die Freigabe zur Erfassung meiner
-                Minecraft-Spielzeit je Welt erforderlich. Ich kann diese Einwilligung über „Mein
-                Konto“ widerrufen; dadurch endet mein Staff-Center-Zugang bis zu einer erneuten Freigabe.
+                Ich willige in die Erfassung meiner Staff-Center-Aktivität und meiner Minecraft-
+                Spielzeit je Welt für die interne Teamverwaltung ein.
               </span>
             </label>
+            <details className="rounded-lg border border-line bg-surface/40">
+              <summary className="cursor-pointer px-3 py-2 text-sm font-medium text-sky-300 underline underline-offset-4">
+                Details zu Aktivitätsdaten und Weltzeiten
+              </summary>
+              <div className="space-y-3 px-3 pb-3 text-xs leading-relaxed text-muted">
+                <section className="space-y-1">
+                  <h4 className="font-semibold text-fg">Aktivitätsdaten</h4>
+                  <p>
+                    Erfasst werden dein letzter Staff-Center-Aktivitätszeitpunkt, dein Minecraft-Name,
+                    aktive und AFK-Spielzeit, öffentliche Nachrichten sowie die Nutzung privater
+                    Nachrichten-Befehle. Website-Zeit zählt nur bei sichtbarem Tab und kürzlicher
+                    Bedienung. Nachrichteninhalte, Empfänger, einzelne Spielaktionen und Daten anderer
+                    Spieler werden nicht gespeichert. Tages- und Stundenwerte bleiben 30 Tage,
+                    Wochenwerte bis zu einem Jahr erhalten. Frühere Verbindungswerte ohne getrennte
+                    AFK-Zeit werden separat ausgewiesen.
+                  </p>
+                </section>
+                <section className="space-y-1">
+                  <h4 className="font-semibold text-fg">Minecraft-Weltzeiten</h4>
+                  <p>
+                    Dein Minecraft-Name wird etwa alle 10 Sekunden mit deiner aktuellen Welt
+                    abgeglichen. Daraus entstehen wöchentliche Spielzeiten je Welt, einschliesslich
+                    AFK-Zeit. Die Erfassung ist nicht rückwirkend; Werte werden höchstens 365 Tage
+                    gespeichert. Owner sehen Teamwerte, Buildmanager nur ihre eigenen Werte und die
+                    ihrer Builder.
+                  </p>
+                </section>
+                <p>
+                  Beide Freigaben werden getrennt gespeichert und können in „Mein Konto“ einzeln
+                  widerrufen werden. Beim Widerruf endet dein Staff-Center-Zugang; die jeweils
+                  betroffenen gespeicherten Werte werden gelöscht.
+                </p>
+                <a className="text-sky-300 underline underline-offset-4" href="/datenschutz" target="_blank" rel="noopener noreferrer">
+                  Datenschutzerklärung öffnen
+                </a>
+              </div>
+            </details>
           </div>
         ) : null}
         {error ? <p className="mt-3 text-sm text-ember">{error}</p> : null}

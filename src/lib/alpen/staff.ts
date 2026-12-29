@@ -43,6 +43,7 @@ import {
   isValidMinecraftUsername,
   StaffActivityConsentRequired,
   STAFF_ACTIVITY_CONSENT_VERSION,
+  STAFF_WORLD_TIME_CONSENT_VERSION,
 } from "./staff-consent.ts";
 
 export { hasMinecraftBanReason, minecraftBanKey, minecraftBans, minecraftPlayersSnapshot };
@@ -986,7 +987,7 @@ export async function removeStaffAccount(username: string, actor: string, actorR
 export async function loginStaff(
   nameOrEmail: string,
   password: string,
-  consent?: { accepted: boolean; minecraftName: string },
+  consent?: { accepted: boolean; worldTimeAccepted: boolean; minecraftName: string },
   totpCode = "",
 ): Promise<StaffSession> {
   const named = nameOrEmail.trim().toLowerCase();
@@ -1069,21 +1070,28 @@ export async function loginStaff(
   }
   const consentIsCurrent = hasCurrentStaffActivityConsent(row.activityConsent);
   if (!consentIsCurrent) {
-    if (!consent?.accepted || !isValidMinecraftUsername(consent.minecraftName)) {
+    if (
+      !consent?.accepted ||
+      !consent.worldTimeAccepted ||
+      !isValidMinecraftUsername(consent.minecraftName)
+    ) {
       throw new StaffActivityConsentRequired();
     }
     const acceptedAt = Date.now();
     try {
-      await fbRemove(`staffUsers/${username}/worldActivityConsent`);
       await fbSet(`staffUsers/${username}/activityConsent`, {
         version: STAFF_ACTIVITY_CONSENT_VERSION,
         acceptedAt,
         minecraftName: consent.minecraftName,
       });
+      await fbSet(`staffUsers/${username}/worldActivityConsent`, {
+        version: STAFF_WORLD_TIME_CONSENT_VERSION,
+        acceptedAt,
+      });
     } catch (error) {
       const detail = error instanceof Error ? ` (${error.message})` : "";
       throw new Error(
-        `Die Aktivitätsfreigabe konnte nicht sicher gespeichert werden. Bitte prüfe die Serverprüfung und die aktuellen Firebase-Regeln; der Owner kann den Nachweisindex über die Aktivitätsstatistik aktualisieren.${detail}`,
+        `Die erforderlichen Freigaben konnten nicht sicher gespeichert werden. Bitte prüfe die Serverprüfung und die aktuellen Firebase-Regeln; der Owner kann den Nachweisindex über die Aktivitätsstatistik aktualisieren.${detail}`,
       );
     }
   }

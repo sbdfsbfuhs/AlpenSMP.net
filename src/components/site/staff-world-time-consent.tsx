@@ -87,18 +87,27 @@ export function StaffWorldTimeConsentGate({
           Weltzeiten freigeben
         </h2>
         <p className="mt-3 text-sm text-muted">
-          Für den Zugang zum Staff-Center ist diese Freigabe erforderlich. Dein Minecraft-Name wird
-          etwa alle 10 Sekunden mit deiner aktuellen Welt
-          abgeglichen. Daraus werden Wochenwerte je Welt gebildet, zum Beispiel „Hauptworld · 3 h“.
-          Die Zeit umfasst auch AFK-Zeit, wird höchstens 365 Tage gespeichert und ist nicht rückwirkend.
-          Owner sehen die Teamwerte; Buildmanager sehen nur ihre eigenen Werte und die ihrer Builder.
-          Bisherige Aktivitäts- und Minecraft-Werte bleiben von dieser Freigabe getrennt.
+          Dein Minecraft-Name wird etwa alle 10 Sekunden mit deiner aktuellen Welt abgeglichen.
+          Gespeichert werden wöchentliche Spielzeiten je Welt, einschliesslich AFK-Zeit, höchstens
+          365 Tage und nicht rückwirkend.
         </p>
         <p className="mt-2 text-xs text-muted">
-          Du kannst die Freigabe später in „Mein Konto“ widerrufen. Dabei werden gespeicherte
-          Weltzeiten gelöscht und du wirst abgemeldet. Für einen erneuten Zugang musst du die
-          Freigabe wieder erteilen.
+          Owner sehen Teamwerte; Buildmanager ihre eigenen Werte und die ihrer Builder. Die
+          Freigabe bleibt von Aktivitätsdaten getrennt.
         </p>
+        <details className="mt-3 rounded-lg border border-line bg-surface/40">
+          <summary className="cursor-pointer px-3 py-2 text-sm font-medium text-sky-300 underline underline-offset-4">
+            Alle Details anzeigen
+          </summary>
+          <p className="px-3 pb-3 text-xs leading-relaxed text-muted">
+            Der Abgleich erfasst deinen Minecraft-Namen und die aktuelle Welt. Daraus werden
+            Wochenwerte je Welt gebildet; die Zeit umfasst auch AFK-Zeit. Die Erfassung ist nicht
+            rückwirkend. Owner sehen Teamwerte, Buildmanager nur ihre eigenen Werte und die ihrer
+            Builder. Du kannst diese Freigabe in „Mein Konto“ widerrufen. Gespeicherte Weltzeiten
+            werden dann gelöscht und du wirst abgemeldet. Für einen erneuten Staff-Center-Zugang
+            musst du die Freigabe wieder erteilen.
+          </p>
+        </details>
         <p className="mt-2 text-xs">
           <a className="text-brand underline" href="/datenschutz" target="_blank" rel="noopener noreferrer">
             Datenschutzerklärung öffnen
