@@ -1004,10 +1004,6 @@ function Login({
           Passwort
           <input className="field mt-1" type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" required />
         </label>
-        <p className="mt-2 text-sm text-muted">
-          Bei der ersten Anmeldung verwendest du das Startpasswort aus deiner Einladung. Nach der
-          E-Mail-Bestätigung legst du dein eigenes Passwort fest.
-        </p>
         {mfaRequired ? (
           <label className="mt-3 block text-sm">
             Authenticator-Code
