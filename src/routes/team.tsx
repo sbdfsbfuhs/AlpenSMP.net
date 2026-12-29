@@ -102,6 +102,23 @@ export const Route = createFileRoute("/team")({
   component: StaffPage,
 });
 
+function LoadingStatus({ children, className = "" }: { children: string; className?: string }) {
+  return (
+    <span className={`inline-flex items-center gap-2 ${className}`} role="status" aria-live="polite" aria-atomic="true">
+      <svg
+        className="size-4 shrink-0 animate-spin motion-reduce:animate-none"
+        viewBox="0 0 24 24"
+        fill="none"
+        aria-hidden="true"
+      >
+        <circle cx="12" cy="12" r="9" stroke="currentColor" strokeOpacity="0.25" strokeWidth="3" />
+        <path d="M21 12a9 9 0 0 0-9-9" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
+      </svg>
+      <span>{children}</span>
+    </span>
+  );
+}
+
 type Tab =
   | "roster"
   | "moderation"
@@ -384,7 +401,7 @@ function StaffPage() {
             {bootstrapError}
           </p>
         ) : null}
-        {!ready ? <p className="text-muted">Lade Zugang…</p> : null}
+        {!ready ? <LoadingStatus className="mx-auto justify-center text-sm text-muted">Zugang wird geladen …</LoadingStatus> : null}
         {ready && !user ? (
           firstPasswordSetupRequested ? (
             <FirstPasswordSetup
@@ -465,7 +482,7 @@ function FirstPasswordSetup({
 
   return (
     <div className="mx-auto max-w-md space-y-4">
-      <form className="card card-still panel-in p-6" onSubmit={submit}>
+      <form className="card card-still panel-in p-6" onSubmit={submit} aria-busy={busy}>
         <p className="kicker">E-Mail bestätigt</p>
         <h2 className="display mt-2 text-2xl">Eigenes Passwort festlegen</h2>
         <p className="mt-3 text-sm text-muted">
@@ -523,7 +540,7 @@ function FirstPasswordSetup({
         </label>
         {error ? <p className="mt-3 text-sm text-ember" role="alert">{error}</p> : null}
         <button className="btn-brand mt-5 w-full" type="submit" disabled={busy}>
-          {busy ? "Passwort wird eingerichtet…" : "Passwort festlegen"}
+          {busy ? <LoadingStatus className="justify-center">Passwort wird eingerichtet …</LoadingStatus> : "Passwort festlegen"}
         </button>
         <button
           className="btn-ghost mt-3 w-full"
@@ -965,7 +982,7 @@ function Login({
               ) : null}
               {emailSetupError ? <p className="mt-3 text-sm text-ember" role="alert">{emailSetupError}</p> : null}
               <button className="btn-brand mt-5 w-full" type="submit" disabled={emailSetupBusy}>
-                {emailSetupBusy ? "Link wird gesendet…" : "Bestätigungslink senden"}
+                {emailSetupBusy ? <LoadingStatus className="justify-center">Bestätigungslink wird gesendet …</LoadingStatus> : "Bestätigungslink senden"}
               </button>
             </>
           )}
@@ -976,20 +993,20 @@ function Login({
 
   return (
     <div className="mx-auto max-w-md space-y-4">
-      <form className="card card-still panel-in p-6" onSubmit={submit}>
+      <form className="card card-still panel-in p-6" onSubmit={submit} aria-busy={busy}>
         <h2 className="text-xl font-semibold">Anmelden</h2>
-        <p className="mt-2 text-sm text-muted">Melde dich mit E-Mail und Passwort an. Bei älteren Konten funktioniert auch der Teamname.</p>
+        <p className="mt-2 text-sm text-muted">Melde dich mit den Zugangsdaten deines Staff-Kontos an.</p>
         <label className="mt-5 block text-sm">
-          E-Mail oder Teamname
+          Anmeldename
           <input className="field mt-1" value={name} onChange={(e) => setName(e.target.value)} autoComplete="username" required />
         </label>
         <label className="mt-3 block text-sm">
-          Passwort oder Einrichtungscode
+          Passwort
           <input className="field mt-1" type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" required />
         </label>
         <p className="mt-2 text-sm text-muted">
-          Erste Anmeldung? Nutze den Einrichtungscode. Nach der E-Mail-Bestätigung legst du dein
-          eigenes Passwort fest.
+          Bei der ersten Anmeldung verwendest du das Startpasswort aus deiner Einladung. Nach der
+          E-Mail-Bestätigung legst du dein eigenes Passwort fest.
         </p>
         {mfaRequired ? (
           <label className="mt-3 block text-sm">
@@ -1085,7 +1102,7 @@ function Login({
               </div>
             </label>
             {loadingMinecraftNameSuggestions ? (
-              <p className="mt-2 text-xs text-muted" role="status">Suche passende Servernamen…</p>
+              <p className="mt-2 text-xs text-muted"><LoadingStatus>Suche passende Servernamen …</LoadingStatus></p>
             ) : null}
             {minecraftNameSuggestionError ? (
               <p className="mt-2 text-xs text-amber-200" role="status">{minecraftNameSuggestionError}</p>
@@ -1097,7 +1114,9 @@ function Login({
                 onClick={() => void checkMinecraftName()}
                 disabled={checkingMinecraftName || !isValidMinecraftUsername(minecraftName.trim())}
               >
-                {checkingMinecraftName ? "Prüfe Serverdaten…" : "Minecraft-Name prüfen"}
+                {checkingMinecraftName
+                  ? <LoadingStatus>Serverdaten werden geprüft …</LoadingStatus>
+                  : "Minecraft-Name prüfen"}
               </button>
               {minecraftNameCheckMessage ? (
                 <span
@@ -1161,10 +1180,10 @@ function Login({
         ) : null}
         {error ? <p className="mt-3 text-sm text-ember">{error}</p> : null}
         <button className="btn-brand mt-5 w-full" type="submit" disabled={busy}>
-          {busy ? "Prüfe…" : "Rein"}
+          {busy ? <LoadingStatus className="justify-center">Anmeldung wird geprüft …</LoadingStatus> : "Rein"}
         </button>
       </form>
-      <form id="passwort-vergessen" className="card card-still p-6 scroll-mt-24" onSubmit={recover}>
+      <form id="passwort-vergessen" className="card card-still p-6 scroll-mt-24" onSubmit={recover} aria-busy={recoveryBusy}>
         <h2 className="text-lg font-semibold">Passwort vergessen?</h2>
         <p className="mt-2 text-sm text-muted">Link abgelaufen? Gib hier dieselbe persönliche E-Mail-Adresse ein und fordere einen neuen Passwort-Link an.</p>
         <label className="mt-4 block text-sm">
@@ -1179,7 +1198,7 @@ function Login({
           disabled={recoveryBusy || recoveryCooldownSeconds > 0}
         >
           {recoveryBusy
-            ? "Sende…"
+            ? <LoadingStatus className="justify-center">Passwort-Link wird angefordert …</LoadingStatus>
             : recoveryCooldownSeconds > 0
               ? `Erneut anfordern in ${recoveryCooldownSeconds}s`
               : "Passwort-Link anfordern"}
