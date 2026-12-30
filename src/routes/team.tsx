@@ -3,6 +3,7 @@ import { lazy, Suspense, useCallback, useEffect, useRef, useState, type FormEven
 import { PageHero, Shell } from "@/components/site/shell";
 import { SiteMascot } from "@/components/site/assistant";
 import { StaffChat } from "@/components/site/staff-chat";
+import { StaffGuidedTour, type StaffTourStep } from "@/components/site/staff-guided-tour";
 import { StaffWorldTimeConsentGate } from "@/components/site/staff-world-time-consent";
 import { PlayerSearch } from "@/components/site/staff-search";
 import { useLive } from "@/components/site/staff-live";
@@ -1212,6 +1213,12 @@ function Desk({
 }) {
   const real = user.role;
   const [view, setView] = useState<Role>(asRole(user.role));
+  const [tourOpen, setTourOpen] = useState(false);
+  const tourTriggerRef = useRef<HTMLButtonElement>(null);
+  const closeTour = useCallback(() => {
+    setTourOpen(false);
+    window.requestAnimationFrame(() => tourTriggerRef.current?.focus());
+  }, []);
   const shown = (real === "owner" ? view : user.role) as string;
   const previewing = shown !== real;
   const displayedUser = previewing ? { ...user, role: shown } : user;
@@ -1379,6 +1386,35 @@ function Desk({
   const otherGroups = TAB_GROUP_ORDER.filter((group) =>
     otherTabs.some((item) => item.group === group),
   );
+  const tourSteps: StaffTourStep[] = [
+    {
+      target: "staff-tour-welcome",
+      title: "Dein Zugang",
+      description: `Du bist als ${roleLabel(real)} angemeldet. Der Rundgang zeigt dir die Staff-Bereiche, die für deine Rolle freigegeben sind.`,
+    },
+    {
+      target: "staff-tour-quick-access",
+      title: "Schnellzugriff",
+      description: "Häufig genutzte Bereiche liegen direkt in der Navigationsleiste.",
+    },
+    ...(otherTabs.length ? [
+      {
+        target: "staff-tour-more",
+        title: "Weitere Bereiche",
+        description: "Nicht angeheftete Bereiche erreichst du hier, sortiert nach Themen.",
+      },
+      ...otherGroups.map((group, index) => ({
+        target: `staff-tour-group-${index}`,
+        title: group,
+        description: `Hier findest du die freigegebenen Bereiche aus „${group}“.`,
+      })),
+    ] : []),
+    {
+      target: "staff-tour-customize",
+      title: "Ansicht anpassen",
+      description: "Hier kannst du Bereiche anheften und sortieren. Das verändert keine Berechtigungen.",
+    },
+  ];
   const helpRows = useLive<ModItem>("helpRequests", canReadHelp);
   const absenceRows = useLive<ModItem>("absences", canReadAbsences);
   const canReadCommunity = can(shown, "community") && can(real, "community");
@@ -1518,7 +1554,7 @@ function Desk({
 
   return (
     <div>
-      <section className="staff-profile card card-still grid gap-4 p-4 sm:p-5 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
+      <section id="staff-tour-welcome" className="staff-profile card card-still grid gap-4 p-4 sm:p-5 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
         <div className="flex min-w-0 items-center gap-3">
           <span
             aria-hidden="true"
@@ -1538,6 +1574,17 @@ function Desk({
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2 sm:justify-end">
+          {!previewing ? (
+            <button
+              ref={tourTriggerRef}
+              type="button"
+              className="btn-brand"
+              aria-haspopup="dialog"
+              onClick={() => setTourOpen(true)}
+            >
+              Rundgang starten
+            </button>
+          ) : null}
           {can(shown, "help") ? (
             <button type="button" className="btn-ghost" onClick={() => void askHelp(user, note)}>
               Teamhilfe anfordern
@@ -1548,6 +1595,7 @@ function Desk({
           </button>
         </div>
       </section>
+      {tourOpen ? <StaffGuidedTour steps={tourSteps} onClose={closeTour} /> : null}
       {real === "owner" ? (
         <details className="staff-utility-search mt-4">
           <summary>Owner-Werkzeuge</summary>
@@ -1597,7 +1645,7 @@ function Desk({
         ) : null}
       <div className={`staff-layout mt-5 min-w-0${dockChat ? " has-chat" : ""}`}>
         <nav className="staff-nav" aria-label="Team-Bereiche">
-          <div className="staff-primary-nav">
+          <div id="staff-tour-quick-access" className="staff-primary-nav">
             {quickTabs.map((item) => {
               const count = badges[item.id] || 0;
               const selected = item.id === safeTab;
@@ -1617,16 +1665,16 @@ function Desk({
           </div>
           {otherTabs.length ? (
             <details className="staff-more">
-              <summary aria-label={otherUnreadCount > 0 ? `${otherUnreadCount} neue Hinweise in weiteren Bereichen` : undefined}>
+              <summary id="staff-tour-more" aria-label={otherUnreadCount > 0 ? `${otherUnreadCount} neue Hinweise in weiteren Bereichen` : undefined}>
                 Weitere Bereiche
                 {otherUnreadCount > 0 ? (
                   <span className="staff-nav-badge" aria-hidden="true">{otherUnreadCount}</span>
                 ) : null}
               </summary>
               <div className="staff-more-panel">
-                {otherGroups.map((group) => (
+                {otherGroups.map((group, index) => (
                   <section key={group} className="staff-more-group">
-                    <h2>{group}</h2>
+                    <h2 id={`staff-tour-group-${index}`}>{group}</h2>
                     <div className="staff-more-items">
                       {otherTabs.filter((item) => item.group === group).map((item) => (
                         <button
@@ -1650,7 +1698,7 @@ function Desk({
             </details>
           ) : null}
           <details className="staff-customize" inert={layoutLoading || previewing}>
-            <summary>
+            <summary id="staff-tour-customize">
               Ansicht anpassen
             </summary>
             <div className="staff-customize-panel">
