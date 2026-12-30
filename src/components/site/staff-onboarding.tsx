@@ -138,10 +138,10 @@ export function StaffOnboarding({
   return (
     <section
       id="staff-onboarding"
-      className="card card-still panel-in mb-5 p-5 sm:p-6"
+      className="card card-still panel-in mb-4 p-4 sm:p-5"
       aria-labelledby="staff-onboarding-title"
     >
-      <div className="flex flex-wrap items-start justify-between gap-4">
+      <div className="flex flex-wrap items-start justify-between gap-3">
         <div id="staff-tour-welcome" className="max-w-3xl">
           <p className="text-xs font-semibold uppercase tracking-wide text-brand">Dein Staff-Zugang</p>
           <h2 id="staff-onboarding-title" className="mt-1 text-xl font-bold text-fg sm:text-2xl">
@@ -179,21 +179,21 @@ export function StaffOnboarding({
       </div>
 
       {previewing ? (
-        <p className="mt-4 rounded-lg border border-amber-400/40 bg-amber-950/25 px-3 py-2 text-sm text-amber-100">
+        <p className="mt-3 rounded-lg border border-amber-400/40 bg-amber-950/25 px-3 py-2 text-sm text-amber-100">
           Die Rollen-Vorschau ist aktiv. Diese Einführung beschreibt deinen echten Zugang als {roleLabel(currentRole)}.
         </p>
       ) : null}
 
       {roleChange ? (
-        <div className="mt-4 grid gap-3 sm:grid-cols-2" aria-label="Änderungen deiner Bereiche">
+        <div className="mt-3 grid gap-2 sm:grid-cols-2" aria-label="Änderungen deiner Bereiche">
           {roleChange.added.length ? (
-            <div className="rounded-xl border border-emerald-500/30 bg-emerald-950/20 p-4">
+            <div className="rounded-xl border border-emerald-500/30 bg-emerald-950/20 p-3">
               <h3 className="font-semibold text-emerald-100">Neu verfügbar</h3>
               <p className="mt-1 text-sm text-emerald-100/80">{roleChange.added.map((tab) => tab.label).join(", ")}</p>
             </div>
           ) : null}
           {roleChange.removed.length ? (
-            <div className="rounded-xl border border-amber-500/30 bg-amber-950/20 p-4">
+            <div className="rounded-xl border border-amber-500/30 bg-amber-950/20 p-3">
               <h3 className="font-semibold text-amber-100">Nicht mehr verfügbar</h3>
               <p className="mt-1 text-sm text-amber-100/80">{roleChange.removed.map((tab) => tab.label).join(", ")}</p>
             </div>
@@ -206,27 +206,27 @@ export function StaffOnboarding({
         </div>
       ) : null}
 
-      <div className="mt-5">
+      <div className="mt-4">
         <h3 id="staff-tour-groups" className="font-semibold text-fg">Deine Bereiche ({tabs.length})</h3>
-        <div className="mt-2 grid gap-2 lg:grid-cols-2">
+        <div className="mt-2 grid items-start gap-2 lg:grid-cols-2">
           {groups.map((group, index) => {
             const groupTabs = tabs.filter((tab) => tab.group === group);
             return (
-              <details key={group} className="rounded-xl border border-line/70 bg-black/10 p-4" open>
+              <details key={group} className="rounded-xl border border-line/70 bg-black/10 p-3" open>
                 <summary id={`staff-tour-group-${index}`} className="cursor-pointer font-semibold text-fg">
                   {group} <span className="text-sm font-normal text-muted">· {groupTabs.length}</span>
                 </summary>
-                <ul className="mt-2 divide-y divide-line/50">
+                <ul className="mt-2 grid grid-cols-2 gap-1.5">
                   {groupTabs.map((tab) => (
-                    <li key={tab.id} className="py-3 first:pt-1 last:pb-1">
+                    <li key={tab.id}>
                       <button
                         type="button"
-                        className="text-left font-semibold text-fg underline decoration-brand/60 underline-offset-4 hover:text-brand focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+                        aria-label={`${tab.label}: ${describeTab(tab.id, currentRole)}`}
+                        className="w-full rounded-md border border-transparent px-2 py-1.5 text-left text-sm font-semibold text-fg hover:border-line hover:bg-white/5 hover:text-brand focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
                         onClick={() => onNavigate(tab.id)}
                       >
                         {tab.label}
                       </button>
-                      <p className="mt-1 text-sm leading-5 text-muted">{describeTab(tab.id, currentRole)}</p>
                     </li>
                   ))}
                 </ul>
