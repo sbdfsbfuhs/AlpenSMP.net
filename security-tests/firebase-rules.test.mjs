@@ -56,7 +56,7 @@ before(async () => {
         streamer: { uid: "streamer-uid", role: "streamer", disabled: false, email: "streamer@example.test", activityConsent },
         pending: { uid: "pending-uid", role: "helper", disabled: false, email: "pending@example.test" },
         firstowner: { uid: "first-owner-uid", role: "owner", disabled: false, email: "first-owner@example.test" },
-        expiredowner: { uid: "expired-owner-uid", role: "owner", disabled: false, ownerUntil: 1, email: "expired-owner@example.test" },
+        expiredowner: { uid: "expired-owner-uid", role: "owner", disabled: false, ownerUntil: 1, email: "expired-owner@example.test", activityConsent },
       },
       minecraftKnownPlayers: { TestPlayer: true },
       banGuide: {
@@ -270,6 +270,14 @@ test("staff data stays blocked until the account records valid activity consent"
   await assertSucceeds(set(ref(owner, "minecraftKnownPlayers/JustJoined"), true));
   await assertSucceeds(set(ref(firstOwner, "minecraftKnownPlayers/FirstLoginPlayer"), true));
   await assertFails(set(ref(expiredOwner, "minecraftKnownPlayers/ExpiredOwnerName"), true));
+  await assertFails(get(ref(expiredOwner, "staffUsers/expiredowner")));
+  await assertFails(get(ref(expiredOwner, "staffUsers")));
+  await assertFails(get(ref(expiredOwner, "staffByUid")));
+  await assertFails(get(ref(expiredOwner, "tickets")));
+  await assertFails(update(ref(expiredOwner, "staffUsers/expiredowner"), {
+    ownerUntil: Date.now() + 60_000,
+  }));
+  await assertFails(update(ref(expiredOwner, "staffUsers/helper"), { role: "admin" }));
   await assertFails(get(ref(pausedOwner, "minecraftKnownPlayers")));
   await assertFails(set(ref(pausedOwner, "minecraftKnownPlayers/PausedOwnerName"), true));
   await assertSucceeds(
@@ -288,6 +296,7 @@ test("only an active owner can maintain staff accounts and the sanitized directo
   await assertSucceeds(
     set(ref(owner, "staffDirectory/helper"), { role: "admin", disabled: false, lateDays: 4 }),
   );
+  await assertFails(update(ref(owner, "staffUsers/owner"), { ownerUntil: Date.now() + 60_000 }));
   await assertSucceeds(remove(ref(owner, "staffDirectory/helper")));
   await assertSucceeds(
     set(ref(owner, "staffDirectory/helper"), { role: "admin", disabled: false, lateDays: 4 }),
@@ -307,6 +316,11 @@ test("only an active owner can maintain staff accounts and the sanitized directo
     set(ref(admin, "staffDirectory/helper"), { role: "admin", disabled: false, lateDays: 4 }),
   );
   await assertFails(remove(ref(admin, "staffDirectory/helper")));
+});
+
+test("raw player history is not publicly readable", async () => {
+  const unauthenticated = environment.unauthenticatedContext().database();
+  await assertFails(get(ref(unauthenticated, "site_stats_history")));
 });
 
 test("staff read markers persist on the authenticated account and stay private", async () => {
