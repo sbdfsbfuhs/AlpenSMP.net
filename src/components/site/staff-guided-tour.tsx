@@ -5,6 +5,7 @@ export type StaffTourStep = {
   target: string;
   title: string;
   description: string;
+  onEnter?: () => void;
 };
 
 type HighlightRect = {
@@ -26,9 +27,11 @@ const HIGHLIGHT_GUTTER = 8;
 export function StaffGuidedTour({
   steps,
   onClose,
+  onComplete,
 }: {
   steps: readonly StaffTourStep[];
   onClose: () => void;
+  onComplete: () => void;
 }) {
   const [stepIndex, setStepIndex] = useState(0);
   const [highlight, setHighlight] = useState<HighlightRect | null>(null);
@@ -39,6 +42,8 @@ export function StaffGuidedTour({
   const dialogRef = useRef<HTMLDivElement>(null);
   const tooltipRef = useRef<HTMLDivElement>(null);
   const activeStep = steps[stepIndex];
+  const activeStepRef = useRef(activeStep);
+  activeStepRef.current = activeStep;
   const activeTarget = activeStep?.target;
 
   useEffect(() => {
@@ -49,90 +54,94 @@ export function StaffGuidedTour({
   }, []);
 
   useEffect(() => {
+    activeStepRef.current?.onEnter?.();
+  }, [stepIndex]);
+
+  useEffect(() => {
     if (!activeTarget) {
       onClose();
       return;
     }
 
-    const target = document.getElementById(activeTarget);
-    if (!target) {
-      setStepIndex((current) => current + 1);
-      return;
-    }
-
-    for (let ancestor = target.parentElement; ancestor; ancestor = ancestor.parentElement) {
-      if (ancestor instanceof HTMLDetailsElement) ancestor.open = true;
-    }
-
-    target.scrollIntoView({
-      behavior: reducedMotion ? "auto" : "smooth",
-      block: "center",
-      inline: "nearest",
-    });
-
-    const updatePosition = () => {
-      const bounds = target.getBoundingClientRect();
-      const left = Math.min(
-        Math.max(HIGHLIGHT_GUTTER, bounds.left - HIGHLIGHT_GUTTER),
-        window.innerWidth - HIGHLIGHT_GUTTER,
-      );
-      const top = Math.min(
-        Math.max(HIGHLIGHT_GUTTER, bounds.top - HIGHLIGHT_GUTTER),
-        window.innerHeight - HIGHLIGHT_GUTTER,
-      );
-      const right = Math.min(
-        window.innerWidth - HIGHLIGHT_GUTTER,
-        Math.max(left, bounds.right + HIGHLIGHT_GUTTER),
-      );
-      const bottom = Math.min(
-        window.innerHeight - HIGHLIGHT_GUTTER,
-        Math.max(top, bounds.bottom + HIGHLIGHT_GUTTER),
-      );
-      const nextHighlight = {
-        top,
-        left,
-        right,
-        bottom,
-        width: Math.max(0, right - left),
-        height: Math.max(0, bottom - top),
-      };
-      setHighlight(nextHighlight);
-
-      const tooltipHeight = tooltipRef.current?.getBoundingClientRect().height ?? 220;
-      const tooltipWidth = Math.min(416, window.innerWidth - 32);
-      let tooltipLeft = Math.min(
-        Math.max(16, left + nextHighlight.width / 2 - tooltipWidth / 2),
-        window.innerWidth - tooltipWidth - 16,
-      );
-      let tooltipTop: number;
-
-      if (window.innerWidth < 640) {
-        tooltipLeft = 16;
-        tooltipTop = Math.max(16, window.innerHeight - tooltipHeight - 16);
-      } else {
-        if (nextHighlight.width > tooltipWidth + 32) {
-          if (left >= tooltipWidth + 32) tooltipLeft = left - tooltipWidth - 16;
-          else if (window.innerWidth - right >= tooltipWidth + 32) tooltipLeft = right + 16;
-        }
-        const below = bottom + 14;
-        tooltipTop = below + tooltipHeight <= window.innerHeight - 16
-          ? below
-          : Math.max(16, top - tooltipHeight - 14);
+    let resizeObserver: ResizeObserver | null = null;
+    let updatePosition = () => undefined;
+    const frame = window.requestAnimationFrame(() => {
+      const targetElement = document.getElementById(activeTarget);
+      if (!targetElement) {
+        setHighlight(null);
+        return;
+      }
+      for (let ancestor = targetElement.parentElement; ancestor; ancestor = ancestor.parentElement) {
+        if (ancestor instanceof HTMLDetailsElement) ancestor.open = true;
       }
 
-      setTooltipPosition({ top: tooltipTop, left: tooltipLeft });
-    };
+      targetElement.scrollIntoView({
+        behavior: reducedMotion ? "auto" : "smooth",
+        block: "center",
+        inline: "nearest",
+      });
 
-    const frame = window.requestAnimationFrame(() => {
+      updatePosition = () => {
+        const bounds = targetElement.getBoundingClientRect();
+        const left = Math.min(
+          Math.max(HIGHLIGHT_GUTTER, bounds.left - HIGHLIGHT_GUTTER),
+          window.innerWidth - HIGHLIGHT_GUTTER,
+        );
+        const top = Math.min(
+          Math.max(HIGHLIGHT_GUTTER, bounds.top - HIGHLIGHT_GUTTER),
+          window.innerHeight - HIGHLIGHT_GUTTER,
+        );
+        const right = Math.min(
+          window.innerWidth - HIGHLIGHT_GUTTER,
+          Math.max(left, bounds.right + HIGHLIGHT_GUTTER),
+        );
+        const bottom = Math.min(
+          window.innerHeight - HIGHLIGHT_GUTTER,
+          Math.max(top, bounds.bottom + HIGHLIGHT_GUTTER),
+        );
+        const nextHighlight = {
+          top,
+          left,
+          right,
+          bottom,
+          width: Math.max(0, right - left),
+          height: Math.max(0, bottom - top),
+        };
+        setHighlight(nextHighlight);
+
+        const tooltipHeight = tooltipRef.current?.getBoundingClientRect().height ?? 220;
+        const tooltipWidth = Math.min(416, window.innerWidth - 32);
+        let tooltipLeft = Math.min(
+          Math.max(16, left + nextHighlight.width / 2 - tooltipWidth / 2),
+          window.innerWidth - tooltipWidth - 16,
+        );
+        let tooltipTop: number;
+
+        if (window.innerWidth < 640) {
+          tooltipLeft = 16;
+          tooltipTop = Math.max(16, window.innerHeight - tooltipHeight - 16);
+        } else {
+          if (nextHighlight.width > tooltipWidth + 32) {
+            if (left >= tooltipWidth + 32) tooltipLeft = left - tooltipWidth - 16;
+            else if (window.innerWidth - right >= tooltipWidth + 32) tooltipLeft = right + 16;
+          }
+          const below = bottom + 14;
+          tooltipTop = below + tooltipHeight <= window.innerHeight - 16
+            ? below
+            : Math.max(16, top - tooltipHeight - 14);
+        }
+
+        setTooltipPosition({ top: tooltipTop, left: tooltipLeft });
+      };
       updatePosition();
       if (stepIndex === 0) dialogRef.current?.focus();
+      resizeObserver = typeof ResizeObserver === "undefined"
+        ? null
+        : new ResizeObserver(updatePosition);
+      resizeObserver?.observe(targetElement);
+      window.addEventListener("scroll", updatePosition, true);
+      window.addEventListener("resize", updatePosition);
     });
-    const resizeObserver = typeof ResizeObserver === "undefined"
-      ? null
-      : new ResizeObserver(updatePosition);
-    resizeObserver?.observe(target);
-    window.addEventListener("scroll", updatePosition, true);
-    window.addEventListener("resize", updatePosition);
 
     return () => {
       window.cancelAnimationFrame(frame);
@@ -233,11 +242,11 @@ export function StaffGuidedTour({
               type="button"
               className="btn-brand"
               onClick={() => {
-                if (stepIndex === steps.length - 1) onClose();
+                if (stepIndex === steps.length - 1) onComplete();
                 else setStepIndex((current) => current + 1);
               }}
             >
-              {stepIndex === steps.length - 1 ? "Fertig" : "Weiter"}
+              {stepIndex === steps.length - 1 ? "Verstanden" : "Weiter"}
             </button>
           </div>
         </div>

@@ -23,52 +23,110 @@ const roleSummaries: Record<Role, string> = {
 function describeTab(id: string, role: Role) {
   switch (id) {
     case "roster":
-      return "Teamübersicht und Mitgliederliste.";
+      return "Hier findest du Teammitglieder, Abwesenheiten und Aktivität. Klicke ein Profilbild an, um es groß zu sehen.";
     case "absence":
-      return "Abwesenheiten eintragen oder prüfen.";
+      return "Melde hier eine Abwesenheit, wähle Start und Ende, ergänze bei Bedarf einen kurzen Hinweis und speichere. Im Kalender kannst du einen Tag anklicken, um die Details zu sehen.";
     case "tasks":
-      return "Offene Teamaufgaben ansehen und bearbeiten.";
+      return "Nimm eine passende Aufgabe an, halte den Status aktuell und trage beim Abschließen das Ergebnis ein. Mit Berechtigung kannst du oben eine Aufgabe mit Titel, Details, Zuweisung und optionaler Frist erstellen.";
     case "moderation":
       return can(role, "moderation")
-        ? "Spielerfälle prüfen und bearbeiten."
-        : "Moderationsfälle und vorhandene Notizen einsehen.";
+        ? "Suche den Spielernamen, wähle den richtigen Treffer und trage den konkreten Grund ein. Bei einem befristeten Bann kommt die Dauer dazu; prüfe den Eintrag vor dem Speichern."
+        : "Suche nach Spielernamen, Grund oder Teammitglied, um Moderationsfälle und interne Notizen einzusehen.";
     case "help":
       return can(role, "helpAct")
-        ? "Spieler-Supportanfragen bearbeiten."
-        : "Support-Anfragen prüfen; verfügbare Aktionen hängen von deiner Rolle ab.";
+        ? "Öffne ein Ticket und lies zuerst den bisherigen Verlauf. Schreibe die Antwort in „Antwort an den Spieler“; interne Hinweise gehören in „Neue interne Notiz“."
+        : "Öffne ein Ticket, um Verlauf und Status zu prüfen. Antworten und Statusänderungen sind je nach Rolle freigegeben.";
     case "community":
-      return "Eingereichte Community-Beiträge prüfen.";
+      return "Öffne eine Einreichung, prüfe Text, Bild und Freigaben und bearbeite danach ihren Prüfstatus.";
     case "ban":
-      return "Vorgehen und Hinweise zu Bannfällen nachschlagen.";
+      return "Nutze die Suche, um einen Bann-Grund oder ein Vorgehen nachzuschlagen. Prüfe die Hinweise, bevor du einen Fall bearbeitest.";
     case "archive":
-      return "Abgeschlossene Fälle und archivierte Einträge nachschlagen.";
+      return "Suche abgeschlossene Fälle nach Spieler, Grund oder Teammitglied und öffne einen Eintrag für den dokumentierten Verlauf.";
     case "commands":
-      return "Serverbefehle nachschlagen und — falls freigegeben — verwalten.";
+      return "Suche nach Befehl, Kategorie oder Beschreibung. Wenn du Befehle bearbeiten darfst, trägst du Name, optionale Kategorie und eine kurze Beschreibung ein.";
     case "rules":
-      return "Serverregeln ansehen; Bearbeitungsrechte hängen von deiner Rolle ab.";
+      return "Lies die aktuellen Serverregeln. Wenn Bearbeitungsfelder sichtbar sind, ändere nur den betroffenen Abschnitt und speichere deine Änderung.";
     case "guide":
-      return "Inhalte des Spieler-Guides ansehen oder bearbeiten.";
+      return "Nutze den Spieler-Guide zum Nachschlagen. Bei Bearbeitungsrechten kannst du freigegebene Inhalte anpassen und speichern.";
     case "news":
-      return "Ankündigungen für die Website verwalten.";
+      return "Wähle eine Ankündigung zum Prüfen oder Bearbeiten. Trage neue Texte in die beschrifteten Felder ein und veröffentliche erst, wenn Inhalt und Vorschau stimmen.";
     case "status":
-      return "Serverstatus und aktuelle Hinweise pflegen.";
+      return "Prüfe die aktuelle Meldung und aktualisiere Status und Hinweis, wenn sich der Serverzustand ändert.";
     case "stream":
-      return "Stream-Profile und Live-Status pflegen.";
+      return "Trage deine Streaming-Plattform und den passenden Kanal ein. Prüfe anschließend, ob Profil und Live-Status richtig angezeigt werden.";
     case "season":
-      return "Season- und Event-Inhalte verwalten.";
+      return "Öffne eine Season oder ein Event, prüfe Zeitraum und Hinweise und speichere Änderungen in den beschrifteten Feldern.";
     case "channels":
-      return "Die angezeigten Team- und Community-Kanäle verwalten.";
+      return "Prüfe Kanalname und Ziel-Link. Bearbeite nur freigegebene Kanäle und speichere die Änderung anschließend.";
     case "settings":
-      return "Dein Profil, deine Kontodaten und Sicherheitseinstellungen.";
+      return "Ändere Anzeigename, Akzentfarbe oder Profilbild im Profilbereich. Passwort und E-Mail änderst du weiter unten; lies dort die Bestätigungsschritte sorgfältig.";
     case "website":
-      return "Freigegebene Website-Inhalte bearbeiten.";
+      return "Öffne den passenden Website-Abschnitt, bearbeite die beschrifteten Inhalte und prüfe die Vorschau, bevor du speicherst.";
     case "users":
       return role === "buildmanager"
-        ? "Builder-Konten verwalten."
-        : "Teamkonten und Rollen verwalten.";
+        ? "Suche ein Builder-Konto oder lade ein neues Mitglied mit E-Mail und Teamnamen ein."
+        : "Suche ein Teamkonto. Beim Einladen brauchst du E-Mail und Teamnamen; als Owner wählst du zusätzlich die passende Rolle.";
     default:
       return "Diesen Bereich öffnen.";
   }
+}
+
+function tourStepsForTab(
+  tab: StaffGuideTab,
+  role: Role,
+  onNavigate: (tabId: string) => void,
+): StaffTourStep[] {
+  const areaStep: StaffTourStep = {
+    target: `staff-tour-area-${tab.id}`,
+    title: tab.label,
+    description: describeTab(tab.id, role),
+    onEnter: () => onNavigate(tab.id),
+  };
+  if (tab.id !== "absence") return [areaStep];
+
+  return [
+    {
+      ...areaStep,
+      target: "staff-tour-area-absence",
+      title: "Abwesenheit eintragen",
+      description: "Hier meldest du einen Zeitraum, in dem du selbst nicht verfügbar bist. Als Owner kannst du den Eintrag auch für ein anderes Teammitglied erstellen.",
+    },
+    ...(role === "owner" ? [{
+      target: "staff-tour-absence-person",
+      title: "Teammitglied auswählen",
+      description: "Wähle aus, für wen die Abwesenheit gilt. Für andere Rollen wird dieser Schritt übersprungen.",
+    }] : []),
+    {
+      target: "staff-tour-absence-from",
+      title: "Erster Abwesenheitstag",
+      description: "Wähle bei „Von“ den ersten Tag, an dem die Person fehlt.",
+    },
+    {
+      target: "staff-tour-absence-until",
+      title: "Letzter Abwesenheitstag",
+      description: "Wähle bei „Bis“ den letzten Tag. Er muss am selben oder nach dem ersten Tag liegen.",
+    },
+    {
+      target: "staff-tour-absence-reason",
+      title: "Kurzer Hinweis",
+      description: "Das Feld ist optional. Ein kurzer Grund wie „Ferien“ oder „Schule“ hilft dem Team bei der Planung.",
+    },
+    {
+      target: "staff-tour-absence-save",
+      title: "Abwesenheit speichern",
+      description: "Speichere den Eintrag erst, wenn Zeitraum und Person stimmen. Danach erscheint er im Kalender und in der Liste.",
+    },
+    {
+      target: "staff-tour-absence-calendar",
+      title: "Kalender lesen",
+      description: "Pfeile wechseln den Monat. Die Tagesfelder zeigen, wie viele Personen abwesend sind; wähle einen Tag, um Namen und Hinweise darunter zu sehen.",
+    },
+    {
+      target: "staff-tour-absence-list",
+      title: "Einträge prüfen",
+      description: "Hier stehen aktuelle und geplante Abwesenheiten zuerst. Vergangene bleiben zum Nachschauen erhalten; eigene Einträge oder als Owner auch Team-Einträge lassen sich entfernen.",
+    },
+  ];
 }
 
 export function StaffOnboarding({
@@ -78,8 +136,9 @@ export function StaffOnboarding({
   tabs,
   previousTabs,
   previewing,
-  moreTabs,
-  moreGroups,
+  currentTab,
+  hasMoreTabs,
+  onNavigate,
   onClose,
 }: {
   role: string;
@@ -88,8 +147,9 @@ export function StaffOnboarding({
   tabs: readonly StaffGuideTab[];
   previousTabs: readonly StaffGuideTab[];
   previewing: boolean;
-  moreTabs: readonly StaffGuideTab[];
-  moreGroups: readonly string[];
+  currentTab: string;
+  hasMoreTabs: boolean;
+  onNavigate: (tabId: string) => void;
   onClose: () => void;
 }) {
   const currentRole = asRole(role);
@@ -98,42 +158,30 @@ export function StaffOnboarding({
     : null;
   const [tourOpen, setTourOpen] = useState(false);
   const tourTriggerRef = useRef<HTMLButtonElement>(null);
+  const returnTabRef = useRef(currentTab);
   const closeTour = useCallback(() => {
     setTourOpen(false);
+    onNavigate(returnTabRef.current);
     window.requestAnimationFrame(() => tourTriggerRef.current?.focus());
-  }, []);
-  const moreAreaSteps = moreTabs.length
-    ? [
-        {
-          target: "staff-tour-more-panel",
-          title: "Weitere Bereiche",
-          description: `Die Liste öffnet sich für diesen Schritt. Hier findest du ${moreTabs.length} nicht angeheftete Bereiche, nach Themen sortiert.`,
-        },
-        ...moreGroups.map((group, index) => {
-          const groupTabs = moreTabs.filter((tab) => tab.group === group);
-          const descriptions = groupTabs
-            .map((tab) => `${tab.label}: ${describeTab(tab.id, currentRole)}`)
-            .join(" ");
-          return {
-            target: `staff-tour-more-group-${index}`,
-            title: group,
-            description: `${descriptions} Nach dem Rundgang kannst du einen Namen anklicken, um den Bereich zu öffnen.`,
-          };
-        }),
-      ]
-    : [];
+  }, [onNavigate]);
+  const finishTour = useCallback(() => {
+    setTourOpen(false);
+    onNavigate(returnTabRef.current);
+    onClose();
+    window.requestAnimationFrame(() => document.getElementById("staff-guide-reopen")?.focus());
+  }, [onClose, onNavigate]);
   const tourSteps: StaffTourStep[] = [
-    {
-      target: "staff-tour-welcome",
-      title: "Dein Zugang",
-      description: `Du bist als ${roleLabel(currentRole)} angemeldet. Die Einführung zeigt dir die Bereiche, die für deine Rolle freigegeben sind.`,
-    },
     {
       target: "staff-tour-quick-access",
       title: "Schnellzugriff",
       description: `Bis zu ${MAX_STAFF_QUICK_TABS} angeheftete Bereiche stehen oben. Ein Klick öffnet den Bereich direkt.`,
     },
-    ...moreAreaSteps,
+    ...(hasMoreTabs ? [{
+      target: "staff-tour-more",
+      title: "Weitere Bereiche",
+      description: "Hier öffnest du Bereiche, die nicht oben angeheftet sind. Im Rundgang gehen wir danach jeden freigegebenen Bereich einzeln durch.",
+    }] : []),
+    ...tabs.flatMap((tab) => tourStepsForTab(tab, currentRole, onNavigate)),
     ...(currentRole === "owner" ? [{
       target: "staff-tour-owner-tools-content",
       title: "Owner-Werkzeuge",
@@ -145,6 +193,10 @@ export function StaffOnboarding({
       description: `Hier sortierst du deine bis zu ${MAX_STAFF_QUICK_TABS} Schnellzugriffe. Das verändert keine Berechtigungen.`,
     },
   ];
+  function startTour() {
+    returnTabRef.current = currentTab;
+    setTourOpen(true);
+  }
 
   return (
     <section
@@ -172,17 +224,15 @@ export function StaffOnboarding({
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          {!previewing ? (
-            <button
-              ref={tourTriggerRef}
-              type="button"
-              className="btn-brand"
-              aria-haspopup="dialog"
-              onClick={() => setTourOpen(true)}
-            >
-              Rundgang starten
-            </button>
-          ) : null}
+          <button
+            ref={tourTriggerRef}
+            type="button"
+            className="btn-brand"
+            aria-haspopup="dialog"
+            onClick={startTour}
+          >
+            {previewing ? "Rundgang für diese Rolle" : "Rundgang starten"}
+          </button>
           <button type="button" className="btn-ghost" onClick={onClose}>
             Verstanden
           </button>
@@ -191,7 +241,7 @@ export function StaffOnboarding({
 
       {previewing ? (
         <p className="mt-3 rounded-lg border border-amber-400/40 bg-amber-950/25 px-3 py-2 text-sm text-amber-100">
-          Die Rollen-Vorschau ist aktiv. Diese Einführung beschreibt deinen echten Zugang als {roleLabel(currentRole)}.
+          Die Rollen-Vorschau zeigt Navigation und Rundgang für {roleLabel(currentRole)}. Aktionen außerhalb des Rundgangs können weiterhin echte Live-Daten ändern.
         </p>
       ) : null}
 
@@ -221,7 +271,12 @@ export function StaffOnboarding({
         Angeheftete Bereiche stehen oben in der Navigation. Weitere findest du unter{" "}
         <strong className="text-fg">Weitere Bereiche</strong>.
       </p>
-      {tourOpen ? <StaffGuidedTour steps={tourSteps} onClose={closeTour} /> : null}
+      {currentRole === "owner" && !previewing ? (
+        <p className="mt-2 text-sm leading-5 text-muted">
+          Als Owner kannst du unter <strong className="text-fg">Owner-Werkzeuge</strong> eine Rollen-Vorschau wählen und danach den Rundgang für diese Rolle separat starten.
+        </p>
+      ) : null}
+      {tourOpen ? <StaffGuidedTour steps={tourSteps} onClose={closeTour} onComplete={finishTour} /> : null}
     </section>
   );
 }

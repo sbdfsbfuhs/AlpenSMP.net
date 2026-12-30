@@ -602,7 +602,7 @@ export function AbsenceBoard({ real, view, note, username }: { real: string; vie
   return (
     <section className="space-y-4">
       {edit ? (
-        <form className="card card-still space-y-4 p-5" onSubmit={(event) => void saveAbsence(event)}>
+        <form id="staff-tour-absence-form" className="card card-still space-y-4 p-5" onSubmit={(event) => void saveAbsence(event)}>
           <div>
             <p className="text-xs font-semibold uppercase tracking-wide text-brand">Teamplanung</p>
             <h2 className="mt-1 text-lg font-semibold">{owner ? "Abwesenheit eintragen" : "Eigene Abwesenheit"}</h2>
@@ -611,7 +611,7 @@ export function AbsenceBoard({ real, view, note, username }: { real: string; vie
           {owner ? (
             <label className="block text-sm font-medium">
               Für Teammitglied
-              <select className="field mt-1" value={who} onChange={(e) => setWho(e.target.value)}>
+              <select id="staff-tour-absence-person" className="field mt-1" value={who} onChange={(e) => setWho(e.target.value)}>
                 {teamMembers.map((name) => <option key={name} value={name}>{name}</option>)}
               </select>
             </label>
@@ -619,23 +619,23 @@ export function AbsenceBoard({ real, view, note, username }: { real: string; vie
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="block text-sm font-medium">
               Von
-              <input className="field mt-1" type="date" required value={from} onChange={(e) => setFrom(e.target.value)} />
+              <input id="staff-tour-absence-from" className="field mt-1" type="date" required value={from} onChange={(e) => setFrom(e.target.value)} />
             </label>
             <label className="block text-sm font-medium">
               Bis
-              <input className="field mt-1" type="date" required value={until} onChange={(e) => setUntil(e.target.value)} />
+              <input id="staff-tour-absence-until" className="field mt-1" type="date" required value={until} onChange={(e) => setUntil(e.target.value)} />
             </label>
           </div>
           <label className="block text-sm font-medium">
             Hinweis <span className="font-normal text-muted">(optional)</span>
-            <input className="field mt-1" placeholder="Zum Beispiel: Ferien oder Schule" value={reason} onChange={(e) => setReason(e.target.value)} />
+            <input id="staff-tour-absence-reason" className="field mt-1" placeholder="Zum Beispiel: Ferien oder Schule" value={reason} onChange={(e) => setReason(e.target.value)} />
           </label>
           {error ? <p className="text-sm text-ember" role="alert">{error}</p> : null}
-          <button className="btn-brand w-full sm:w-auto" type="submit" disabled={saving}>{saving ? "Speichere…" : "Abwesenheit speichern"}</button>
+          <button id="staff-tour-absence-save" className="btn-brand w-full sm:w-auto" type="submit" disabled={saving}>{saving ? "Speichere…" : "Abwesenheit speichern"}</button>
         </form>
       ) : null}
       <AbsenceCalendar rows={absenceRows.map(([, item]) => item)} today={today} />
-      <section className="card card-still space-y-3 p-4 sm:p-5" aria-labelledby="absence-list-heading">
+      <section id="staff-tour-absence-list" className="card card-still space-y-3 p-4 sm:p-5" aria-labelledby="absence-list-heading">
         <div>
           <h2 id="absence-list-heading" className="text-lg font-semibold">Eingetragene Abwesenheiten</h2>
           <p className="mt-1 text-sm text-muted">Aktuelle und geplante zuerst; vergangene Einträge bleiben zum Nachschauen erhalten.</p>
@@ -731,7 +731,7 @@ function AbsenceCalendar({ rows, today }: { rows: AbsenceCalendarRow[]; today: s
   }
 
   return (
-    <section className="card card-still space-y-4 p-4 sm:p-5" aria-labelledby="absence-calendar-heading">
+    <section id="staff-tour-absence-calendar" className="card card-still space-y-4 p-4 sm:p-5" aria-labelledby="absence-calendar-heading">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <p className="text-xs font-semibold uppercase tracking-wide text-brand">Übersicht</p>

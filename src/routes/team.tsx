@@ -1593,6 +1593,31 @@ function Desk({
   const [chatOpen, setChatOpen] = useState(false);
   const safeTab = tabs.some((item) => item.id === tab) ? tab : orderedTabs[0]?.id;
   const activeTab = tabs.find((item) => item.id === safeTab);
+  const staffMoreRef = useRef<HTMLDetailsElement>(null);
+  useEffect(() => {
+    const closeOnOutsideClick = (event: PointerEvent) => {
+      const menu = staffMoreRef.current;
+      if (!menu?.open || !(event.target instanceof Node) || menu.contains(event.target)) return;
+      menu.open = false;
+    };
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || !staffMoreRef.current?.open) return;
+      staffMoreRef.current.open = false;
+      staffMoreRef.current.querySelector("summary")?.focus();
+    };
+    document.addEventListener("pointerdown", closeOnOutsideClick);
+    document.addEventListener("keydown", closeOnEscape);
+    return () => {
+      document.removeEventListener("pointerdown", closeOnOutsideClick);
+      document.removeEventListener("keydown", closeOnEscape);
+    };
+  }, []);
+  const navigateStaffArea = useCallback((tabId: string) => {
+    const nextTab = TABS.find((item) => item.id === tabId);
+    if (!nextTab || !staffTabsForRole(shown, TABS).some((item) => item.id === tabId)) return;
+    if (staffMoreRef.current?.open) staffMoreRef.current.open = false;
+    setTab(nextTab.id);
+  }, [shown]);
   useEffect(() => {
     let active = true;
     setLayoutLoading(true);
@@ -1816,6 +1841,18 @@ function Desk({
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2 sm:justify-end">
+          <button
+            id="staff-guide-reopen"
+            type="button"
+            aria-controls={guideState.open ? "staff-onboarding" : undefined}
+            aria-expanded={guideState.open}
+            aria-label="Einführung und Rundgang öffnen"
+            title="Einführung und Rundgang"
+            className="min-h-10 px-2 text-xs font-semibold text-muted underline underline-offset-4 hover:text-fg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+            onClick={openGuide}
+          >
+            Hilfe
+          </button>
           {can(shown, "help") ? (
             <button type="button" className="btn-ghost" onClick={() => void askHelp(user, note)}>
               Teamhilfe anfordern
@@ -1880,29 +1917,21 @@ function Desk({
         ) : null}
       {guideState.open ? (
         <StaffOnboarding
-          role={real}
-          previousRole={guideState.previousRole ? asRole(guideState.previousRole) : null}
-          firstVisit={guideState.completedRole === null && guideState.previousRole === null}
-          tabs={guideTabs}
-          previousTabs={previousGuideTabs}
+          role={shown}
+          previousRole={!previewing && guideState.previousRole ? asRole(guideState.previousRole) : null}
+          firstVisit={!previewing && guideState.completedRole === null && guideState.previousRole === null}
+          tabs={previewing ? tabs : guideTabs}
+          previousTabs={previewing ? [] : previousGuideTabs}
           previewing={previewing}
-          moreTabs={otherTabs}
-          moreGroups={otherGroups}
+          currentTab={safeTab || ""}
+          hasMoreTabs={otherTabs.length > 0}
+          onNavigate={navigateStaffArea}
           onClose={closeGuide}
         />
       ) : null}
       <div className={`staff-layout mt-5 min-w-0${dockChat ? " has-chat" : ""}`}>
         <nav className="staff-nav" aria-label="Team-Bereiche">
           <div id="staff-tour-quick-access" className="staff-primary-nav">
-            <button
-              type="button"
-              aria-controls={guideState.open ? "staff-onboarding" : undefined}
-              aria-expanded={guideState.open}
-              className={`staff-nav-button${guideState.open ? " is-active" : ""}`}
-              onClick={openGuide}
-            >
-              Einführung
-            </button>
             {quickTabs.map((item) => {
               const count = badges[item.id] || 0;
               const selected = item.id === safeTab;
@@ -1921,7 +1950,7 @@ function Desk({
             })}
           </div>
           {otherTabs.length ? (
-            <details className="staff-more">
+            <details ref={staffMoreRef} className="staff-more">
               <summary id="staff-tour-more" aria-label={otherUnreadCount > 0 ? `${otherUnreadCount} neue Hinweise in weiteren Bereichen` : undefined}>
                 Weitere Bereiche
                 {otherUnreadCount > 0 ? (
@@ -2015,8 +2044,8 @@ function Desk({
             onBansChange={setMinecraftBans}
           />
           ) : null}
+          <div id={safeTab ? `staff-tour-area-${safeTab}` : undefined} className="panel-in min-w-0 px-1" key={safeTab}>
           <Suspense fallback={<p className="text-sm text-muted">Lade Bereich…</p>}>
-          <div className="panel-in min-w-0 px-1" key={safeTab}>
             {safeTab === "moderation" ? (
               <>
                 <Moderation
@@ -2080,8 +2109,8 @@ function Desk({
             {safeTab === "website" ? <Website user={displayedUser} note={note} /> : null}
             {safeTab === "archive" ? <Archive user={displayedUser} note={note} /> : null}
             {safeTab === "users" ? <Accounts note={note} actor={displayedUser} /> : null}
-          </div>
           </Suspense>
+          </div>
         </section>
         {dockChat ? (
           <div id="staff-chat-sidebar" className="staff-chat-dock sticky top-20 hidden h-[calc(100vh-6rem)] min-w-0 xl:block">
