@@ -139,8 +139,16 @@ async function adminDatabaseRequest<T>(
     return { value: null, etag: null, status: 412 };
   }
   if (!response.ok) {
-    console.error("[Staff-Geräte] Firebase-Sicherheitsdatenbank fehlgeschlagen.", response.status);
-    throw new Error("Die Gerätesicherheit konnte gerade nicht geprüft werden.");
+    console.error("[Staff-Geräte] Firebase-Sicherheitsdatenbank fehlgeschlagen.", {
+      method,
+      status: response.status,
+    });
+    if (response.status === 401 || response.status === 403) {
+      throw new Error(
+        `Firebase hat den sicheren Serverzugriff abgelehnt (HTTP ${response.status}).`,
+      );
+    }
+    throw new Error(`Die Gerätesicherheitsprüfung ist fehlgeschlagen (Firebase HTTP ${response.status}).`);
   }
   const body = method === "GET" ? await response.json() as T | null : null;
   return {
