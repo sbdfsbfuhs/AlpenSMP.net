@@ -1731,13 +1731,14 @@ function Desk({
           tabs={guideTabs}
           previousTabs={previousGuideTabs}
           previewing={previewing}
+          hasMoreAreas={otherTabs.length > 0}
           onClose={closeGuide}
           onNavigate={navigateFromGuide}
         />
       ) : null}
       <div className={`staff-layout mt-5 min-w-0${dockChat ? " has-chat" : ""}`}>
         <nav className="staff-nav" aria-label="Team-Bereiche">
-          <div className="staff-primary-nav">
+          <div id="staff-tour-quick-access" className="staff-primary-nav">
             <button
               type="button"
               aria-controls={guideState.open ? "staff-onboarding" : undefined}
@@ -1766,7 +1767,7 @@ function Desk({
           </div>
           {otherTabs.length ? (
             <details className="staff-more">
-              <summary aria-label={otherUnreadCount > 0 ? `${otherUnreadCount} neue Hinweise in weiteren Bereichen` : undefined}>
+              <summary id="staff-tour-more" aria-label={otherUnreadCount > 0 ? `${otherUnreadCount} neue Hinweise in weiteren Bereichen` : undefined}>
                 Weitere Bereiche
                 {otherUnreadCount > 0 ? (
                   <span className="staff-nav-badge" aria-hidden="true">{otherUnreadCount}</span>
@@ -1799,7 +1800,7 @@ function Desk({
             </details>
           ) : null}
           <details className="staff-customize" inert={layoutLoading || previewing}>
-            <summary>
+            <summary id="staff-tour-customize">
               Ansicht anpassen
             </summary>
             <div className="staff-customize-panel">
