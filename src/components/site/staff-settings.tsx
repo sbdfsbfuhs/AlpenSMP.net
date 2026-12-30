@@ -185,7 +185,13 @@ export function Settings({
     event.preventDefault();
     setProfileBusy(true);
     try {
-      const profile = await saveStaffProfile(user.username, displayName, profileColor, avatarChange);
+      const profile = await saveStaffProfile(
+        user.username,
+        displayName,
+        profileColor,
+        avatarChange,
+        user.minecraftName,
+      );
       onProfileChange(profile);
       setAvatarChange(undefined);
       note("Profil gespeichert");
@@ -324,11 +330,13 @@ export function Settings({
         <form className="card card-still p-5" onSubmit={saveProfile}>
           <h2 className="text-lg font-semibold">Dein Profil</h2>
           <p className="mt-1 text-sm text-muted">
-            Login-Name und Berechtigungen bleiben unverändert. Der Anzeigename und die Farbe sind im Team sichtbar.
+            Login-Name und Berechtigungen bleiben unverändert. Der Anzeigename und die Farbe sind im Team sichtbar;
+            ohne eigenes Profilbild wird der Kopf zum verknüpften Minecraft-Namen angezeigt.
           </p>
           <div className="mt-4 flex items-center gap-3 rounded-xl border border-line bg-bg/60 p-3">
             <StaffProfileAvatar
               username={user.username}
+              minecraftName={user.minecraftName}
               avatarData={avatarData || undefined}
               color={profileColor}
               className="size-14"
@@ -337,7 +345,9 @@ export function Settings({
               <p className="truncate font-semibold" style={{ color: profileColor }}>
                 {displayName.trim() || user.username}
               </p>
-              <p className="truncate text-xs text-muted">@{user.username} · Vorschau im Chat</p>
+              <p className="truncate text-xs text-muted">
+                Minecraft: {user.minecraftName || "nicht verknüpft"} · Vorschau im Chat
+              </p>
             </div>
           </div>
           <label className="mt-4 block text-sm">

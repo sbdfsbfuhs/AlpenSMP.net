@@ -47,6 +47,7 @@ import { captureStaffLoginSideEffect } from "./staff-login-audit.ts";
 import {
   hasCurrentStaffActivityConsent,
   isValidMinecraftUsername,
+  staffMinecraftNameFromConsent,
   StaffActivityConsentRequired,
   STAFF_ACTIVITY_CONSENT_VERSION,
   STAFF_WORLD_TIME_CONSENT_VERSION,
@@ -76,6 +77,7 @@ export type StaffSession = {
   displayName?: string;
   profileColor?: StaffProfileColor;
   avatarData?: string;
+  minecraftName?: string;
   loginWarning?: string;
 };
 
@@ -165,6 +167,7 @@ export type StaffProfile = {
   displayName?: string;
   profileColor?: StaffProfileColor;
   avatarData?: string;
+  minecraftName?: string;
 };
 
 export function isStaffProfileColor(value: unknown): value is StaffProfileColor {
@@ -675,6 +678,7 @@ export async function saveStaffProfile(
   displayName: string,
   profileColor: StaffProfileColor,
   avatarData?: string | null,
+  minecraftName?: string,
 ) {
   const name = staffName(username);
   const cleanName = displayName.trim();
@@ -683,6 +687,8 @@ export async function saveStaffProfile(
   if (!isStaffProfileColor(profileColor)) throw new Error("Bitte eine gültige Profilfarbe wählen.");
   if (avatarData !== undefined && avatarData !== null && !isStaffProfileAvatar(avatarData))
     throw new Error("Das Profilbild ist ungültig oder zu gross. Bitte lade es erneut hoch.");
+  if (minecraftName !== undefined && !isValidMinecraftUsername(minecraftName))
+    throw new Error("Der verknüpfte Minecraft-Name ist ungültig. Bitte melde dich erneut an.");
   await Promise.all([
     fbUpdate(`staffDirectory/${name}`, {
       displayName: cleanName || null,
@@ -691,12 +697,14 @@ export async function saveStaffProfile(
     fbUpdate(`staffChatProfiles/${name}`, {
       displayName: cleanName || null,
       profileColor,
+      ...(minecraftName !== undefined ? { minecraftName } : {}),
       ...(avatarData !== undefined ? { avatarData } : {}),
     }),
   ]);
   return {
     displayName: cleanName || undefined,
     profileColor,
+    ...(minecraftName === undefined ? {} : { minecraftName }),
     ...(avatarData === undefined ? {} : { avatarData: avatarData || undefined }),
   } satisfies StaffProfile;
 }
@@ -1249,6 +1257,7 @@ export async function loginStaff(
       11_500,
     ),
   ].filter((warning): warning is string => Boolean(warning));
+  const minecraftName = staffMinecraftNameFromConsent(row.activityConsent);
   return {
     username,
     role: row.role || link.role || "helper",
@@ -1258,6 +1267,7 @@ export async function loginStaff(
     uid: signed.uid,
     staffDeviceId: signed.staffDeviceId,
     mfaEnabled: signed.mfaEnabled,
+    ...(minecraftName ? { minecraftName } : {}),
     ...(loginWarnings.length ? { loginWarning: `Anmeldung erfolgreich. ${loginWarnings.join(" ")}` } : {}),
   };
 }

@@ -6,6 +6,7 @@ import {
   fbRemove,
   isStaffProfileAvatar,
   isStaffProfileColor,
+  isValidMinecraftUsername,
   type StaffProfile,
   type StaffSession,
 } from "@/lib/alpen/staff";
@@ -134,6 +135,9 @@ function ChatThread({ path, user }: { path: string; user: StaffSession }) {
                   displayName: typeof profile.displayName === "string" ? profile.displayName : undefined,
                   profileColor: isStaffProfileColor(profile.profileColor) ? profile.profileColor : undefined,
                   avatarData: isStaffProfileAvatar(profile.avatarData) ? profile.avatarData : undefined,
+                  minecraftName: isValidMinecraftUsername(profile.minecraftName)
+                    ? profile.minecraftName
+                    : undefined,
                 }
               : null,
           ] as const;
@@ -298,6 +302,7 @@ function ChatThread({ path, user }: { path: string; user: StaffSession }) {
                 {!grouped ? (
                   <StaffProfileAvatar
                     username={author}
+                    minecraftName={profile?.minecraftName}
                     avatarData={profile?.avatarData}
                     color={accent}
                     className="size-7 text-[10px]"

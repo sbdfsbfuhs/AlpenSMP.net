@@ -12,6 +12,17 @@ export function isValidMinecraftUsername(value: unknown): value is string {
   return typeof value === "string" && /^[A-Za-z0-9_]{3,16}$/.test(value);
 }
 
+export function staffMinecraftNameFromConsent(value: unknown): string | undefined {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return undefined;
+  if (!("minecraftName" in value)) return undefined;
+  return isValidMinecraftUsername(value.minecraftName) ? value.minecraftName : undefined;
+}
+
+export function staffSkinAvatarUrl(minecraftName: unknown): string {
+  if (!isValidMinecraftUsername(minecraftName)) return "";
+  return `https://mc-heads.net/avatar/${encodeURIComponent(minecraftName)}/64`;
+}
+
 export function hasCurrentStaffActivityConsent(value: unknown) {
   if (!value || typeof value !== "object" || Array.isArray(value)) return false;
   const consent = value as { version?: unknown; acceptedAt?: unknown; minecraftName?: unknown };

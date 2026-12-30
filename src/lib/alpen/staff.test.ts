@@ -4,6 +4,8 @@ import {
   hasCurrentStaffActivityConsent,
   hasCurrentStaffWorldTimeConsent,
   isValidMinecraftUsername,
+  staffMinecraftNameFromConsent,
+  staffSkinAvatarUrl,
   STAFF_ACTIVITY_CONSENT_VERSION,
   STAFF_WORLD_TIME_CONSENT_VERSION,
 } from "./staff-consent.ts";
@@ -87,6 +89,14 @@ describe("staff activity consent", () => {
     assert.equal(isValidMinecraftUsername("Test_Player"), true);
     assert.equal(isValidMinecraftUsername("ab"), false);
     assert.equal(isValidMinecraftUsername("name with spaces"), false);
+    assert.equal(staffMinecraftNameFromConsent(consent), "Test_Player");
+    assert.equal(staffMinecraftNameFromConsent({ minecraftName: "wrong name" }), undefined);
+    assert.equal(staffMinecraftNameFromConsent(null), undefined);
+    assert.equal(
+      staffSkinAvatarUrl(staffMinecraftNameFromConsent(consent)),
+      "https://mc-heads.net/avatar/Test_Player/64",
+    );
+    assert.equal(staffSkinAvatarUrl(undefined), "");
     assert.equal(hasCurrentStaffActivityConsent(consent), true);
     assert.equal(hasCurrentStaffActivityConsent({ ...consent, version: "old-version" }), false);
     assert.equal(hasCurrentStaffActivityConsent({ ...consent, acceptedAt: NaN }), false);

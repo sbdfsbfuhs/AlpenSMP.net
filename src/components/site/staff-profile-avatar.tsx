@@ -1,21 +1,22 @@
 import { useEffect, useState } from "react";
 import { isStaffProfileAvatar } from "@/lib/alpen/staff";
+import { staffSkinAvatarUrl } from "@/lib/alpen/staff-consent";
 
 export function StaffProfileAvatar({
   username,
+  minecraftName,
   avatarData,
   color,
   className,
 }: {
   username: string;
+  minecraftName?: string;
   avatarData?: string;
   color: string;
   className: string;
 }) {
   const uploadedAvatar = isStaffProfileAvatar(avatarData) ? avatarData : "";
-  const skinAvatar = /^[A-Za-z0-9_]{3,16}$/.test(username)
-    ? `https://mc-heads.net/avatar/${encodeURIComponent(username)}/64`
-    : "";
+  const skinAvatar = staffSkinAvatarUrl(minecraftName);
   const [imageSource, setImageSource] = useState(uploadedAvatar || skinAvatar);
 
   useEffect(() => {

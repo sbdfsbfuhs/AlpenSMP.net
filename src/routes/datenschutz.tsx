@@ -279,7 +279,8 @@ function PrivacyPage() {
           WebP-Bild wird im Browser quadratisch zugeschnitten, auf 128 × 128 Pixel verkleinert und
           als JPEG in der Firebase Realtime Database gespeichert. Das Profil ist nur für aktive,
           angemeldete Staff-Mitglieder lesbar; ein eigenes Bild kann jederzeit entfernt werden.
-          Fehlt ein eigenes Bild, wird der Minecraft-Kopf anhand des Staff-Minecraft-Namens von{" "}
+          Fehlt ein eigenes Bild, wird der Minecraft-Kopf anhand des bei der Aktivitätsfreigabe
+          verknüpften Ingame-Namens von{" "}
           <a
             className="text-brand underline"
             href="https://mc-heads.net"

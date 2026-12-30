@@ -99,6 +99,7 @@ import {
   type StaffProfile,
   type StaffSession,
 } from "@/lib/alpen/staff";
+import { staffMinecraftNameFromConsent } from "@/lib/alpen/staff-consent";
 
 export const Route = createFileRoute("/team")({
   head: () => ({
@@ -1472,23 +1473,36 @@ function Desk({
     void Promise.all([
       fbGet<StaffProfile>(`staffDirectory/${user.username}`),
       fbGet<StaffProfile>(`staffChatProfiles/${user.username}`),
+      fbGet<{ activityConsent?: unknown }>(`staffUsers/${user.username}`),
     ])
-      .then(async ([profile, chatProfile]) => {
+      .then(async ([profile, chatProfile, staffAccount]) => {
         if (!active) return;
+        const minecraftName =
+          staffMinecraftNameFromConsent(staffAccount?.activityConsent) ?? user.minecraftName;
         const profileColor = isStaffProfileColor(profile?.profileColor)
           ? profile.profileColor
           : "#e1062c";
-        if (!chatProfile) {
-          await fbUpdate(`staffChatProfiles/${user.username}`, {
-            displayName: typeof profile?.displayName === "string" ? profile.displayName : null,
-            profileColor,
-          });
+        if (!chatProfile || chatProfile.minecraftName !== minecraftName) {
+          try {
+            await fbUpdate(`staffChatProfiles/${user.username}`, {
+              displayName: typeof profile?.displayName === "string" ? profile.displayName : null,
+              profileColor,
+              minecraftName: minecraftName ?? null,
+            });
+          } catch (error) {
+            console.error(
+              `[Staff Center] PROFILE-SKIN-001: Minecraft-Name für ${user.username} konnte nicht mit dem Chat-Profil synchronisiert werden.`,
+              error,
+            );
+            note("Der Minecraft-Skin konnte nicht im Chat-Profil gespeichert werden. Firebase-Regeln prüfen.");
+          }
         }
         if (!active) return;
         onProfileChange({
           displayName: typeof profile?.displayName === "string" ? profile.displayName : undefined,
           profileColor,
           avatarData: isStaffProfileAvatar(chatProfile?.avatarData) ? chatProfile.avatarData : undefined,
+          minecraftName,
         });
       })
       .catch((error: unknown) => {
@@ -1499,7 +1513,7 @@ function Desk({
     return () => {
       active = false;
     };
-  }, [user.username, user.role, onProfileChange, note]);
+  }, [user.username, user.role, user.minecraftName, onProfileChange, note]);
   const [staffLayout, setStaffLayout] = useState<StaffLayout>(DEFAULT_LAYOUT);
   const [layoutLoading, setLayoutLoading] = useState(true);
   const [layoutSaving, setLayoutSaving] = useState(false);

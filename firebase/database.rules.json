@@ -172,6 +172,9 @@
         "avatarData": {
           ".validate": "newData.isString() && newData.val().length <= 40000 && newData.val().matches(/^data:image\\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/)"
         },
+        "minecraftName": {
+          ".validate": "newData.isString() && newData.val().matches(/^[A-Za-z0-9_]{3,16}$/) && newData.val() == root.child('staffUsers').child($name).child('activityConsent').child('minecraftName').val()"
+        },
         "$other": {
           ".validate": false
         }

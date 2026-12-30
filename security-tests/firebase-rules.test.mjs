@@ -166,6 +166,7 @@ test("chat profiles are visible to active staff and editable only by their owner
     displayName: "Owner",
     profileColor: "#3b82f6",
     avatarData: "data:image/jpeg;base64,abc=",
+    minecraftName: "TestPlayer",
   };
   await assertSucceeds(set(ref(owner, "staffChatProfiles/owner"), profile));
   await assertSucceeds(get(ref(helper, "staffChatProfiles/owner")));
@@ -178,6 +179,11 @@ test("chat profiles are visible to active staff and editable only by their owner
   await assertFails(set(ref(helper, "staffChatProfiles/owner"), profile));
   await assertFails(set(ref(helper, "staffChatProfiles/helper"), {
     profileColor: "#ffffff",
+  }));
+  await assertFails(set(ref(helper, "staffChatProfiles/helper"), {
+    displayName: "Team Helfer",
+    profileColor: "#14b8a6",
+    minecraftName: "OtherPlayer",
   }));
   await assertFails(set(
     ref(helper, "staffChatProfiles/helper/avatarData"),
