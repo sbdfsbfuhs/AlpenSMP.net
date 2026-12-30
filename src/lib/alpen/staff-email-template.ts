@@ -127,7 +127,7 @@ export function renderStaffEmail({
     : isStaffInvitation
       ? "Der Einrichtungslink ist nur kurze Zeit gültig. Ist er abgelaufen, fordere auf der Anmeldeseite einen neuen an. Deine E-Mail-Adresse ist dort bereits eingetragen. Wenn du diese Einladung nicht erwartest, ignoriere sie und kontaktiere den AlpenSMP-Owner."
       : isStaffInactivity
-        ? "Die Anzeige erfasst nur Besuche im Staff-Center. Sie sagt nicht aus, ob Aufgaben erledigt wurden. Wenn du gerade abwesend bist oder nicht weiter mitarbeiten kannst, melde dich bitte beim Owner."
+        ? "Die Anzeige erfasst nur Besuche im Staff-Center und sagt nichts über erledigte Aufgaben aus. Wenn du gerade nicht mitarbeiten kannst, ist das kein Problem: Trage deine Abwesenheit im Staff-Center im Bereich Abwesenheit ein. Die eingetragene Zeit wird bei der Inaktivitätsanzeige nicht mitgezählt."
         : isStaffLoginCode
           ? "Der Code ist 10 Minuten gültig und kann nur einmal verwendet werden. Teile ihn mit niemandem. Wenn du die Anmeldung nicht gestartet hast, ignoriere diese Nachricht und ändere vorsichtshalber dein Passwort."
         : "Der Link ist nur kurze Zeit gültig. Wenn du die Bestätigung nicht angefordert hast, ignoriere diese Nachricht.";

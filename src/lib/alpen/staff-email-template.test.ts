@@ -83,7 +83,10 @@ test("staff email templates include a matching subject, call to action, and text
   assert.match(inactivityReminder.text, /seit 5 Tagen keine Aktivität erfasst/);
   assert.match(inactivityReminder.text, /Erinnerungsschwelle liegt bei 3 Tagen/);
   assert.match(inactivityReminder.text, /18\. Okt\. 2026/);
-  assert.match(inactivityReminder.text, /sagt nicht aus, ob Aufgaben erledigt wurden/);
+  assert.match(inactivityReminder.text, /sagt nichts über erledigte Aufgaben aus/);
+  assert.match(inactivityReminder.text, /ist das kein Problem/);
+  assert.match(inactivityReminder.text, /Trage deine Abwesenheit im Staff-Center im Bereich Abwesenheit ein/);
+  assert.match(inactivityReminder.text, /bei der Inaktivitätsanzeige nicht mitgezählt/);
   assert.match(inactivityReminder.html, /href="https:\/\/alpensmp\.net\/team"/);
   assert.equal(selfActivityStatus.subject, inactivityReminder.subject);
   assert.equal(
