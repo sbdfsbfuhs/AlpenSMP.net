@@ -60,6 +60,10 @@ export function StaffGuidedTour({
       return;
     }
 
+    for (let ancestor = target.parentElement; ancestor; ancestor = ancestor.parentElement) {
+      if (ancestor instanceof HTMLDetailsElement) ancestor.open = true;
+    }
+
     target.scrollIntoView({
       behavior: reducedMotion ? "auto" : "smooth",
       block: "center",
@@ -106,6 +110,10 @@ export function StaffGuidedTour({
         tooltipLeft = 16;
         tooltipTop = Math.max(16, window.innerHeight - tooltipHeight - 16);
       } else {
+        if (nextHighlight.width > tooltipWidth + 32) {
+          if (left >= tooltipWidth + 32) tooltipLeft = left - tooltipWidth - 16;
+          else if (window.innerWidth - right >= tooltipWidth + 32) tooltipLeft = right + 16;
+        }
         const below = bottom + 14;
         tooltipTop = below + tooltipHeight <= window.innerHeight - 16
           ? below
@@ -161,8 +169,7 @@ export function StaffGuidedTour({
   }
 
   const maskStyle = {
-    backgroundColor: "rgba(3, 7, 18, 0.76)",
-    transition: reducedMotion ? "none" : "all 180ms cubic-bezier(0.2, 0.8, 0.2, 1)",
+    backgroundColor: "rgba(12, 8, 9, 0.78)",
   };
   const mask = highlight ? (
     <>
@@ -172,13 +179,12 @@ export function StaffGuidedTour({
       <div className="absolute right-0" style={{ ...maskStyle, top: highlight.top, left: highlight.right, height: highlight.height }} />
       <div
         aria-hidden="true"
-        className="absolute rounded-xl border-2 border-white shadow-[0_0_0_2px_var(--color-brand),0_0_24px_rgba(255,255,255,0.45)]"
+        className="absolute rounded-xl border-2 border-white shadow-[0_0_0_2px_var(--color-brand)]"
         style={{
           top: highlight.top,
           left: highlight.left,
           width: highlight.width,
           height: highlight.height,
-          transition: reducedMotion ? "none" : "all 180ms cubic-bezier(0.2, 0.8, 0.2, 1)",
         }}
       />
     </>
@@ -210,25 +216,30 @@ export function StaffGuidedTour({
           <h2 id="staff-tour-title" className="mt-3 text-lg font-bold">{activeStep.title}</h2>
           <p id="staff-tour-description" className="mt-2 text-sm leading-6 text-muted">{activeStep.description}</p>
         </div>
-        <div className="mt-5 flex justify-between gap-3">
-          <button
-            type="button"
-            className="btn-ghost"
-            disabled={stepIndex === 0}
-            onClick={() => setStepIndex((current) => Math.max(0, current - 1))}
-          >
-            Zurück
-          </button>
-          <button
-            type="button"
-            className="btn-brand"
-            onClick={() => {
-              if (stepIndex === steps.length - 1) onClose();
-              else setStepIndex((current) => current + 1);
-            }}
-          >
-            {stepIndex === steps.length - 1 ? "Fertig" : "Weiter"}
-          </button>
+        <div className="mt-5 flex items-center justify-between gap-3">
+          <p className="text-xs text-faint" aria-live="polite">
+            Schritt {stepIndex + 1} von {steps.length}
+          </p>
+          <div className="flex gap-2">
+            <button
+              type="button"
+              className="btn-ghost"
+              disabled={stepIndex === 0}
+              onClick={() => setStepIndex((current) => Math.max(0, current - 1))}
+            >
+              Zurück
+            </button>
+            <button
+              type="button"
+              className="btn-brand"
+              onClick={() => {
+                if (stepIndex === steps.length - 1) onClose();
+                else setStepIndex((current) => current + 1);
+              }}
+            >
+              {stepIndex === steps.length - 1 ? "Fertig" : "Weiter"}
+            </button>
+          </div>
         </div>
       </div>
     </div>,

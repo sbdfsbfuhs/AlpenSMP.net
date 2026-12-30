@@ -11,7 +11,14 @@ import { PlayerSearch } from "@/components/site/staff-search";
 import { useLive } from "@/components/site/staff-live";
 import { can, roleLabel, ROLES, asRole, type Role } from "@/lib/alpen/roles";
 import { suggestMinecraftPlayers } from "@/lib/alpen/minecraft";
-import { moveStaffLayoutTab, normalizeStaffLayout, reorderStaffLayoutTab, staffLayoutForView, type StaffLayout } from "@/lib/alpen/staff-layout";
+import {
+  MAX_STAFF_QUICK_TABS,
+  moveStaffLayoutTab,
+  normalizeStaffLayout,
+  reorderStaffLayoutTab,
+  staffLayoutForView,
+  type StaffLayout,
+} from "@/lib/alpen/staff-layout";
 import { staffTabsForRole } from "@/lib/alpen/staff-onboarding";
 import { staffGreeting } from "@/lib/alpen/staff-greeting";
 import {
@@ -1460,13 +1467,6 @@ function Desk({
       ? current
       : { ...current, open: true, previousRole: null });
   }
-  function navigateFromGuide(id: string) {
-    const selected = TABS.find((item) => item.id === id);
-    if (!selected || !guideTabs.some((item) => item.id === id)) return;
-    if (previewing) setView(asRole(real));
-    setTab(selected.id);
-    closeGuide();
-  }
   useEffect(() => {
     if (user.role === "streamer") return;
     let active = true;
@@ -1769,6 +1769,8 @@ function Desk({
   function layoutItems(list: keyof StaffLayout) {
     const ids = staffLayout[list].filter((id) => tabs.some((item) => item.id === id));
     const destination = list === "quickTabs" ? "moreTabs" : "quickTabs";
+    const quickAccessFull = destination === "quickTabs"
+      && staffLayout.quickTabs.length >= MAX_STAFF_QUICK_TABS;
     return ids.map((id, index) => {
       const item = tabs.find((candidate) => candidate.id === id);
       if (!item) return null;
@@ -1781,7 +1783,13 @@ function Desk({
           <div className="staff-layout-actions">
             <button type="button" className="staff-layout-action" disabled={layoutLoading || index === 0} aria-label={`${item.label} nach oben`} onClick={() => saveStaffLayout(reorderStaffLayoutTab(staffLayout, list, id, -1))}>↑</button>
             <button type="button" className="staff-layout-action" disabled={layoutLoading || index === ids.length - 1} aria-label={`${item.label} nach unten`} onClick={() => saveStaffLayout(reorderStaffLayoutTab(staffLayout, list, id, 1))}>↓</button>
-            <button type="button" className="staff-layout-move" disabled={layoutLoading} onClick={() => saveStaffLayout(moveStaffLayoutTab(staffLayout, id, destination))}>
+            <button
+              type="button"
+              className="staff-layout-move"
+              disabled={layoutLoading || quickAccessFull}
+              aria-describedby={quickAccessFull ? "staff-layout-quick-hint" : undefined}
+              onClick={() => saveStaffLayout(moveStaffLayoutTab(staffLayout, id, destination))}
+            >
               {destination === "quickTabs" ? "Anheften" : "Aus Schnellzugriff"}
             </button>
           </div>
@@ -1821,7 +1829,7 @@ function Desk({
       {real === "owner" ? (
         <details className="staff-utility-search mt-4">
           <summary>Owner-Werkzeuge</summary>
-          <div className="space-y-3 p-3">
+          <div id="staff-tour-owner-tools-content" className="space-y-3 p-3">
             <div className="flex flex-col gap-3 rounded-md border border-line/70 bg-surface/60 p-3 sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <p className="text-sm font-semibold text-fg">Rollen-Vorschau</p>
@@ -1845,6 +1853,11 @@ function Desk({
                 ))}
               </div>
             </div>
+            {shown === "owner" ? (
+              <Suspense fallback={null}>
+                <EmailTemplateTestCard note={note} />
+              </Suspense>
+            ) : null}
             {shown === "owner" ? <div inert={previewing}><StaffBackup /></div> : null}
           </div>
         </details>
@@ -1873,9 +1886,9 @@ function Desk({
           tabs={guideTabs}
           previousTabs={previousGuideTabs}
           previewing={previewing}
-          hasMoreAreas={otherTabs.length > 0}
+          moreTabs={otherTabs}
+          moreGroups={otherGroups}
           onClose={closeGuide}
-          onNavigate={navigateFromGuide}
         />
       ) : null}
       <div className={`staff-layout mt-5 min-w-0${dockChat ? " has-chat" : ""}`}>
@@ -1915,9 +1928,9 @@ function Desk({
                   <span className="staff-nav-badge" aria-hidden="true">{otherUnreadCount}</span>
                 ) : null}
               </summary>
-              <div className="staff-more-panel">
-                {otherGroups.map((group) => (
-                  <section key={group} className="staff-more-group">
+              <div id="staff-tour-more-panel" className="staff-more-panel">
+                {otherGroups.map((group, index) => (
+                  <section id={`staff-tour-more-group-${index}`} key={group} className="staff-more-group">
                     <h2>{group}</h2>
                     <div className="staff-more-items">
                       {otherTabs.filter((item) => item.group === group).map((item) => (
@@ -1958,7 +1971,9 @@ function Desk({
               <div className="staff-layout-columns">
                 <section>
                   <h3>Schnellzugriff</h3>
-                  <p className="staff-layout-hint">Reihenfolge der Hauptnavigation</p>
+                  <p id="staff-layout-quick-hint" className="staff-layout-hint">
+                    Maximal {MAX_STAFF_QUICK_TABS} direkt sichtbare Bereiche; weitere findest du unter „Weitere Bereiche“.
+                  </p>
                   <ol className="staff-layout-list">{layoutItems("quickTabs")}</ol>
                   {!staffLayout.quickTabs.length ? <p className="staff-layout-empty">Noch keine Bereiche angeheftet.</p> : null}
                 </section>
@@ -2052,10 +2067,7 @@ function Desk({
             ) : null}
             {safeTab === "guide" ? <GuideEditor real={shown} view={shown} note={note} /> : null}
             {safeTab === "roster" ? (
-              <div className="space-y-4">
-                {real === "owner" && shown === "owner" ? <EmailTemplateTestCard note={note} /> : null}
-                <Roster owner={shown === "owner"} viewRole={shown} username={user.username} note={note} />
-              </div>
+              <Roster owner={shown === "owner"} viewRole={shown} username={user.username} note={note} />
             ) : null}
             {safeTab === "settings" ? (
               <Settings user={displayedUser} note={note} onProfileChange={onProfileChange} onLogout={onLogout} />

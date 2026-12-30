@@ -1,6 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { staffLayoutForView } from "./staff-layout.ts";
+import {
+  MAX_STAFF_QUICK_TABS,
+  moveStaffLayoutTab,
+  normalizeStaffLayout,
+  staffLayoutForView,
+} from "./staff-layout.ts";
 import {
   countStaffNotifications,
   mergeStaffSeen,
@@ -28,6 +33,32 @@ test("normal view keeps the saved personal navigation", () => {
   );
 
   assert.deepEqual(layout, { quickTabs: ["users"], moreTabs: ["absence", "help"] });
+});
+
+test("caps the main navigation and keeps overflow areas available in more", () => {
+  const layout = normalizeStaffLayout(
+    {
+      quickTabs: ["roster", "moderation", "absence", "users", "website", "tasks", "ban"],
+      moreTabs: ["community"],
+    },
+    ["roster", "moderation", "absence", "users", "website", "tasks", "ban", "community"],
+    [],
+  );
+
+  assert.equal(layout.quickTabs.length, MAX_STAFF_QUICK_TABS);
+  assert.deepEqual(layout, {
+    quickTabs: ["roster", "moderation", "absence", "users", "website"],
+    moreTabs: ["community", "tasks", "ban"],
+  });
+});
+
+test("does not allow more than five pinned areas", () => {
+  const layout = {
+    quickTabs: ["one", "two", "three", "four", "five"],
+    moreTabs: ["six"],
+  };
+
+  assert.deepEqual(moveStaffLayoutTab(layout, "six", "quickTabs"), layout);
 });
 
 test("staff notification counts include unread updates and exclude resolved work", () => {

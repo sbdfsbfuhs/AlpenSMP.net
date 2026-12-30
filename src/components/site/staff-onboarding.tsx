@@ -1,5 +1,6 @@
 import { useCallback, useRef, useState } from "react";
 import { asRole, can, roleLabel, type Role } from "@/lib/alpen/roles";
+import { MAX_STAFF_QUICK_TABS } from "@/lib/alpen/staff-layout";
 import { diffStaffTabs } from "@/lib/alpen/staff-onboarding";
 import { StaffGuidedTour, type StaffTourStep } from "@/components/site/staff-guided-tour";
 
@@ -77,9 +78,9 @@ export function StaffOnboarding({
   tabs,
   previousTabs,
   previewing,
-  hasMoreAreas,
+  moreTabs,
+  moreGroups,
   onClose,
-  onNavigate,
 }: {
   role: string;
   previousRole: string | null;
@@ -87,21 +88,40 @@ export function StaffOnboarding({
   tabs: readonly StaffGuideTab[];
   previousTabs: readonly StaffGuideTab[];
   previewing: boolean;
-  hasMoreAreas: boolean;
+  moreTabs: readonly StaffGuideTab[];
+  moreGroups: readonly string[];
   onClose: () => void;
-  onNavigate: (id: string) => void;
 }) {
   const currentRole = asRole(role);
   const roleChange = previousRole
     ? diffStaffTabs(previousTabs, tabs)
     : null;
-  const groups = Array.from(new Set(tabs.map((tab) => tab.group)));
   const [tourOpen, setTourOpen] = useState(false);
   const tourTriggerRef = useRef<HTMLButtonElement>(null);
   const closeTour = useCallback(() => {
     setTourOpen(false);
     window.requestAnimationFrame(() => tourTriggerRef.current?.focus());
   }, []);
+  const moreAreaSteps = moreTabs.length
+    ? [
+        {
+          target: "staff-tour-more-panel",
+          title: "Weitere Bereiche",
+          description: `Die Liste öffnet sich für diesen Schritt. Hier findest du ${moreTabs.length} nicht angeheftete Bereiche, nach Themen sortiert.`,
+        },
+        ...moreGroups.map((group, index) => {
+          const groupTabs = moreTabs.filter((tab) => tab.group === group);
+          const descriptions = groupTabs
+            .map((tab) => `${tab.label}: ${describeTab(tab.id, currentRole)}`)
+            .join(" ");
+          return {
+            target: `staff-tour-more-group-${index}`,
+            title: group,
+            description: `${descriptions} Nach dem Rundgang kannst du einen Namen anklicken, um den Bereich zu öffnen.`,
+          };
+        }),
+      ]
+    : [];
   const tourSteps: StaffTourStep[] = [
     {
       target: "staff-tour-welcome",
@@ -109,29 +129,20 @@ export function StaffOnboarding({
       description: `Du bist als ${roleLabel(currentRole)} angemeldet. Die Einführung zeigt dir die Bereiche, die für deine Rolle freigegeben sind.`,
     },
     {
-      target: "staff-tour-groups",
-      title: "Deine Bereiche",
-      description: `Die ${tabs.length} freigegebenen Bereiche sind nach Themen sortiert und mit Kurzbeschreibungen versehen.`,
-    },
-    ...groups.map((group, index) => ({
-      target: `staff-tour-group-${index}`,
-      title: group,
-      description: `Hier findest du die freigegebenen Bereiche aus „${group}“. Ein Klick auf einen Bereich öffnet ihn im Staff-Center.`,
-    })),
-    {
       target: "staff-tour-quick-access",
       title: "Schnellzugriff",
-      description: "Angeheftete Bereiche erreichst du direkt. Ein Zähler zeigt neue Hinweise an.",
+      description: `Bis zu ${MAX_STAFF_QUICK_TABS} angeheftete Bereiche stehen oben. Ein Klick öffnet den Bereich direkt.`,
     },
-    ...(hasMoreAreas ? [{
-      target: "staff-tour-more",
-      title: "Weitere Bereiche",
-      description: "Nicht angeheftete Bereiche bleiben hier nach Themen geordnet erreichbar.",
+    ...moreAreaSteps,
+    ...(currentRole === "owner" ? [{
+      target: "staff-tour-owner-tools-content",
+      title: "Owner-Werkzeuge",
+      description: "Hier findest du Rollen-Vorschau, Datensicherung und den E-Mail-Vorlagentest. Im Alltag bleibt der Bereich zugeklappt.",
     }] : []),
     {
       target: "staff-tour-customize",
       title: "Ansicht anpassen",
-      description: "Hier kannst du Bereiche anheften und sortieren. Das verändert keine Berechtigungen.",
+      description: `Hier sortierst du deine bis zu ${MAX_STAFF_QUICK_TABS} Schnellzugriffe. Das verändert keine Berechtigungen.`,
     },
   ];
 
@@ -206,35 +217,10 @@ export function StaffOnboarding({
         </div>
       ) : null}
 
-      <div className="mt-4">
-        <h3 id="staff-tour-groups" className="font-semibold text-fg">Deine Bereiche ({tabs.length})</h3>
-        <div className="mt-2 grid items-start gap-2 lg:grid-cols-2">
-          {groups.map((group, index) => {
-            const groupTabs = tabs.filter((tab) => tab.group === group);
-            return (
-              <details key={group} className="rounded-xl border border-line/70 bg-black/10 p-3" open>
-                <summary id={`staff-tour-group-${index}`} className="cursor-pointer font-semibold text-fg">
-                  {group} <span className="text-sm font-normal text-muted">· {groupTabs.length}</span>
-                </summary>
-                <ul className="mt-2 grid grid-cols-2 gap-1.5">
-                  {groupTabs.map((tab) => (
-                    <li key={tab.id}>
-                      <button
-                        type="button"
-                        aria-label={`${tab.label}: ${describeTab(tab.id, currentRole)}`}
-                        className="w-full rounded-md border border-transparent px-2 py-1.5 text-left text-sm font-semibold text-fg hover:border-line hover:bg-white/5 hover:text-brand focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
-                        onClick={() => onNavigate(tab.id)}
-                      >
-                        {tab.label}
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              </details>
-            );
-          })}
-        </div>
-      </div>
+      <p className="mt-3 text-sm leading-5 text-muted">
+        Angeheftete Bereiche stehen oben in der Navigation. Weitere findest du unter{" "}
+        <strong className="text-fg">Weitere Bereiche</strong>.
+      </p>
       {tourOpen ? <StaffGuidedTour steps={tourSteps} onClose={closeTour} /> : null}
     </section>
   );
