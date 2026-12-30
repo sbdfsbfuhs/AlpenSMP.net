@@ -311,8 +311,11 @@ function ChatThread({ path, user }: { path: string; user: StaffSession }) {
                   <span className="size-7 shrink-0" />
                 )}
                 <div
-                  className={`min-w-0 rounded-2xl px-3 py-1.5 text-sm ${mine ? "rounded-br-md bg-brand text-white" : "rounded-bl-md border border-line bg-bg-raised"}`}
-                  style={!mine ? { borderColor: `${accent}80` } : undefined}
+                  className={`min-w-0 rounded-2xl px-3 py-1.5 text-sm ${mine ? "rounded-br-md border text-white" : "rounded-bl-md border border-line bg-bg-raised"}`}
+                  style={{
+                    borderColor: `${accent}${mine ? "a0" : "80"}`,
+                    ...(mine ? { backgroundColor: `${accent}30` } : {}),
+                  }}
                 >
                   {!mine && !grouped ? (
                     <p className="text-xs font-semibold" style={{ color: accent }}>
