@@ -151,7 +151,26 @@
           ".validate": "newData.isString() && newData.val().length >= 2 && newData.val().length <= 32"
         },
         "profileColor": {
-          ".validate": "newData.isString() && (newData.val() == '#e1062c' || newData.val() == '#f97316' || newData.val() == '#eab308' || newData.val() == '#22c55e' || newData.val() == '#06b6d4' || newData.val() == '#3b82f6' || newData.val() == '#8b5cf6' || newData.val() == '#ec4899')"
+          ".validate": "newData.isString() && (newData.val() == '#e1062c' || newData.val() == '#f97316' || newData.val() == '#eab308' || newData.val() == '#22c55e' || newData.val() == '#06b6d4' || newData.val() == '#3b82f6' || newData.val() == '#0ea5e9' || newData.val() == '#14b8a6' || newData.val() == '#6366f1' || newData.val() == '#a3e635' || newData.val() == '#8b5cf6' || newData.val() == '#ec4899')"
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
+    },
+    "staffChatProfiles": {
+      "$name": {
+        ".read": "auth != null && auth.token.staffDeviceId != null && root.child('staffSecurityDevices').child(auth.uid).child(auth.token.staffDeviceId).child('revokedAt').val() == null && (root.child('staffSecurityDevices').child(auth.uid).child(auth.token.staffDeviceId).child('expiresAt').val() == null || root.child('staffSecurityDevices').child(auth.uid).child(auth.token.staffDeviceId).child('expiresAt').val() > now) && auth.token.email_verified == true && !auth.token.email.matches(/.*@staff\\.alpensmp\\.net$/) && root.child('staffUsers').child(root.child('staffByUid').child(auth.uid).child('username').val()).child('activityConsent').child('version').val() == 'staff-activity-v3' && root.child('staffByUid').child(auth.uid).child('disabled').val() != true",
+        ".write": "auth != null && auth.token.staffDeviceId != null && root.child('staffSecurityDevices').child(auth.uid).child(auth.token.staffDeviceId).child('revokedAt').val() == null && (root.child('staffSecurityDevices').child(auth.uid).child(auth.token.staffDeviceId).child('expiresAt').val() == null || root.child('staffSecurityDevices').child(auth.uid).child(auth.token.staffDeviceId).child('expiresAt').val() > now) && auth.token.email_verified == true && !auth.token.email.matches(/.*@staff\\.alpensmp\\.net$/) && root.child('staffUsers').child(root.child('staffByUid').child(auth.uid).child('username').val()).child('activityConsent').child('version').val() == 'staff-activity-v3' && root.child('staffByUid').child(auth.uid).child('disabled').val() != true && ((root.child('staffByUid').child(auth.uid).child('role').val() == 'owner' || root.child('staffByUid').child(auth.uid).child('role').val() == 'Owner') || (root.child('staffByUid').child(auth.uid).child('username').val() == $name && root.child('staffUsers').child($name).child('uid').val() == auth.uid))",
+        ".validate": "newData.hasChildren(['profileColor'])",
+        "displayName": {
+          ".validate": "newData.isString() && newData.val().length >= 2 && newData.val().length <= 32"
+        },
+        "profileColor": {
+          ".validate": "newData.isString() && (newData.val() == '#e1062c' || newData.val() == '#f97316' || newData.val() == '#eab308' || newData.val() == '#22c55e' || newData.val() == '#06b6d4' || newData.val() == '#3b82f6' || newData.val() == '#0ea5e9' || newData.val() == '#14b8a6' || newData.val() == '#6366f1' || newData.val() == '#a3e635' || newData.val() == '#8b5cf6' || newData.val() == '#ec4899')"
+        },
+        "avatarData": {
+          ".validate": "newData.isString() && newData.val().length <= 40000 && newData.val().matches(/^data:image\\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/)"
         },
         "$other": {
           ".validate": false

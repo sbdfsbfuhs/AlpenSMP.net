@@ -274,6 +274,25 @@ function PrivacyPage() {
           einen Grok-Auth-Broker ist laut Betreiberangabe in der Live-Umgebung nicht aktiv.
         </p>
         <p>
+          Staff-Mitglieder können freiwillig einen Anzeigenamen, eine Akzentfarbe und ein Profilbild
+          für das interne Team-Panel und den Staff-Chat festlegen. Ein hochgeladenes PNG-, JPEG- oder
+          WebP-Bild wird im Browser quadratisch zugeschnitten, auf 128 × 128 Pixel verkleinert und
+          als JPEG in der Firebase Realtime Database gespeichert. Das Profil ist nur für aktive,
+          angemeldete Staff-Mitglieder lesbar; ein eigenes Bild kann jederzeit entfernt werden.
+          Fehlt ein eigenes Bild, wird der Minecraft-Kopf anhand des Staff-Minecraft-Namens von{" "}
+          <a
+            className="text-brand underline"
+            href="https://mc-heads.net"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            mc-heads.net
+          </a>{" "}
+          geladen. Dabei erhält dieser Anbieter den angefragten Minecraft-Namen und technische
+          Verbindungsdaten wie die IP-Adresse. Ist der Dienst nicht erreichbar, zeigt das Panel
+          stattdessen Initialen.
+        </p>
+        <p>
           Zur zusätzlichen Absicherung des Staff-Centers werden neue Browser oder Geräte einmalig
           per E-Mail-Code oder durch Freigabe auf einem bereits gemerkten Gerät bestätigt. Für
           gemerkte Geräte speichern wir eine zufällige Gerätekennung, eine grobe Browser-/Geräte-

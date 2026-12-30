@@ -1,5 +1,14 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { fbGet, fbPush, fbRemove, type StaffSession } from "@/lib/alpen/staff";
+import { StaffProfileAvatar } from "@/components/site/staff-profile-avatar";
+import {
+  fbGet,
+  fbPush,
+  fbRemove,
+  isStaffProfileAvatar,
+  isStaffProfileColor,
+  type StaffProfile,
+  type StaffSession,
+} from "@/lib/alpen/staff";
 import { SecurityDenied, SecurityDown, securityJson } from "@/lib/alpen/security";
 
 const TWO_WEEKS = 14 * 24 * 60 * 60 * 1000;
@@ -50,11 +59,22 @@ function ChatThread({ path, user }: { path: string; user: StaffSession }) {
   const [pinOpen, setPinOpen] = useState(false);
   const [remote, setRemote] = useState<Wire[]>([]);
   const [remotePin, setRemotePin] = useState<Msg | null>(null);
+  const [chatProfiles, setChatProfiles] = useState<Record<string, StaffProfile>>({});
   const [hint, setHint] = useState("Verbinden…");
   const box = useRef<HTMLDivElement>(null);
   const stick = useRef(true);
   const [away, setAway] = useState(0);
   const room = roomOf(path);
+  const profileFetchedAt = useRef(new Map<string, number>());
+  const recentAuthors = [
+    user.username,
+    ...remote
+      .slice(-60)
+      .reverse()
+      .map((item) => item.by)
+      .filter((name): name is string => typeof name === "string" && /^[A-Za-z0-9_]{3,16}$/.test(name)),
+  ];
+  const profileLookupKey = Array.from(new Set(recentAuthors)).slice(0, 20).sort().join("\u001f");
 
   useEffect(() => {
     let stop = false;
@@ -84,6 +104,71 @@ function ChatThread({ path, user }: { path: string; user: StaffSession }) {
       window.clearInterval(timer);
     };
   }, [room]);
+
+  useEffect(() => {
+    let stop = false;
+    const usernames = profileLookupKey.split("\u001f").filter(Boolean);
+
+    async function refreshProfiles(force = false) {
+      const now = Date.now();
+      const namesToFetch = usernames.filter((name) =>
+        force || now - (profileFetchedAt.current.get(name) || 0) >= 60_000,
+      );
+      if (!namesToFetch.length) return;
+      const fetched = await Promise.all(namesToFetch.map(async (name) => {
+        try {
+          const chatProfile = await fbGet<StaffProfile>(
+            `staffChatProfiles/${encodeURIComponent(name)}`,
+          );
+          const canReadFullDirectory =
+            user.role !== "builder" &&
+            user.role !== "buildmanager" &&
+            user.role !== "streamer";
+          const profile = chatProfile || (canReadFullDirectory || name === user.username
+            ? await fbGet<StaffProfile>(`staffDirectory/${encodeURIComponent(name)}`)
+            : null);
+          return [
+            name,
+            profile
+              ? {
+                  displayName: typeof profile.displayName === "string" ? profile.displayName : undefined,
+                  profileColor: isStaffProfileColor(profile.profileColor) ? profile.profileColor : undefined,
+                  avatarData: isStaffProfileAvatar(profile.avatarData) ? profile.avatarData : undefined,
+                }
+              : null,
+          ] as const;
+        } catch (error) {
+          console.error(`[Staff Chat] PROFILE-CHAT-001: Profil für ${name} konnte nicht geladen werden.`, error);
+          return null;
+        }
+      }));
+      if (stop) return;
+
+      const activeNames = new Set(usernames);
+      setChatProfiles((current) => {
+        const next = Object.fromEntries(
+          Object.entries(current).filter(([name]) => activeNames.has(name)),
+        ) as Record<string, StaffProfile>;
+        for (const result of fetched) {
+          if (!result) continue;
+          const [name, profile] = result;
+          if (profile) next[name] = profile;
+          else delete next[name];
+        }
+        return next;
+      });
+      for (const result of fetched) {
+        if (result) profileFetchedAt.current.set(result[0], Date.now());
+      }
+    }
+
+    void refreshProfiles();
+    const timer = window.setInterval(() => void refreshProfiles(true), 60_000);
+    return () => {
+      stop = true;
+      window.clearInterval(timer);
+    };
+  }, [profileLookupKey, user.role, user.username]);
 
   const list = remote
     .filter((item) => (item.ts || 0) >= Date.now() - TWO_WEEKS)
@@ -200,6 +285,9 @@ function ChatThread({ path, user }: { path: string; user: StaffSession }) {
           const showDay = !prev || dayKey(prev.ts) !== dayKey(item.ts);
           const grouped = Boolean(prev && !showDay && prev.by === item.by);
           const messageId = item.id;
+          const author = item.by || "?";
+          const profile = author === user.username ? { ...chatProfiles[author], ...user } : chatProfiles[author];
+          const accent = isStaffProfileColor(profile?.profileColor) ? profile.profileColor : "#e1062c";
           return (
             <div key={key}>
               {showDay ? (
@@ -208,14 +296,24 @@ function ChatThread({ path, user }: { path: string; user: StaffSession }) {
               <div className={`flex ${mine ? "justify-end" : "justify-start"} ${grouped ? "mt-0.5" : "mt-2"}`}>
                 <div className={`flex max-w-[85%] items-end gap-2 ${mine ? "flex-row-reverse" : ""}`}>
                 {!grouped ? (
-                  <span className={`grid size-7 shrink-0 place-items-center rounded-full text-[10px] font-bold ${mine ? "bg-brand text-white" : "bg-bg-raised text-brand"}`}>
-                    {(item.by || "?").slice(0, 2).toUpperCase()}
-                  </span>
+                  <StaffProfileAvatar
+                    username={author}
+                    avatarData={profile?.avatarData}
+                    color={accent}
+                    className="size-7 text-[10px]"
+                  />
                 ) : (
                   <span className="size-7 shrink-0" />
                 )}
-                <div className={`min-w-0 rounded-2xl px-3 py-1.5 text-sm ${mine ? "rounded-br-md bg-brand text-white" : "rounded-bl-md border border-line bg-bg-raised"}`}>
-                  {!mine && !grouped ? <p className="text-xs font-semibold text-brand">{item.by}</p> : null}
+                <div
+                  className={`min-w-0 rounded-2xl px-3 py-1.5 text-sm ${mine ? "rounded-br-md bg-brand text-white" : "rounded-bl-md border border-line bg-bg-raised"}`}
+                  style={!mine ? { borderColor: `${accent}80` } : undefined}
+                >
+                  {!mine && !grouped ? (
+                    <p className="text-xs font-semibold" style={{ color: accent }}>
+                      {profile?.displayName || author}
+                    </p>
+                  ) : null}
                   <p className="whitespace-pre-wrap break-words">{item.text}</p>
                   <p className={`mt-0.5 text-right text-[10px] ${mine ? "text-white/70" : "text-muted"}`}>
                     {clock(item.ts)}

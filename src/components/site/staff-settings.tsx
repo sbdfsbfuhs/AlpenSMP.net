@@ -1,4 +1,5 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState, type ChangeEvent, type FormEvent } from "react";
+import { StaffProfileAvatar } from "@/components/site/staff-profile-avatar";
 import {
   acceptStaffDeviceRequest,
   loadStaffDeviceApprovalRequests,
@@ -9,6 +10,7 @@ import {
 } from "@/lib/alpen/staff-device-auth";
 import {
   loginStaff,
+  isStaffProfileAvatar,
   savePassword,
   saveStaffProfile,
   STAFF_PROFILE_COLORS,
@@ -23,6 +25,46 @@ import {
 } from "@/lib/alpen/fb-auth";
 import { securityJson } from "@/lib/alpen/security";
 import { SITE } from "@/lib/alpen/site";
+
+async function compressProfileAvatar(file: File) {
+  let bitmap: ImageBitmap;
+  try {
+    bitmap = await createImageBitmap(file);
+  } catch {
+    throw new Error("Das Bild konnte nicht geöffnet werden. Bitte wähle eine gültige Bilddatei.");
+  }
+  try {
+    if (bitmap.width > 8192 || bitmap.height > 8192) {
+      throw new Error("Das Bild ist zu gross aufgelöst. Bitte wähle ein kleineres Bild.");
+    }
+    const edge = 128;
+    const crop = Math.min(bitmap.width, bitmap.height);
+    const canvas = document.createElement("canvas");
+    canvas.width = edge;
+    canvas.height = edge;
+    const context = canvas.getContext("2d");
+    if (!context) throw new Error("Das Bild konnte nicht vorbereitet werden.");
+    context.fillStyle = "#18212b";
+    context.fillRect(0, 0, edge, edge);
+    context.drawImage(
+      bitmap,
+      (bitmap.width - crop) / 2,
+      (bitmap.height - crop) / 2,
+      crop,
+      crop,
+      0,
+      0,
+      edge,
+      edge,
+    );
+    const avatar = canvas.toDataURL("image/jpeg", 0.78);
+    if (!isStaffProfileAvatar(avatar))
+      throw new Error("Das Profilbild konnte nicht klein genug gespeichert werden.");
+    return avatar;
+  } finally {
+    bitmap.close();
+  }
+}
 
 export function Settings({
   user,
@@ -53,6 +95,11 @@ export function Settings({
   const [profileColor, setProfileColor] = useState<StaffProfileColor>(
     user.profileColor || STAFF_PROFILE_COLORS[0].value,
   );
+  const [avatarData, setAvatarData] = useState(user.avatarData || "");
+  const [avatarChange, setAvatarChange] = useState<string | null | undefined>();
+  const [avatarBusy, setAvatarBusy] = useState(false);
+  const [profileBusy, setProfileBusy] = useState(false);
+  const [profileError, setProfileError] = useState("");
   const [trustedDevices, setTrustedDevices] = useState<StaffTrustedDevice[]>([]);
   const [approvalRequests, setApprovalRequests] = useState<StaffDeviceApprovalRequest[]>([]);
   const [deviceBusy, setDeviceBusy] = useState("");
@@ -61,8 +108,11 @@ export function Settings({
   useEffect(() => {
     setDisplayName(user.displayName || "");
     setProfileColor(user.profileColor || STAFF_PROFILE_COLORS[0].value);
+    setAvatarData(user.avatarData || "");
+    setAvatarChange(undefined);
+    setProfileError("");
     setAccountEmail("");
-  }, [user.displayName, user.profileColor, user.email]);
+  }, [user.displayName, user.profileColor, user.avatarData, user.email]);
 
   useEffect(() => {
     let active = true;
@@ -133,12 +183,44 @@ export function Settings({
 
   async function saveProfile(event: FormEvent) {
     event.preventDefault();
+    setProfileBusy(true);
     try {
-      const profile = await saveStaffProfile(user.username, displayName, profileColor);
+      const profile = await saveStaffProfile(user.username, displayName, profileColor, avatarChange);
       onProfileChange(profile);
+      setAvatarChange(undefined);
       note("Profil gespeichert");
     } catch (err) {
       note(err instanceof Error ? err.message : "Profil konnte nicht gespeichert werden");
+    } finally {
+      setProfileBusy(false);
+    }
+  }
+
+  async function chooseProfileAvatar(event: ChangeEvent<HTMLInputElement>) {
+    const input = event.currentTarget;
+    const file = input.files?.[0];
+    input.value = "";
+    if (!file) return;
+    setProfileError("");
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+      setProfileError("Bitte wähle ein PNG-, JPEG- oder WebP-Bild.");
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      setProfileError("Das Bild darf höchstens 5 MB gross sein.");
+      return;
+    }
+    setAvatarBusy(true);
+    try {
+      const nextAvatar = await compressProfileAvatar(file);
+      setAvatarData(nextAvatar);
+      setAvatarChange(nextAvatar);
+    } catch (error) {
+      setProfileError(
+        error instanceof Error ? error.message : "Das Profilbild konnte nicht vorbereitet werden.",
+      );
+    } finally {
+      setAvatarBusy(false);
     }
   }
 
@@ -244,6 +326,20 @@ export function Settings({
           <p className="mt-1 text-sm text-muted">
             Login-Name und Berechtigungen bleiben unverändert. Der Anzeigename und die Farbe sind im Team sichtbar.
           </p>
+          <div className="mt-4 flex items-center gap-3 rounded-xl border border-line bg-bg/60 p-3">
+            <StaffProfileAvatar
+              username={user.username}
+              avatarData={avatarData || undefined}
+              color={profileColor}
+              className="size-14"
+            />
+            <div className="min-w-0">
+              <p className="truncate font-semibold" style={{ color: profileColor }}>
+                {displayName.trim() || user.username}
+              </p>
+              <p className="truncate text-xs text-muted">@{user.username} · Vorschau im Chat</p>
+            </div>
+          </div>
           <label className="mt-4 block text-sm">
             Anzeigename
             <input
@@ -271,7 +367,37 @@ export function Settings({
               ))}
             </select>
           </label>
-          <button className="btn-brand mt-4" type="submit">Profil speichern</button>
+          <label className="mt-3 block text-sm">
+            Profilbild
+            <input
+              className="field mt-1"
+              type="file"
+              accept="image/png,image/jpeg,image/webp"
+              onChange={(event) => void chooseProfileAvatar(event)}
+              disabled={avatarBusy || profileBusy}
+            />
+          </label>
+          <p className="mt-1 text-xs text-muted">
+            PNG, JPEG oder WebP bis 5 MB. Das Bild wird quadratisch zugeschnitten und als kleines JPEG gespeichert.
+          </p>
+          {avatarData ? (
+            <button
+              className="btn-ghost mt-2"
+              type="button"
+              disabled={avatarBusy || profileBusy}
+              onClick={() => {
+                setAvatarData("");
+                setAvatarChange(null);
+                setProfileError("");
+              }}
+            >
+              Eigenes Bild entfernen · Minecraft-Kopf verwenden
+            </button>
+          ) : null}
+          {profileError ? <p className="mt-3 text-sm text-ember" role="alert">{profileError}</p> : null}
+          <button className="btn-brand mt-4" type="submit" disabled={avatarBusy || profileBusy}>
+            {profileBusy ? "Profil wird gespeichert…" : "Profil speichern"}
+          </button>
         </form>
       ) : null}
       <form className="card card-still max-w-md p-5" onSubmit={savePasswordChange}>

@@ -75,6 +75,7 @@ export type StaffSession = {
   mfaEnabled?: boolean;
   displayName?: string;
   profileColor?: StaffProfileColor;
+  avatarData?: string;
   loginWarning?: string;
 };
 
@@ -151,6 +152,10 @@ export const STAFF_PROFILE_COLORS = [
   { value: "#22c55e", label: "Grün" },
   { value: "#06b6d4", label: "Türkis" },
   { value: "#3b82f6", label: "Blau" },
+  { value: "#0ea5e9", label: "Himmelblau" },
+  { value: "#14b8a6", label: "Mint" },
+  { value: "#6366f1", label: "Indigo" },
+  { value: "#a3e635", label: "Limette" },
   { value: "#8b5cf6", label: "Violett" },
   { value: "#ec4899", label: "Pink" },
 ] as const;
@@ -159,10 +164,19 @@ export type StaffProfileColor = (typeof STAFF_PROFILE_COLORS)[number]["value"];
 export type StaffProfile = {
   displayName?: string;
   profileColor?: StaffProfileColor;
+  avatarData?: string;
 };
 
 export function isStaffProfileColor(value: unknown): value is StaffProfileColor {
   return STAFF_PROFILE_COLORS.some((color) => color.value === value);
+}
+
+export function isStaffProfileAvatar(value: unknown): value is string {
+  return (
+    typeof value === "string" &&
+    value.length <= 40_000 &&
+    /^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(value)
+  );
 }
 
 function validDisplayName(value: unknown): value is string {
@@ -648,7 +662,10 @@ export async function syncStaffDirectory(actor: Pick<StaffSession, "role">) {
         directory?.[staffName(username)] ?? null,
       ),
     ),
-    ...orphanedNames.map((username) => fbRemove(`staffDirectory/${username}`)),
+    ...orphanedNames.flatMap((username) => [
+      fbRemove(`staffDirectory/${username}`),
+      fbRemove(`staffChatProfiles/${username}`),
+    ]),
   ]);
   return { synced: rows.length, removed: orphanedNames.length };
 }
@@ -657,19 +674,30 @@ export async function saveStaffProfile(
   username: string,
   displayName: string,
   profileColor: StaffProfileColor,
+  avatarData?: string | null,
 ) {
   const name = staffName(username);
   const cleanName = displayName.trim();
   if (cleanName && !validDisplayName(cleanName))
     throw new Error("Der Anzeigename muss leer sein oder 2 bis 32 Zeichen haben.");
   if (!isStaffProfileColor(profileColor)) throw new Error("Bitte eine gültige Profilfarbe wählen.");
-  await fbUpdate(`staffDirectory/${name}`, {
-    displayName: cleanName || null,
-    profileColor,
-  });
+  if (avatarData !== undefined && avatarData !== null && !isStaffProfileAvatar(avatarData))
+    throw new Error("Das Profilbild ist ungültig oder zu gross. Bitte lade es erneut hoch.");
+  await Promise.all([
+    fbUpdate(`staffDirectory/${name}`, {
+      displayName: cleanName || null,
+      profileColor,
+    }),
+    fbUpdate(`staffChatProfiles/${name}`, {
+      displayName: cleanName || null,
+      profileColor,
+      ...(avatarData !== undefined ? { avatarData } : {}),
+    }),
+  ]);
   return {
     displayName: cleanName || undefined,
     profileColor,
+    ...(avatarData === undefined ? {} : { avatarData: avatarData || undefined }),
   } satisfies StaffProfile;
 }
 
@@ -1027,7 +1055,12 @@ export async function removeStaffAccount(username: string, actor: string, actorR
   await fbRemove(`staffGate/${name}`);
   await fbUpdate(`staffByUid/${row.uid}`, { disabled: true, removed: true });
   await fbRemove(`staffUsers/${name}`);
-  if (actorRole === "owner") await fbRemove(`staffDirectory/${name}`);
+  if (actorRole === "owner") {
+    await Promise.all([
+      fbRemove(`staffDirectory/${name}`),
+      fbRemove(`staffChatProfiles/${name}`),
+    ]);
+  }
   const authWarning = `Das Firebase-Login ${internalStaffEmail(name)} bleibt bestehen. Wenn du denselben Namen erneut anlegst, muss der Owner dieses Login vorher manuell in Firebase Authentication löschen.`;
   try {
     await logStaff(actor, "Account gelöscht", name, name);

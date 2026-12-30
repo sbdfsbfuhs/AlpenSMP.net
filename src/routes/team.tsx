@@ -6,6 +6,7 @@ import { StaffChat } from "@/components/site/staff-chat";
 import { StaffWorldTimeConsentGate } from "@/components/site/staff-world-time-consent";
 import { StaffOnboarding } from "@/components/site/staff-onboarding";
 import { StaffDeviceApprovalPrompt } from "@/components/site/staff-device-approval-prompt";
+import { StaffProfileAvatar } from "@/components/site/staff-profile-avatar";
 import { PlayerSearch } from "@/components/site/staff-search";
 import { useLive } from "@/components/site/staff-live";
 import { can, roleLabel, ROLES, asRole, type Role } from "@/lib/alpen/roles";
@@ -74,6 +75,7 @@ import {
   fbUpdate,
   formatWhen,
   hasCurrentStaffActivityConsent,
+  isStaffProfileAvatar,
   isStaffProfileColor,
   isValidMinecraftUsername,
   shouldArchivePermanentBan,
@@ -1452,12 +1454,26 @@ function Desk({
   useEffect(() => {
     if (user.role === "streamer") return;
     let active = true;
-    void fbGet<StaffProfile>(`staffDirectory/${user.username}`)
-      .then((profile) => {
+    void Promise.all([
+      fbGet<StaffProfile>(`staffDirectory/${user.username}`),
+      fbGet<StaffProfile>(`staffChatProfiles/${user.username}`),
+    ])
+      .then(async ([profile, chatProfile]) => {
+        if (!active) return;
+        const profileColor = isStaffProfileColor(profile?.profileColor)
+          ? profile.profileColor
+          : "#e1062c";
+        if (!chatProfile) {
+          await fbUpdate(`staffChatProfiles/${user.username}`, {
+            displayName: typeof profile?.displayName === "string" ? profile.displayName : null,
+            profileColor,
+          });
+        }
         if (!active) return;
         onProfileChange({
           displayName: typeof profile?.displayName === "string" ? profile.displayName : undefined,
-          profileColor: isStaffProfileColor(profile?.profileColor) ? profile.profileColor : undefined,
+          profileColor,
+          avatarData: isStaffProfileAvatar(chatProfile?.avatarData) ? chatProfile.avatarData : undefined,
         });
       })
       .catch((error: unknown) => {
@@ -1750,16 +1766,12 @@ function Desk({
       <StaffDeviceApprovalPrompt key={user.uid} uid={user.uid} />
       <section className="staff-profile card card-still grid gap-4 p-4 sm:p-5 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
         <div className="flex min-w-0 items-center gap-3">
-          <span
-            aria-hidden="true"
-            className="grid size-12 shrink-0 place-items-center rounded-full border text-lg font-semibold text-white"
-            style={{
-              backgroundColor: user.profileColor || "#e1062c",
-              borderColor: user.profileColor || "#e1062c",
-            }}
-          >
-            {(user.displayName || user.username).slice(0, 1).toUpperCase()}
-          </span>
+          <StaffProfileAvatar
+            username={user.username}
+            avatarData={user.avatarData}
+            color={user.profileColor || "#e1062c"}
+            className="size-12 text-lg"
+          />
           <div className="min-w-0">
             <p className="text-xs font-semibold uppercase tracking-[0.12em] text-faint">Angemeldet als</p>
             <p className="truncate text-lg font-semibold text-fg">{user.displayName || user.username}</p>

@@ -148,6 +148,8 @@ test("staff directories reveal only the sanitized directory to active non-owner 
   await assertFails(get(ref(helper, "staffByUid/owner-uid")));
   await assertFails(get(ref(helper, "staffGate/owner")));
   await assertFails(get(ref(helper, "staffOpen/owner")));
+  await assertSucceeds(update(ref(helper, "staffDirectory/helper"), { profileColor: "#0ea5e9" }));
+  await assertFails(update(ref(helper, "staffDirectory/helper"), { profileColor: "#ffffff" }));
 
   const owner = db("owner-uid");
   await assertSucceeds(get(ref(owner, "staffUsers")));
@@ -155,6 +157,38 @@ test("staff directories reveal only the sanitized directory to active non-owner 
   await assertSucceeds(get(ref(owner, "staffGate/owner")));
   await assertFails(get(ref(owner, "staffOpen/owner")));
   await assertFails(get(ref(environment.unauthenticatedContext().database(), "staffDirectory")));
+});
+
+test("chat profiles are visible to active staff and editable only by their owner", async () => {
+  const owner = db("owner-uid");
+  const helper = db("helper-uid");
+  const profile = {
+    displayName: "Owner",
+    profileColor: "#3b82f6",
+    avatarData: "data:image/jpeg;base64,abc=",
+  };
+  await assertSucceeds(set(ref(owner, "staffChatProfiles/owner"), profile));
+  await assertSucceeds(get(ref(helper, "staffChatProfiles/owner")));
+  await assertSucceeds(get(ref(db("builder-uid"), "staffChatProfiles/owner")));
+  await assertFails(get(ref(helper, "staffChatProfiles")));
+  await assertSucceeds(set(ref(helper, "staffChatProfiles/helper"), {
+    displayName: null,
+    profileColor: "#14b8a6",
+  }));
+  await assertFails(set(ref(helper, "staffChatProfiles/owner"), profile));
+  await assertFails(set(ref(helper, "staffChatProfiles/helper"), {
+    profileColor: "#ffffff",
+  }));
+  await assertFails(set(
+    ref(helper, "staffChatProfiles/helper/avatarData"),
+    `data:image/jpeg;base64,${"A".repeat(40_000)}`,
+  ));
+  await assertFails(set(
+    ref(helper, "staffChatProfiles/helper/avatarData"),
+    "data:image/png;base64,abc=",
+  ));
+  await assertFails(get(ref(db("paused-helper-uid", false, "paused-helper@example.test"), "staffChatProfiles/owner")));
+  await assertFails(get(ref(environment.unauthenticatedContext().database(), "staffChatProfiles/owner")));
 });
 
 test("unverified accounts can read only their own active setup records", async () => {
