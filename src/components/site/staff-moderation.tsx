@@ -1,4 +1,5 @@
 import { useMemo, useState, type FormEvent, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { createPortal } from "react-dom";
 import { archive, useLive, wipe } from "@/components/site/staff-live";
 import { Neu } from "@/components/site/staff-shared";
 import { suggestMinecraftPlayers } from "@/lib/alpen/minecraft";
@@ -474,61 +475,64 @@ function ModForm({
           : "Eintragen"}
       </button>
       {formError ? <p className="mt-3 text-sm text-ember" role="alert">{formError}</p> : null}
-      {confirmBan ? (
-        <div className="fixed inset-0 z-[90] grid place-items-center bg-black/70 p-4">
-          <section className="card card-still w-full max-w-md p-5 shadow-2xl" role="dialog" aria-modal="true" aria-labelledby="minecraft-ban-confirm-title">
-            <h2 id="minecraft-ban-confirm-title" className="text-lg font-semibold">Spieler ist noch nicht ingame gebannt</h2>
-            <p className="mt-2 text-sm text-muted">
-              Soll das Control Center <strong>{confirmBan.name}</strong> jetzt { /^(?:permanent|perm|∞)$/i.test(confirmBan.duration) ? "permanent" : `für ${confirmBan.duration}` } bannen?
-            </p>
-            <p className="mt-2 text-sm text-muted">Grund: {confirmBan.reason}</p>
-            {formError ? <p className="mt-3 text-sm text-ember" role="alert">{formError}</p> : null}
-            <div className="mt-4 flex flex-wrap justify-end gap-2">
-              <button type="button" className="btn-ghost px-3" disabled={sendingBan} onClick={() => { setConfirmBan(null); setFormError(""); }}>Nein, abbrechen</button>
-              <button
-                type="button"
-                className="btn-brand px-3"
-                disabled={sendingBan}
-                onClick={async () => {
-                  if (!confirmBan) return;
-                  setSendingBan(true);
-                  setFormError("");
-                  try {
-                    const result = await executeMinecraftBan(confirmBan);
-                    try {
-                      await fbPush("bans", {
-                        name: confirmBan.name,
-                        reason: confirmBan.reason.trim(),
-                        duration: confirmBan.duration.trim(),
-                        endsAt: parseDuration(confirmBan.duration.trim()),
-                        by: user.username,
-                        ts: Date.now(),
-                        pendingMinecraftSync: true,
-                      } satisfies ModItem);
-                    } catch (error) {
-                      setConfirmBan(null);
-                      setFormError(`Minecraft-Bann ausgeführt, aber der Website-Eintrag konnte nicht gespeichert werden: ${error instanceof Error ? error.message : "Speichern fehlgeschlagen"}`);
-                      return;
-                    }
-                    setConfirmBan(null);
-                    setName("");
-                    setReason("");
-                    setDuration("");
-                    void logStaff(user.username, "Minecraft-Bann", `${confirmBan.name} · ${confirmBan.duration} · ${confirmBan.reason}`);
-                    note(result.action === "tempban" ? "Tempban ausgeführt und mit deinem Namen in der Bannliste erfasst." : "Permanent gebannt und mit deinem Namen in der Bannliste erfasst.");
-                  } catch (error) {
-                    setFormError(error instanceof Error ? error.message : "Minecraft-Bann fehlgeschlagen.");
-                  } finally {
-                    setSendingBan(false);
-                  }
-                }}
-              >
-                {sendingBan ? "Banne…" : "Ja, jetzt bannen"}
-              </button>
-            </div>
-          </section>
-        </div>
-      ) : null}
+      {confirmBan && typeof document !== "undefined"
+        ? createPortal(
+            <div className="fixed inset-0 z-[200] grid place-items-center overflow-y-auto bg-black/70 p-4">
+              <section className="card card-still w-full max-w-md p-5 shadow-2xl" role="dialog" aria-modal="true" aria-labelledby="minecraft-ban-confirm-title">
+                <h2 id="minecraft-ban-confirm-title" className="text-lg font-semibold">Spieler ist noch nicht ingame gebannt</h2>
+                <p className="mt-2 text-sm text-muted">
+                  Soll das Control Center <strong>{confirmBan.name}</strong> jetzt { /^(?:permanent|perm|∞)$/i.test(confirmBan.duration) ? "permanent" : `für ${confirmBan.duration}` } bannen?
+                </p>
+                <p className="mt-2 text-sm text-muted">Grund: {confirmBan.reason}</p>
+                {formError ? <p className="mt-3 text-sm text-ember" role="alert">{formError}</p> : null}
+                <div className="mt-4 flex flex-wrap justify-end gap-2">
+                  <button type="button" className="btn-ghost px-3" disabled={sendingBan} onClick={() => { setConfirmBan(null); setFormError(""); }}>Nein, abbrechen</button>
+                  <button
+                    type="button"
+                    className="btn-brand px-3"
+                    disabled={sendingBan}
+                    onClick={async () => {
+                      if (!confirmBan) return;
+                      setSendingBan(true);
+                      setFormError("");
+                      try {
+                        const result = await executeMinecraftBan(confirmBan);
+                        try {
+                          await fbPush("bans", {
+                            name: confirmBan.name,
+                            reason: confirmBan.reason.trim(),
+                            duration: confirmBan.duration.trim(),
+                            endsAt: parseDuration(confirmBan.duration.trim()),
+                            by: user.username,
+                            ts: Date.now(),
+                            pendingMinecraftSync: true,
+                          } satisfies ModItem);
+                        } catch (error) {
+                          setConfirmBan(null);
+                          setFormError(`Minecraft-Bann ausgeführt, aber der Website-Eintrag konnte nicht gespeichert werden: ${error instanceof Error ? error.message : "Speichern fehlgeschlagen"}`);
+                          return;
+                        }
+                        setConfirmBan(null);
+                        setName("");
+                        setReason("");
+                        setDuration("");
+                        void logStaff(user.username, "Minecraft-Bann", `${confirmBan.name} · ${confirmBan.duration} · ${confirmBan.reason}`);
+                        note(result.action === "tempban" ? "Tempban ausgeführt und mit deinem Namen in der Bannliste erfasst." : "Permanent gebannt und mit deinem Namen in der Bannliste erfasst.");
+                      } catch (error) {
+                        setFormError(error instanceof Error ? error.message : "Minecraft-Bann fehlgeschlagen.");
+                      } finally {
+                        setSendingBan(false);
+                      }
+                    }}
+                  >
+                    {sendingBan ? "Banne…" : "Ja, jetzt bannen"}
+                  </button>
+                </div>
+              </section>
+            </div>,
+            document.body,
+          )
+        : null}
     </form>
   );
 }
