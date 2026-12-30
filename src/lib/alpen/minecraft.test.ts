@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
+  hasMinecraftBanReason,
   isMinecraftPlayersResponse,
   minecraftNameVerificationErrorMessage,
   minecraftPlayersSnapshot,
@@ -8,6 +9,19 @@ import {
 } from "./minecraft.ts";
 
 describe("Minecraft-Spieler- und Bannlisten", () => {
+  it("erkennt Standardtexte auch mit Staff-Zusatz nicht als konkreten Bann-Grund", () => {
+    for (const reason of [
+      "The Ban Hammer has spoken!",
+      "The Ban Hammer has spoken! | Staff: Mia",
+      "Kein Grund genannt | Staff: Helper_1",
+      "§cThe Ban Hammer has spoken. | Staff: Mia",
+    ]) {
+      assert.equal(hasMinecraftBanReason(reason), false, reason);
+    }
+
+    assert.equal(hasMinecraftBanReason("X-Ray beim Mining | Staff: Mia"), true);
+  });
+
   it("behält permanente Banns ohne Grund als aktive Banns", () => {
     const response = {
       players: ["Alex"],

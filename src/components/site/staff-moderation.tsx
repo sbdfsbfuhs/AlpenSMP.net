@@ -26,6 +26,19 @@ import {
 
 type Filter = "active" | "expired" | "archived" | "all";
 
+function banDetailDate(value: string, missing: string) {
+  const text = value.trim();
+  if (!text || ["-", "–", "—"].includes(text)) return missing;
+  const timestamp = Date.parse(text);
+  return Number.isFinite(timestamp) ? formatWhen(timestamp) : text;
+}
+
+function banDetailExpires(value: string) {
+  const text = value.trim();
+  if (/^(?:forever|never|permanent|perm|∞)$/i.test(text)) return "Dauerhaft";
+  return banDetailDate(text, "Ablauf nicht in der Datei");
+}
+
 export function Moderation({ user, note, ban, writeNotes, players, minecraftBans }: { user: StaffSession; note: (text: string) => void; ban: boolean; writeNotes: boolean; players: string[]; minecraftBans: MinecraftBan[] }) {
   const bans = useLive<ModItem>("bans");
   const warns = useLive<ModItem>("warns");
@@ -349,23 +362,64 @@ function ModForm({
       {bansNeedingReason.length ? (
         <section className="mt-4 rounded-lg border border-amber-500/30 bg-amber-950/15 p-3" aria-labelledby="bans-needing-reason-title">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <h3 id="bans-needing-reason-title" className="text-sm font-semibold">Ingame-Banns eintragen</h3>
+            <h3 id="bans-needing-reason-title" className="text-sm font-semibold">Ingame-Banns mit fehlendem oder unklarem Grund</h3>
             <span className="text-xs text-muted">{bansNeedingReason.length} ohne eindeutigen Grund</span>
           </div>
-          <p className="mt-1 text-xs text-muted">Spieler auswählen, dann einen konkreten Grund ergänzen.</p>
-          <div className="mt-2 flex flex-wrap gap-2">
-            {bansNeedingReason.slice(0, 8).map((minecraftBan) => (
-              <button
-                key={minecraftBanKey(minecraftBan)}
-                type="button"
-                className={name.toLocaleLowerCase() === minecraftBan.name.toLocaleLowerCase() ? "btn-brand px-3" : "btn-ghost px-3"}
-                aria-pressed={name.toLocaleLowerCase() === minecraftBan.name.toLocaleLowerCase()}
-                onClick={() => choosePlayer(minecraftBan.name)}
-              >
-                {minecraftBan.name}
-              </button>
-            ))}
-          </div>
+          <p className="mt-1 text-xs text-muted">Wähle einen Bann aus, um den konkreten Grund im Formular zu ergänzen.</p>
+          <ul className="mt-3 grid max-h-96 gap-3 overflow-auto sm:grid-cols-2">
+            {bansNeedingReason.map((minecraftBan) => {
+              const rawReason = minecraftBan.reason.trim();
+              const staffMatch = rawReason.match(/\s*\|\s*Staff:\s*([a-z0-9._-]{2,24})\s*$/i);
+              const reason = staffMatch ? rawReason.slice(0, staffMatch.index).trim() : rawReason;
+              const hasReason = hasMinecraftBanReason(reason);
+              const issuer = staffMatch?.[1] || minecraftBan.source.trim() || "Nicht in der Datei";
+              const sourceNote = staffMatch && minecraftBan.source.trim()
+                && minecraftBan.source.trim().toLocaleLowerCase() !== staffMatch[1]?.toLocaleLowerCase()
+                ? `Minecraft-Quelle: ${minecraftBan.source.trim()}`
+                : "";
+              const selected = name.toLocaleLowerCase() === minecraftBan.name.toLocaleLowerCase();
+
+              return (
+                <li key={minecraftBanKey(minecraftBan)} className="min-w-0 rounded-lg border border-line bg-bg/50 p-3">
+                  <button
+                    type="button"
+                    className={`flex min-h-11 w-full items-center rounded-md text-left font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand ${selected ? "text-ice" : "text-fg hover:text-ice"}`}
+                    aria-pressed={selected}
+                    onClick={() => choosePlayer(minecraftBan.name)}
+                  >
+                    {minecraftBan.name}
+                    <span className="ml-2 text-xs font-normal text-muted">{selected ? "Ausgewählt" : "Grund ergänzen"}</span>
+                  </button>
+                  <div className={`mt-2 rounded-md border p-2 ${hasReason ? "border-line bg-bg/40" : "border-amber-500/30 bg-amber-950/15"}`}>
+                    <span className="text-xs text-muted">Gespeicherter Bann-Grund</span>
+                    <p className={`mt-1 break-words text-sm ${hasReason ? "text-fg" : "text-amber-300"}`}>
+                      {reason || "Kein Bann-Grund in der Minecraft-Datei hinterlegt."}
+                    </p>
+                    {!hasReason ? <p className="mt-1 text-xs text-muted">Kein konkreter Grund; bitte im Formular ergänzen.</p> : null}
+                  </div>
+                  <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-2 border-t border-line pt-3 text-xs">
+                    <div className="min-w-0">
+                      <dt className="text-muted">Gebannt am</dt>
+                      <dd className="mt-1 break-words text-fg">{banDetailDate(minecraftBan.created, "Nicht in der Datei")}</dd>
+                    </div>
+                    <div className="min-w-0">
+                      <dt className="text-muted">Gebannt von</dt>
+                      <dd className="mt-1 break-words text-fg">{issuer}</dd>
+                      {sourceNote ? <dd className="mt-1 break-words text-muted">{sourceNote}</dd> : null}
+                    </div>
+                    <div className="min-w-0">
+                      <dt className="text-muted">Läuft ab</dt>
+                      <dd className="mt-1 break-words text-fg">{banDetailExpires(minecraftBan.until)}</dd>
+                    </div>
+                    <div className="min-w-0">
+                      <dt className="text-muted">UUID</dt>
+                      <dd className="mt-1 break-all font-mono text-fg">{minecraftBan.uuid || "Nicht in der Datei"}</dd>
+                    </div>
+                  </dl>
+                </li>
+              );
+            })}
+          </ul>
         </section>
       ) : null}
       {path === "bans" && name.trim() ? (

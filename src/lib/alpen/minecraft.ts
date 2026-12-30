@@ -125,6 +125,7 @@ export function minecraftBanKey(ban: MinecraftBan) {
 export function hasMinecraftBanReason(value: string | null | undefined) {
   const reason = (value || "")
     .replace(/§[0-9a-fk-or]/gi, "")
+    .replace(/\s+\|\s*Staff:\s*[a-z0-9._-]{2,24}\s*$/i, "")
     .trim()
     .toLowerCase()
     .replace(/[.!?]+$/, "");
