@@ -79,6 +79,8 @@ import {
   loginStaff,
   completeFirstStaffPasswordSetup,
   StaffPersonalEmailRequired,
+  StaffDeviceApprovalPending,
+  StaffDeviceVerificationRequired,
   StaffActivityConsentRequired,
   executeMinecraftUnban,
   fetchMinecraftPlayersSnapshot,
@@ -624,6 +626,14 @@ function Login({
   const [checkingMinecraftName, setCheckingMinecraftName] = useState(false);
   const [mfaRequired, setMfaRequired] = useState(false);
   const [mfaCode, setMfaCode] = useState("");
+  const [deviceChallenge, setDeviceChallenge] = useState<{
+    challengeId: string;
+    maskedEmail: string;
+    emailSent: boolean;
+  } | null>(null);
+  const [deviceCode, setDeviceCode] = useState("");
+  const [deviceTrustMode, setDeviceTrustMode] = useState<"30d" | "manual">("30d");
+  const [deviceApprovalHelp, setDeviceApprovalHelp] = useState(false);
   const [emailSetup, setEmailSetup] = useState<StaffPersonalEmailRequired | null>(null);
   const [emailSetupAddress, setEmailSetupAddress] = useState("");
   const [emailSetupPassword, setEmailSetupPassword] = useState("");
@@ -729,6 +739,26 @@ function Login({
 
   async function submit(event: FormEvent) {
     event.preventDefault();
+    const deviceProof = deviceChallenge
+      ? deviceCode.trim()
+        ? {
+            kind: "code" as const,
+            challengeId: deviceChallenge.challengeId,
+            code: deviceCode.trim(),
+            trustMode: deviceTrustMode,
+          }
+        : deviceApprovalHelp
+          ? {
+              kind: "approval" as const,
+              challengeId: deviceChallenge.challengeId,
+              trustMode: deviceTrustMode,
+            }
+          : undefined
+      : undefined;
+    if (deviceChallenge && !deviceProof) {
+      setError("Gib den sechsstelligen E-Mail-Code ein oder wähle die Freigabe auf einem gemerkten Gerät.");
+      return;
+    }
     if (consentRequired && !consentAccepted) {
       setError("Ohne Zustimmung ist kein Zugang zum Staff-Center möglich.");
       return;
@@ -751,13 +781,19 @@ function Login({
           ? { accepted: true, worldTimeAccepted: true, minecraftName: minecraftName.trim() }
           : undefined,
         mfaCode,
+        deviceProof,
       );
+      setDeviceChallenge(null);
+      setDeviceCode("");
+      setDeviceApprovalHelp(false);
       writeSession(session);
       void fbSet(`presence/${session.username}`, { username: session.username, role: session.role, online: true, lastSeen: Date.now() }).catch(() => undefined);
       onIn(session);
       if (session.loginWarning) note(session.loginWarning);
     } catch (err) {
       if (err instanceof StaffActivityConsentRequired) {
+        setDeviceChallenge(null);
+        setDeviceApprovalHelp(false);
         setConsentRequired(true);
         setError("");
       } else if (err instanceof StaffPersonalEmailRequired) {
@@ -775,6 +811,17 @@ function Login({
       } else if (err instanceof FirebaseMfaChallengeRequired) {
         setMfaRequired(true);
         setError("");
+      } else if (err instanceof StaffDeviceVerificationRequired) {
+        setDeviceChallenge({
+          challengeId: err.challengeId,
+          maskedEmail: err.maskedEmail,
+          emailSent: err.emailSent,
+        });
+        setDeviceCode("");
+        setDeviceApprovalHelp(false);
+        setError("");
+      } else if (err instanceof StaffDeviceApprovalPending) {
+        setError(err.message);
       } else {
         setError(err instanceof Error ? err.message : "Zugang ungültig");
       }
@@ -1047,6 +1094,60 @@ function Login({
             <span className="mt-1 block text-xs text-muted">Gib den aktuellen sechsstelligen Code aus deiner Authenticator-App ein.</span>
           </label>
         ) : null}
+        {deviceChallenge ? (
+          <div className="mt-5 space-y-3 rounded-xl border border-brand/40 bg-brand/5 p-4">
+            <h3 className="font-semibold">Neues Gerät bestätigen</h3>
+            <p className="text-sm text-muted">
+              Dieses Gerät ist noch nicht gemerkt. {deviceChallenge.emailSent
+                ? `Ein einmaliger Code wurde an ${deviceChallenge.maskedEmail} gesendet.`
+                : "Der Code konnte gerade nicht per E-Mail zugestellt werden."}
+            </p>
+            {!deviceApprovalHelp ? (
+              <label className="block text-sm">
+                Sechsstelliger E-Mail-Code
+                <input
+                  className="field mt-1"
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  pattern="[0-9]{6}"
+                  maxLength={6}
+                  value={deviceCode}
+                  onChange={(event) => setDeviceCode(event.target.value.replace(/\D/g, "").slice(0, 6))}
+                  required
+                />
+              </label>
+            ) : (
+              <p className="rounded-lg border border-line p-3 text-sm text-muted" role="status">
+                Öffne das Staff-Center auf einem gemerkten Gerät. Unter „Mein Konto“ kann dort
+                die Anfrage für dieses neue Gerät bestätigt werden. Kehre danach hierher zurück
+                und prüfe die Freigabe.
+              </p>
+            )}
+            <label className="block text-sm">
+              Dieses Gerät merken
+              <select
+                className="field mt-1"
+                value={deviceTrustMode}
+                onChange={(event) => setDeviceTrustMode(event.target.value === "manual" ? "manual" : "30d")}
+              >
+                <option value="30d">30 Tage; danach erneut bestätigen</option>
+                <option value="manual">Bis ich es in „Mein Konto“ entferne</option>
+              </select>
+            </label>
+            <button
+              className="btn-ghost w-full"
+              type="button"
+              onClick={() => {
+                setDeviceApprovalHelp((current) => !current);
+                setError("");
+              }}
+            >
+              {deviceApprovalHelp
+                ? "Stattdessen E-Mail-Code eingeben"
+                : "Keinen Code erhalten oder E-Mail nicht verfügbar?"}
+            </button>
+          </div>
+        ) : null}
         {consentRequired ? (
           <div className="mt-5 space-y-3 rounded-xl border border-brand/40 bg-brand/5 p-4">
             <h3 className="font-semibold">Einwilligung erforderlich</h3>
@@ -1212,7 +1313,7 @@ function Login({
         ) : null}
         {error ? <p className="mt-3 text-sm text-ember">{error}</p> : null}
         <button className="btn-brand mt-5 w-full" type="submit" disabled={busy}>
-          {busy ? <LoadingStatus className="justify-center">Anmeldung wird geprüft …</LoadingStatus> : "Rein"}
+          {busy ? <LoadingStatus className="justify-center">Anmeldung wird geprüft …</LoadingStatus> : deviceChallenge ? deviceApprovalHelp ? "Freigabe prüfen" : "Code bestätigen" : "Rein"}
         </button>
       </form>
       <form id="passwort-vergessen" className="card card-still p-6 scroll-mt-24" onSubmit={recover} aria-busy={recoveryBusy}>

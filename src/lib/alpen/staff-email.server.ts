@@ -106,14 +106,14 @@ function getGoogleAuth() {
   return googleAuth;
 }
 
-async function getAccessToken() {
+export async function getAccessToken() {
   const client = await getGoogleAuth().getClient();
   const result = await client.getAccessToken();
   if (!result.token) throw new Error("Firebase konnte keinen sicheren E-Mail-Zugriff erteilen.");
   return result.token;
 }
 
-function getClientIp() {
+export function getClientIp() {
   const request = getRequest();
   const candidate =
     request?.headers.get("x-real-ip")?.trim() ||
@@ -142,7 +142,7 @@ function consumeRateLimit(key: string, limit: number, windowMs: number) {
   return true;
 }
 
-function allowEmailRequest(email: string, ip: string, uid?: string) {
+export function allowEmailRequest(email: string, ip: string, uid?: string) {
   const recipientKey = `recipient:${hashKey(email)}`;
   const ipKey = `ip:${hashKey(ip)}`;
   const dailyKey = `daily:${new Date().toISOString().slice(0, 10)}`;
@@ -231,7 +231,7 @@ async function requestFirebaseActionLink(body: Record<string, string | boolean>)
   return link.toString();
 }
 
-async function sendWithResend(
+export async function sendWithResend(
   kind: StaffEmailKind,
   email: string,
   actionUrl: string,

@@ -15,6 +15,21 @@ const activityConsent = {
   acceptedAt: 1_800_000_000_000,
   minecraftName: "TestPlayer",
 };
+const staffUids = [
+  "owner-uid",
+  "admin-uid",
+  "helper-uid",
+  "supporter-uid",
+  "builder-uid",
+  "buildmanager-uid",
+  "builder-two-uid",
+  "paused-owner-uid",
+  "paused-helper-uid",
+  "streamer-uid",
+  "pending-uid",
+  "first-owner-uid",
+  "expired-owner-uid",
+];
 
 before(async () => {
   environment = await initializeTestEnvironment({
@@ -58,6 +73,19 @@ before(async () => {
         firstowner: { uid: "first-owner-uid", role: "owner", disabled: false, email: "first-owner@example.test" },
         expiredowner: { uid: "expired-owner-uid", role: "owner", disabled: false, ownerUntil: 1, email: "expired-owner@example.test" },
       },
+      staffSecurityDevices: Object.fromEntries(staffUids.map((uid) => [
+        uid,
+        {
+          [`trusted-${uid}`]: {
+            deviceId: `trusted-${uid}`,
+            label: "Testgerät",
+            createdAt: Date.now(),
+            lastSeenAt: Date.now(),
+            expiresAt: Date.now() + 30 * 24 * 60 * 60 * 1000,
+            revokedAt: null,
+          },
+        },
+      ])),
       minecraftKnownPlayers: { TestPlayer: true },
       banGuide: {
         theft: { offense: "Diebstahl", duration: "1 Tag" },
@@ -99,8 +127,10 @@ after(async () => {
   await environment?.cleanup();
 });
 
-function db(uid, emailVerified = true, email = `${uid}@example.test`) {
-  return environment.authenticatedContext(uid, { email, email_verified: emailVerified }).database();
+function db(uid, emailVerified = true, email = `${uid}@example.test`, staffDeviceId = `trusted-${uid}`) {
+  const claims = { email, email_verified: emailVerified };
+  if (staffDeviceId) claims.staffDeviceId = staffDeviceId;
+  return environment.authenticatedContext(uid, claims).database();
 }
 
 test("staff directories reveal only the sanitized directory to active non-owner staff", async () => {
@@ -128,7 +158,7 @@ test("staff directories reveal only the sanitized directory to active non-owner 
 });
 
 test("unverified accounts can read only their own active setup records", async () => {
-  const unverified = db("helper-uid", false);
+  const unverified = db("helper-uid", false, undefined, null);
   await assertSucceeds(get(ref(unverified, "staffUsers/helper")));
   await assertSucceeds(get(ref(unverified, "staffByUid/helper-uid")));
   await assertFails(get(ref(unverified, "staffUsers/admin")));
@@ -146,6 +176,40 @@ test("unverified accounts can read only their own active setup records", async (
   const paused = db("paused-helper-uid", false, "paused-helper@example.test");
   await assertFails(get(ref(paused, "staffUsers/pausedhelper")));
   await assertFails(get(ref(paused, "staffByUid/paused-helper-uid")));
+});
+
+test("staff data requires a valid, unexpired, non-revoked trusted-device claim", async () => {
+  const withoutDevice = db("helper-uid", true, "helper@example.test", null);
+  await assertFails(get(ref(withoutDevice, "staffDirectory")));
+  await assertFails(get(ref(withoutDevice, "tickets")));
+  await assertFails(set(ref(withoutDevice, "presence/helper"), { online: true }));
+  await assertSucceeds(get(ref(withoutDevice, "staffUsers/helper")));
+
+  await environment.withSecurityRulesDisabled(async (context) => {
+    await set(ref(context.database(), "staffSecurityDevices/helper-uid/expired-device"), {
+      deviceId: "expired-device",
+      label: "Abgelaufen",
+      createdAt: 1,
+      lastSeenAt: 1,
+      expiresAt: 1,
+      revokedAt: null,
+    });
+    await set(ref(context.database(), "staffSecurityDevices/helper-uid/revoked-device"), {
+      deviceId: "revoked-device",
+      label: "Widerrufen",
+      createdAt: 1,
+      lastSeenAt: 1,
+      expiresAt: null,
+      revokedAt: Date.now(),
+    });
+  });
+
+  for (const deviceId of ["expired-device", "revoked-device"]) {
+    const untrusted = db("helper-uid", true, "helper@example.test", deviceId);
+    await assertFails(get(ref(untrusted, "staffDirectory")));
+    await assertFails(get(ref(untrusted, "tickets")));
+    await assertFails(set(ref(untrusted, "presence/helper"), { online: true }));
+  }
 });
 
 test("active helpers and admins can read the ban guide but cannot edit it", async () => {
@@ -533,6 +597,17 @@ test("owner bootstrap is limited to a pre-provisioned active owner identity", as
     activityConsent,
   };
   await environment.withSecurityRulesDisabled(async (context) => {
+    await set(
+      ref(context.database(), "staffSecurityDevices/bootstrap-owner-uid/trusted-bootstrap-owner-uid"),
+      {
+        deviceId: "trusted-bootstrap-owner-uid",
+        label: "Testgerät",
+        createdAt: Date.now(),
+        lastSeenAt: Date.now(),
+        expiresAt: Date.now() + 30 * 24 * 60 * 60 * 1000,
+        revokedAt: null,
+      },
+    );
     await set(ref(context.database(), "staffUsers/owner"), {
       ...originalOwner,
       uid: "bootstrap-owner-uid",
@@ -545,6 +620,7 @@ test("owner bootstrap is limited to a pre-provisioned active owner identity", as
     .authenticatedContext("bootstrap-owner-uid", {
       email: "owner@example.test",
       email_verified: true,
+      staffDeviceId: "trusted-bootstrap-owner-uid",
     })
     .database();
   await assertSucceeds(get(ref(bootstrapOwner, "staffUsers/owner")));

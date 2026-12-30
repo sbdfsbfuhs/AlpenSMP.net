@@ -274,6 +274,17 @@ function PrivacyPage() {
           einen Grok-Auth-Broker ist laut Betreiberangabe in der Live-Umgebung nicht aktiv.
         </p>
         <p>
+          Zur zusätzlichen Absicherung des Staff-Centers werden neue Browser oder Geräte einmalig
+          per E-Mail-Code oder durch Freigabe auf einem bereits gemerkten Gerät bestätigt. Für
+          gemerkte Geräte speichern wir eine zufällige Gerätekennung, eine grobe Browser-/Geräte-
+          bezeichnung, den letzten Nutzungszeitpunkt sowie das Ablauf- oder Widerrufsdatum. Die
+          Vertrauensdauer kann 30 Tage betragen oder bis zur manuellen Entfernung im Bereich
+          „Mein Konto“ bestehen. Anmeldecodes werden nur kurzzeitig als Prüfwert gespeichert und
+          nach Ablauf oder Verwendung ungültig. Die IP-Adresse wird für die Begrenzung von
+          Code-Anfragen vorübergehend verarbeitet, aber nicht als Teil der Geräteliste gespeichert.
+          Es wird kein genauer Standort ermittelt.
+        </p>
+        <p>
           Nach ausdrücklicher aktueller Einwilligung werden Staff-Aktivitätswerte getrennt für
           Website und Minecraft erfasst. Website-Zeit wird nur bei sichtbarem Staff-Center und
           kürzlicher Eingabe über begrenzte Zeitintervalle aggregiert; Eingabetexte werden dafür
@@ -407,7 +418,8 @@ function PrivacyPage() {
         <p>
           Es gibt keine Werbe- oder Analyse-Cookies. Die Website verwendet einzelne Werte in
           localStorage und sessionStorage, etwa für Formular-Wartezeiten, Anzeigeeinstellungen, den
-          Team-Login und die aktuelle Sitzung. Diese Werte dienen nicht dem Tracking. Ob jede
+          Team-Login, die zufällige Kennung eines gemerkten Staff-Geräts und die aktuelle Sitzung.
+          Diese Werte dienen nicht dem Tracking. Ob jede
           optionale, länger gespeicherte Anzeigeeinstellung in Deutschland unter die Ausnahme für
           unbedingt erforderliche Speicherungen nach § 25 TDDDG fällt, ist nicht abschliessend
           geprüft; eine pauschale Aussage, dass dafür nie eine Einwilligung nötig ist, wird nicht

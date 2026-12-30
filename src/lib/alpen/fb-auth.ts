@@ -8,6 +8,7 @@ import {
   initializeAuth,
   multiFactor,
   signInWithEmailAndPassword,
+  signInWithCustomToken,
   signOut,
   TotpMultiFactorGenerator,
   type Auth,
@@ -38,6 +39,7 @@ export type FirebaseLogin = {
   uid: string;
   mfaEnabled: boolean;
   emailVerified?: boolean;
+  staffDeviceId?: string;
 };
 
 export class FirebaseMfaChallengeRequired extends Error {
@@ -118,7 +120,17 @@ async function saveSdkUser(user: User): Promise<FirebaseLogin> {
     mfaEnabled,
     emailVerified: user.emailVerified,
   });
-  return { email: user.email || "", uid: user.uid, mfaEnabled, emailVerified: user.emailVerified };
+  const staffDeviceId =
+    typeof tokenResult.claims.staffDeviceId === "string"
+      ? tokenResult.claims.staffDeviceId
+      : undefined;
+  return {
+    email: user.email || "",
+    uid: user.uid,
+    mfaEnabled,
+    emailVerified: user.emailVerified,
+    ...(staffDeviceId ? { staffDeviceId } : {}),
+  };
 }
 
 function getTotpHint(resolver: MultiFactorResolver) {
@@ -271,6 +283,7 @@ export async function signInEmail(email: string, password: string, totpCode = ""
     if (!totpCode) throw new FirebaseMfaChallengeRequired();
     return resolveTotpSignIn(pendingMfaResolver, totpCode);
   }
+
   pendingMfaResolver = null;
   pendingMfaEmail = "";
   try {
@@ -287,6 +300,15 @@ export async function signInEmail(email: string, password: string, totpCode = ""
       if (totpCode) return resolveTotpSignIn(pendingMfaResolver, totpCode);
       throw new FirebaseMfaChallengeRequired();
     }
+    throw new Error(authErrorMessage(error));
+  }
+}
+
+export async function signInStaffDeviceToken(customToken: string) {
+  try {
+    const credential = await signInWithCustomToken(getStaffAuth(), customToken);
+    return saveSdkUser(credential.user);
+  } catch (error) {
     throw new Error(authErrorMessage(error));
   }
 }

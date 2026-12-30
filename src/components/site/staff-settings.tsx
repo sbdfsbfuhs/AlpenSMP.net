@@ -1,5 +1,13 @@
 import { useEffect, useState, type FormEvent } from "react";
 import {
+  acceptStaffDeviceRequest,
+  loadStaffDeviceApprovalRequests,
+  loadStaffDevices,
+  removeStaffDevice,
+  type StaffDeviceApprovalRequest,
+  type StaffTrustedDevice,
+} from "@/lib/alpen/staff-device-auth";
+import {
   loginStaff,
   savePassword,
   saveStaffProfile,
@@ -45,12 +53,83 @@ export function Settings({
   const [profileColor, setProfileColor] = useState<StaffProfileColor>(
     user.profileColor || STAFF_PROFILE_COLORS[0].value,
   );
+  const [trustedDevices, setTrustedDevices] = useState<StaffTrustedDevice[]>([]);
+  const [approvalRequests, setApprovalRequests] = useState<StaffDeviceApprovalRequest[]>([]);
+  const [deviceBusy, setDeviceBusy] = useState("");
+  const [deviceError, setDeviceError] = useState("");
 
   useEffect(() => {
     setDisplayName(user.displayName || "");
     setProfileColor(user.profileColor || STAFF_PROFILE_COLORS[0].value);
     setAccountEmail("");
   }, [user.displayName, user.profileColor, user.email]);
+
+  useEffect(() => {
+    let active = true;
+    const refreshDevices = async () => {
+      try {
+        const idToken = await ensureIdToken();
+        if (!idToken) throw new Error("Bitte melde dich erneut an.");
+        const [devices, requests] = await Promise.all([
+          loadStaffDevices(idToken),
+          loadStaffDeviceApprovalRequests(idToken),
+        ]);
+        if (!active) return;
+        setTrustedDevices(devices);
+        setApprovalRequests(requests);
+        setDeviceError("");
+      } catch (error) {
+        if (!active) return;
+        setDeviceError(error instanceof Error ? error.message : "Gerätesicherheit konnte nicht geladen werden.");
+      }
+    };
+    void refreshDevices();
+    const timer = window.setInterval(() => void refreshDevices(), 20_000);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
+  }, [user.uid, user.staffDeviceId]);
+
+  async function revokeDevice(deviceId: string) {
+    if (!window.confirm("Dieses Gerät sofort widerrufen? Es verliert beim nächsten Datenzugriff den Staff-Zugang.")) return;
+    setDeviceBusy(deviceId);
+    setDeviceError("");
+    try {
+      const idToken = await ensureIdToken();
+      if (!idToken) throw new Error("Bitte melde dich erneut an.");
+      const result = await removeStaffDevice(idToken, deviceId);
+      setTrustedDevices((current) => current.map((device) =>
+        device.deviceId === result.revokedDeviceId
+          ? { ...device, revokedAt: Date.now() }
+          : device,
+      ));
+      if (result.currentDeviceRevoked) {
+        writeSession(null);
+        onLogout();
+      }
+    } catch (error) {
+      setDeviceError(error instanceof Error ? error.message : "Gerät konnte nicht widerrufen werden.");
+    } finally {
+      setDeviceBusy("");
+    }
+  }
+
+  async function approveDevice(challengeId: string) {
+    setDeviceBusy(challengeId);
+    setDeviceError("");
+    try {
+      const idToken = await ensureIdToken();
+      if (!idToken) throw new Error("Bitte melde dich erneut an.");
+      await acceptStaffDeviceRequest(idToken, challengeId);
+      setApprovalRequests((current) => current.filter((request) => request.challengeId !== challengeId));
+      note("Geräteanfrage bestätigt");
+    } catch (error) {
+      setDeviceError(error instanceof Error ? error.message : "Geräteanfrage konnte nicht bestätigt werden.");
+    } finally {
+      setDeviceBusy("");
+    }
+  }
 
   async function saveProfile(event: FormEvent) {
     event.preventDefault();
@@ -258,6 +337,84 @@ export function Settings({
         </form>
         {emailMessage ? <p className="mt-3 text-sm text-emerald-200" role="status">{emailMessage}</p> : null}
         {emailError ? <p className="mt-3 text-sm text-red-300" role="alert">{emailError}</p> : null}
+      </section>
+      <section className="card card-still max-w-md p-5">
+        <h2 className="text-lg font-semibold">Gemerkte Geräte</h2>
+        <p className="mt-1 text-sm text-muted">
+          Geräte mit aktivem Eintrag können sich ohne neuen E-Mail-Code anmelden. Beim Widerruf wird
+          der Firebase-Zugriff sofort gesperrt; Konten und andere Daten bleiben unverändert.
+        </p>
+        {trustedDevices.length ? (
+          <ul className="mt-4 space-y-3">
+            {trustedDevices.map((device) => {
+              const expired = device.expiresAt !== null && device.expiresAt <= Date.now();
+              const revoked = Boolean(device.revokedAt) || expired;
+              return (
+                <li key={device.deviceId} className="rounded-lg border border-line p-3">
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="break-words font-medium">{device.label}</p>
+                      <p className="mt-1 text-xs text-muted">
+                        Zuletzt genutzt: {device.lastSeenAt ? new Date(device.lastSeenAt).toLocaleString("de-DE") : "unbekannt"}
+                      </p>
+                      <p className="mt-1 text-xs text-muted">
+                        {device.revokedAt
+                          ? `Widerrufen: ${new Date(device.revokedAt).toLocaleString("de-DE")}`
+                          : expired
+                            ? "Vertrauensdauer abgelaufen"
+                            : device.expiresAt
+                              ? `Vertrauensdauer bis ${new Date(device.expiresAt).toLocaleString("de-DE")}`
+                              : "Manuell merken; läuft nicht automatisch ab"}
+                        {device.deviceId === user.staffDeviceId ? " · Dieses Gerät" : ""}
+                      </p>
+                    </div>
+                    {!revoked ? (
+                      <button
+                        type="button"
+                        className="btn-ghost"
+                        disabled={Boolean(deviceBusy)}
+                        onClick={() => void revokeDevice(device.deviceId)}
+                      >
+                        {deviceBusy === device.deviceId ? "Wird widerrufen…" : "Entfernen"}
+                      </button>
+                    ) : null}
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        ) : (
+          <p className="mt-4 text-sm text-muted">Geräteliste wird geladen oder es sind noch keine Geräte gemerkt.</p>
+        )}
+        {deviceError ? <p className="mt-3 text-sm text-red-300" role="alert">{deviceError}</p> : null}
+      </section>
+      <section className="card card-still max-w-md p-5">
+        <h2 className="text-lg font-semibold">Anfragen für neue Geräte</h2>
+        <p className="mt-1 text-sm text-muted">
+          Bestätige eine Anfrage nur, wenn du die Anmeldung selbst gestartet hast.
+        </p>
+        {approvalRequests.length ? (
+          <ul className="mt-4 space-y-3">
+            {approvalRequests.map((request) => (
+              <li key={request.challengeId} className="rounded-lg border border-line p-3">
+                <p className="font-medium">{request.deviceLabel}</p>
+                <p className="mt-1 text-xs text-muted">
+                  Angefragt: {new Date(request.createdAt).toLocaleString("de-DE")} · läuft ab {new Date(request.expiresAt).toLocaleTimeString("de-DE")}
+                </p>
+                <button
+                  type="button"
+                  className="btn-brand mt-3"
+                  disabled={Boolean(deviceBusy)}
+                  onClick={() => void approveDevice(request.challengeId)}
+                >
+                  {deviceBusy === request.challengeId ? "Wird bestätigt…" : "Dieses Gerät bestätigen"}
+                </button>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="mt-4 text-sm text-muted">Keine offenen Geräteanfragen.</p>
+        )}
       </section>
       <section className="card card-still max-w-md p-5">
         <h2 className="text-lg font-semibold">Weltzeit je Minecraft-Welt</h2>

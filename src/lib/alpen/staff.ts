@@ -11,9 +11,15 @@ import {
   currentLogin,
   refreshVerifiedStaffLogin,
   sendPasswordResetEmail,
+  signInStaffDeviceToken,
   signInEmail,
   type FirebaseLogin,
 } from "@/lib/alpen/fb-auth";
+import {
+  checkStaffDeviceApproval,
+  requestStaffDeviceLogin,
+  verifyStaffDeviceLogin,
+} from "@/lib/alpen/staff-device-auth";
 import { setupStaffEmail } from "@/lib/alpen/staff-email";
 import { isMoved, loadPath, relayDetail, SecurityDenied, SecurityDown } from "@/lib/alpen/security";
 import {
@@ -65,6 +71,7 @@ export type StaffSession = {
   email: string;
   emailVerified?: boolean;
   uid: string;
+  staffDeviceId?: string;
   mfaEnabled?: boolean;
   displayName?: string;
   profileColor?: StaffProfileColor;
@@ -85,6 +92,56 @@ export class StaffPersonalEmailRequired extends Error {
     );
     this.name = "StaffPersonalEmailRequired";
   }
+}
+
+export class StaffDeviceVerificationRequired extends Error {
+  constructor(
+    readonly challengeId: string,
+    readonly maskedEmail: string,
+    readonly emailSent: boolean,
+  ) {
+    super("Bestätige die Anmeldung auf diesem Gerät.");
+    this.name = "StaffDeviceVerificationRequired";
+  }
+}
+
+export class StaffDeviceApprovalPending extends Error {
+  constructor() {
+    super("Auf dem gemerkten Gerät wurde noch keine Freigabe erteilt.");
+    this.name = "StaffDeviceApprovalPending";
+  }
+}
+
+type StaffDeviceProof =
+  | { kind: "code"; challengeId: string; code: string; trustMode: "30d" | "manual" }
+  | { kind: "approval"; challengeId: string; trustMode: "30d" | "manual" };
+
+function staffBrowserDevice() {
+  if (typeof window === "undefined") throw new Error("Die Geräteprüfung ist nur im Browser verfügbar.");
+  const key = "alpen-staff-device-id";
+  let deviceId: string | null = null;
+  try {
+    deviceId = window.localStorage.getItem(key);
+    if (!deviceId) {
+      const bytes = window.crypto.getRandomValues(new Uint8Array(24));
+      deviceId = Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+      window.localStorage.setItem(key, deviceId);
+    }
+  } catch {
+    throw new Error("Dieser Browser kann das Gerät nicht sicher merken. Bitte aktiviere den lokalen Speicher.");
+  }
+  const userAgent = window.navigator.userAgent;
+  const browser = /Edg\//.test(userAgent)
+    ? "Edge"
+    : /Firefox\//.test(userAgent)
+      ? "Firefox"
+      : /Chrome\//.test(userAgent)
+        ? "Chrome"
+        : /Safari\//.test(userAgent)
+          ? "Safari"
+          : "Browser";
+  const platform = window.navigator.platform || "Gerät";
+  return { deviceId, deviceLabel: `${browser} · ${platform}` };
 }
 
 export const STAFF_PROFILE_COLORS = [
@@ -989,6 +1046,7 @@ export async function loginStaff(
   password: string,
   consent?: { accepted: boolean; worldTimeAccepted: boolean; minecraftName: string },
   totpCode = "",
+  deviceProof?: StaffDeviceProof,
 ): Promise<StaffSession> {
   const named = nameOrEmail.trim().toLowerCase();
   if (!password) throw new Error("Name und Passwort");
@@ -1024,6 +1082,42 @@ export async function loginStaff(
       isInternalStaffEmail(signed.email),
     );
   }
+  const idToken = await ensureIdToken();
+  if (!idToken) throw new Error("Bitte melde dich erneut an und versuche es noch einmal.");
+  const browserDevice = staffBrowserDevice();
+  let customToken: string;
+  if (deviceProof?.kind === "code") {
+    const result = await verifyStaffDeviceLogin({
+      idToken,
+      challengeId: deviceProof.challengeId,
+      code: deviceProof.code,
+      trustMode: deviceProof.trustMode,
+    });
+    customToken = result.customToken;
+  } else if (deviceProof?.kind === "approval") {
+    const result = await checkStaffDeviceApproval({
+      idToken,
+      challengeId: deviceProof.challengeId,
+      deviceId: browserDevice.deviceId,
+      trustMode: deviceProof.trustMode,
+    });
+    if (!result.approved) throw new StaffDeviceApprovalPending();
+    customToken = result.customToken;
+  } else {
+    const result = await requestStaffDeviceLogin({
+      idToken,
+      ...browserDevice,
+    });
+    if (!result.trusted) {
+      throw new StaffDeviceVerificationRequired(
+        result.challengeId,
+        result.maskedEmail,
+        result.emailSent,
+      );
+    }
+    customToken = result.customToken;
+  }
+  signed = await signInStaffDeviceToken(customToken);
   let link = await fbGet<{ username?: string; role?: string; disabled?: boolean }>(
     `staffByUid/${signed.uid}`,
   );
@@ -1129,6 +1223,7 @@ export async function loginStaff(
     email: signed.email,
     emailVerified: signed.emailVerified,
     uid: signed.uid,
+    staffDeviceId: signed.staffDeviceId,
     mfaEnabled: signed.mfaEnabled,
     ...(loginWarnings.length ? { loginWarning: `Anmeldung erfolgreich. ${loginWarnings.join(" ")}` } : {}),
   };

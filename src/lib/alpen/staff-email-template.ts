@@ -2,7 +2,8 @@ export type StaffEmailKind =
   | "password-reset"
   | "email-verification"
   | "staff-invitation"
-  | "staff-inactivity";
+  | "staff-inactivity"
+  | "staff-login-code";
 
 export type StaffInactivityEmailContext = {
   memberName: string;
@@ -49,6 +50,7 @@ export function renderStaffEmail({
   const isPasswordReset = kind === "password-reset";
   const isStaffInvitation = kind === "staff-invitation";
   const isStaffInactivity = kind === "staff-inactivity";
+  const isStaffLoginCode = kind === "staff-login-code";
   const reminder = isStaffInactivity ? inactivity : undefined;
   if (
     isStaffInactivity
@@ -79,6 +81,8 @@ export function renderStaffEmail({
       ? "Richte deinen Staff-Zugang ein"
       : isStaffInactivity
         ? "Kurze Erinnerung ans Staff-Center"
+        : isStaffLoginCode
+          ? "Bestätige deine Staff-Anmeldung"
         : "E-Mail-Adresse bestätigen";
   const subject = isPasswordReset
     ? "Passwort für dein AlpenSMP-Teamkonto zurücksetzen"
@@ -86,6 +90,8 @@ export function renderStaffEmail({
       ? "Willkommen im AlpenSMP-Team – richte deinen Zugang ein"
       : isStaffInactivity
         ? "Kurze Erinnerung: Aktivität im Staff-Center"
+        : isStaffLoginCode
+          ? "Anmeldecode für dein AlpenSMP-Staff-Center"
         : "Bestätige deine persönliche AlpenSMP-E-Mail";
   const finalSubject = testMode ? `[TEST] ${subject}` : subject;
   const buttonLabel = isPasswordReset
@@ -94,6 +100,8 @@ export function renderStaffEmail({
       ? "Passwort festlegen"
       : isStaffInactivity
         ? "Staff-Center öffnen"
+        : isStaffLoginCode
+          ? "Anmeldecode"
         : "E-Mail bestätigen";
   const greeting = reminder ? `Hallo ${reminder.memberName},` : "Hallo,";
   const escapedActionUrl = escapeHtml(actionUrl);
@@ -111,6 +119,8 @@ export function renderStaffEmail({
       ? "Dein Teamkonto ist angelegt. Lege über den sicheren Link dein persönliches Passwort fest. Danach kannst du dich im Staff-Center anmelden."
       : isStaffInactivity
         ? inactivityIntro
+        : isStaffLoginCode
+          ? "Für die Anmeldung im AlpenSMP-Staff-Center wurde ein einmaliger Sicherheitscode angefordert."
         : "Bestätige deine persönliche E-Mail-Adresse, damit du dein AlpenSMP-Teamkonto sicher nutzen kannst. Bei der ersten Einrichtung kannst du danach dein eigenes Passwort festlegen und meldest dich anschließend neu an.";
   const expiry = isPasswordReset
     ? "Der Link ist nur kurze Zeit gültig. Wenn du den Reset nicht angefordert hast, ignoriere diese Nachricht. Dein aktuelles Passwort bleibt unverändert."
@@ -118,9 +128,13 @@ export function renderStaffEmail({
       ? "Der Einrichtungslink ist nur kurze Zeit gültig. Ist er abgelaufen, fordere auf der Anmeldeseite einen neuen an. Deine E-Mail-Adresse ist dort bereits eingetragen. Wenn du diese Einladung nicht erwartest, ignoriere sie und kontaktiere den AlpenSMP-Owner."
       : isStaffInactivity
         ? "Die Anzeige erfasst nur Besuche im Staff-Center. Sie sagt nicht aus, ob Aufgaben erledigt wurden. Wenn du gerade abwesend bist oder nicht weiter mitarbeiten kannst, melde dich bitte beim Owner."
+        : isStaffLoginCode
+          ? "Der Code ist 10 Minuten gültig und kann nur einmal verwendet werden. Teile ihn mit niemandem. Wenn du die Anmeldung nicht gestartet hast, ignoriere diese Nachricht und ändere vorsichtshalber dein Passwort."
         : "Der Link ist nur kurze Zeit gültig. Wenn du die Bestätigung nicht angefordert hast, ignoriere diese Nachricht.";
   const noteTitle = isStaffInactivity
     ? "Zur Einordnung"
+    : isStaffLoginCode
+      ? "Anmeldecode"
     : isStaffInvitation
       ? "Falls der Link abläuft"
       : "Sicherheitshinweis";
@@ -189,13 +203,9 @@ export function renderStaffEmail({
               <td style="padding:28px 28px 32px">
                 <p style="margin:0 0 12px;color:#252529;font-size:16px;line-height:1.6">${escapeHtml(greeting)}</p>
                 <p style="margin:0 0 24px;color:#4b4b50;font-size:15px;line-height:1.7">${escapeHtml(intro)}</p>
-                <table role="presentation" cellspacing="0" cellpadding="0" style="margin:0 0 24px">
-                  <tr>
-                    <td align="center" style="border-radius:10px;background:#e1062c">
-                      <a href="${escapedActionUrl}" style="display:inline-block;padding:14px 20px;color:#ffffff;text-decoration:none;font-size:15px;line-height:1.2;font-weight:600">${buttonLabel}</a>
-                    </td>
-                  </tr>
-                </table>
+                ${isStaffLoginCode
+                  ? `<div style="margin:0 0 24px;padding:18px;border-radius:12px;background:#fff5f6;border:1px solid #f4d9dd;color:#7a1222;text-align:center;font-size:30px;line-height:1.2;font-weight:700;letter-spacing:8px;font-variant-numeric:tabular-nums">${escapeHtml(actionUrl)}</div>`
+                  : `<table role="presentation" cellspacing="0" cellpadding="0" style="margin:0 0 24px"><tr><td align="center" style="border-radius:10px;background:#e1062c"><a href="${escapedActionUrl}" style="display:inline-block;padding:14px 20px;color:#ffffff;text-decoration:none;font-size:15px;line-height:1.2;font-weight:600">${buttonLabel}</a></td></tr></table>`}
                 <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:0 0 24px;background:#fff5f6;border:1px solid #f4d9dd;border-radius:12px">
                   <tr>
                     <td style="padding:14px 16px;color:#4b3034;font-size:13px;line-height:1.65">
@@ -207,8 +217,9 @@ export function renderStaffEmail({
                 ${isStaffInvitation
                   ? `<table role="presentation" cellspacing="0" cellpadding="0" style="margin:0 0 20px"><tr><td align="center" style="border:1px solid #d6d6dc;border-radius:10px;background:#ffffff"><a href="${escapedPasswordResetUrl}" style="display:inline-block;padding:12px 18px;color:#7a1222;text-decoration:none;font-size:14px;line-height:1.2;font-weight:600">Neuen Einrichtungslink anfordern</a></td></tr></table><p style="margin:0 0 20px;color:#66666d;font-size:13px;line-height:1.6">Deine E-Mail-Adresse ist dort bereits eingetragen.</p>`
                   : ""}
-                <p style="margin:0 0 8px;color:#66666d;font-size:13px;line-height:1.6">Falls die Schaltfläche nicht funktioniert, kopiere diesen Link in deinen Browser:</p>
-                <p style="margin:0;overflow-wrap:anywhere;font-size:13px;line-height:1.6"><a href="${escapedActionUrl}" style="color:#9b0c1e;text-decoration:underline">${escapedActionUrl}</a></p>
+                ${isStaffLoginCode
+                  ? ""
+                  : `<p style="margin:0 0 8px;color:#66666d;font-size:13px;line-height:1.6">Falls die Schaltfläche nicht funktioniert, kopiere diesen Link in deinen Browser:</p><p style="margin:0;overflow-wrap:anywhere;font-size:13px;line-height:1.6"><a href="${escapedActionUrl}" style="color:#9b0c1e;text-decoration:underline">${escapedActionUrl}</a></p>`}
               </td>
             </tr>
             <tr>

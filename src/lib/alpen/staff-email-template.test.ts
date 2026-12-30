@@ -46,7 +46,17 @@ test("staff email templates include a matching subject, call to action, and text
       selfRequested: true,
     },
   });
+  const staffLoginCode = renderStaffEmail({
+    kind: "staff-login-code",
+    actionUrl: "123456",
+    email: "member@example.com",
+  });
 
+  assert.match(staffLoginCode.subject, /Anmeldecode/);
+  assert.match(staffLoginCode.html, /123456/);
+  assert.match(staffLoginCode.text, /123456/);
+  assert.match(staffLoginCode.text, /10 Minuten gültig/);
+  assert.doesNotMatch(staffLoginCode.html, /href="123456"/);
   assert.match(verification.subject, /E-Mail/);
   assert.match(verification.html, /E-Mail bestätigen/);
   assert.match(verification.text, /eigenes Passwort festlegen/);
