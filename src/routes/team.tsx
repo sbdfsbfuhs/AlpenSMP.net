@@ -5,6 +5,7 @@ import { SiteMascot } from "@/components/site/assistant";
 import { StaffChat } from "@/components/site/staff-chat";
 import { StaffWorldTimeConsentGate } from "@/components/site/staff-world-time-consent";
 import { StaffOnboarding } from "@/components/site/staff-onboarding";
+import { StaffDeviceApprovalPrompt } from "@/components/site/staff-device-approval-prompt";
 import { PlayerSearch } from "@/components/site/staff-search";
 import { useLive } from "@/components/site/staff-live";
 import { can, roleLabel, ROLES, asRole, type Role } from "@/lib/alpen/roles";
@@ -1746,6 +1747,7 @@ function Desk({
 
   return (
     <div>
+      <StaffDeviceApprovalPrompt key={user.uid} uid={user.uid} />
       <section className="staff-profile card card-still grid gap-4 p-4 sm:p-5 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
         <div className="flex min-w-0 items-center gap-3">
           <span
