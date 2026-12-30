@@ -1,4 +1,5 @@
 import { useEffect, useId, useState } from "react";
+import { StaffProfileAvatar } from "@/components/site/staff-profile-avatar";
 import { useLive } from "@/components/site/staff-live";
 import { Neu } from "@/components/site/staff-shared";
 import { ensureIdToken } from "@/lib/alpen/fb-auth";
@@ -22,9 +23,13 @@ import {
   entries,
   fbUpdate,
   formatWhen,
+  fbGet,
+  isStaffProfileAvatar,
   isStaffProfileColor,
+  isValidMinecraftUsername,
   lateDays,
   type ModItem,
+  type StaffProfile,
 } from "@/lib/alpen/staff";
 
 function WeekStats() {
@@ -905,6 +910,7 @@ export function Roster({
   const [gameActivityError, setGameActivityError] = useState<string | null>(null);
   const [reminderSending, setReminderSending] = useState<string | null>(null);
   const [remindersSent, setRemindersSent] = useState<Record<string, boolean>>({});
+  const [memberProfiles, setMemberProfiles] = useState<Record<string, StaffProfile>>({});
 
   useEffect(() => {
     if (!owner) {
@@ -967,6 +973,51 @@ export function Roster({
     if (left !== right) return left - right;
     return a[0].localeCompare(b[0], "de");
   });
+  const profileLookupKey = people.map(([name]) => name).join("\u001f");
+  useEffect(() => {
+    let active = true;
+    const names = profileLookupKey.split("\u001f").filter(Boolean);
+
+    async function loadProfiles() {
+      const rows = await Promise.all(names.map(async (name) => {
+        try {
+          const profile = await fbGet<StaffProfile>(
+            `staffChatProfiles/${encodeURIComponent(name)}`,
+          );
+          return [
+            name,
+            profile
+              ? {
+                  displayName: typeof profile.displayName === "string" ? profile.displayName : undefined,
+                  profileColor: isStaffProfileColor(profile.profileColor) ? profile.profileColor : undefined,
+                  avatarData: isStaffProfileAvatar(profile.avatarData) ? profile.avatarData : undefined,
+                  minecraftName: isValidMinecraftUsername(profile.minecraftName)
+                    ? profile.minecraftName
+                    : undefined,
+                }
+              : null,
+          ] as const;
+        } catch (error) {
+          console.error(
+            `[Staff Roster] PROFILE-ROSTER-001: Profil für ${name} konnte nicht geladen werden.`,
+            error,
+          );
+          return [name, null] as const;
+        }
+      }));
+      if (!active) return;
+      const next: Record<string, StaffProfile> = {};
+      for (const [name, profile] of rows) {
+        if (profile) next[name] = profile;
+      }
+      setMemberProfiles(next);
+    }
+
+    void loadProfiles();
+    return () => {
+      active = false;
+    };
+  }, [profileLookupKey]);
   const hasBuildmanager = people.some(([, item]) => asRole(item.role) === "buildmanager");
   const buildmanagerRank = rank.get("buildmanager") ?? ROLES.length;
   const nextRoleIndex = people.findIndex(
@@ -1144,6 +1195,18 @@ export function Roster({
             }).format(new Date(`${absenceUntil}T12:00:00.000Z`))
           : null;
         const inactivity = inactivityByName.get(name)!;
+        const chatProfile = memberProfiles[name];
+        const activityMinecraftName = gameReport?.minecraftNames?.[name];
+        const minecraftName = isValidMinecraftUsername(chatProfile?.minecraftName)
+          ? chatProfile.minecraftName
+          : isValidMinecraftUsername(activityMinecraftName)
+            ? activityMinecraftName
+            : undefined;
+        const profileColor = isStaffProfileColor(chatProfile?.profileColor)
+          ? chatProfile.profileColor
+          : isStaffProfileColor(item.profileColor)
+            ? item.profileColor
+            : "#e1062c";
         const limit = inactivity.websiteLimitDays;
         const ratio = Math.min(inactivity.websiteProgress, inactivity.gameProgress);
         const tone = item.disabled
@@ -1172,16 +1235,14 @@ export function Roster({
             <article className={`card card-still mt-2 border-2 p-4 text-sm ${tone}`}>
               <p className={`font-semibold${overdue ? " text-red-200" : ""}`}>
                 <span className={`mr-2 inline-block h-2.5 w-2.5 rounded-full ${online ? "bg-emerald-400" : "bg-zinc-500"}`} />
-                <span
-                  className="mr-2 inline-grid size-7 place-items-center rounded-full text-xs font-bold text-white"
-                  style={{
-                    backgroundColor: isStaffProfileColor(item.profileColor)
-                      ? item.profileColor
-                      : "#e1062c",
-                  }}
-                  aria-hidden="true"
-                >
-                  {(item.displayName || name).slice(0, 1).toUpperCase()}
+                <span className="mr-2 inline-flex align-middle">
+                  <StaffProfileAvatar
+                    username={item.displayName || name}
+                    minecraftName={minecraftName}
+                    avatarData={chatProfile?.avatarData}
+                    color={profileColor}
+                    className="size-10 text-xs"
+                  />
                 </span>
                 {item.displayName || name}
                 {item.displayName ? ` · @${name}` : ""}

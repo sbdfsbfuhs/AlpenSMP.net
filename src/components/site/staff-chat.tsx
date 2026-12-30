@@ -11,6 +11,7 @@ import {
   type StaffSession,
 } from "@/lib/alpen/staff";
 import { SecurityDenied, SecurityDown, securityJson } from "@/lib/alpen/security";
+import { staffMinecraftNameFromConsent } from "@/lib/alpen/staff-consent";
 
 const TWO_WEEKS = 14 * 24 * 60 * 60 * 1000;
 
@@ -121,6 +122,11 @@ function ChatThread({ path, user }: { path: string; user: StaffSession }) {
           const chatProfile = await fbGet<StaffProfile>(
             `staffChatProfiles/${encodeURIComponent(name)}`,
           );
+          const consentedMinecraftName = user.role === "owner"
+            ? staffMinecraftNameFromConsent(
+                await fbGet<unknown>(`staffUsers/${encodeURIComponent(name)}/activityConsent`),
+              )
+            : undefined;
           const canReadFullDirectory =
             user.role !== "builder" &&
             user.role !== "buildmanager" &&
@@ -128,16 +134,17 @@ function ChatThread({ path, user }: { path: string; user: StaffSession }) {
           const profile = chatProfile || (canReadFullDirectory || name === user.username
             ? await fbGet<StaffProfile>(`staffDirectory/${encodeURIComponent(name)}`)
             : null);
+          const minecraftName = isValidMinecraftUsername(profile?.minecraftName)
+            ? profile.minecraftName
+            : consentedMinecraftName;
           return [
             name,
-            profile
+            profile || minecraftName
               ? {
-                  displayName: typeof profile.displayName === "string" ? profile.displayName : undefined,
-                  profileColor: isStaffProfileColor(profile.profileColor) ? profile.profileColor : undefined,
-                  avatarData: isStaffProfileAvatar(profile.avatarData) ? profile.avatarData : undefined,
-                  minecraftName: isValidMinecraftUsername(profile.minecraftName)
-                    ? profile.minecraftName
-                    : undefined,
+                  displayName: typeof profile?.displayName === "string" ? profile.displayName : undefined,
+                  profileColor: isStaffProfileColor(profile?.profileColor) ? profile.profileColor : undefined,
+                  avatarData: isStaffProfileAvatar(profile?.avatarData) ? profile.avatarData : undefined,
+                  minecraftName,
                 }
               : null,
           ] as const;
@@ -305,7 +312,7 @@ function ChatThread({ path, user }: { path: string; user: StaffSession }) {
                     minecraftName={profile?.minecraftName}
                     avatarData={profile?.avatarData}
                     color={accent}
-                    className="size-7 text-[10px]"
+                    className="size-10 text-xs"
                   />
                 ) : (
                   <span className="size-7 shrink-0" />

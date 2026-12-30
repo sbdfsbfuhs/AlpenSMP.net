@@ -1797,6 +1797,7 @@ function Desk({
         <div className="flex min-w-0 items-center gap-3">
           <StaffProfileAvatar
             username={user.username}
+            minecraftName={user.minecraftName}
             avatarData={user.avatarData}
             color={user.profileColor || "#e1062c"}
             className="size-12 text-lg"
