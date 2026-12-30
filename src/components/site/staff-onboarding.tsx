@@ -71,7 +71,6 @@ function describeTab(id: string, role: Role) {
 }
 
 export function StaffOnboarding({
-  name,
   role,
   previousRole,
   firstVisit,
@@ -82,7 +81,6 @@ export function StaffOnboarding({
   onClose,
   onNavigate,
 }: {
-  name: string;
   role: string;
   previousRole: string | null;
   firstVisit: boolean;
@@ -111,14 +109,9 @@ export function StaffOnboarding({
       description: `Du bist als ${roleLabel(currentRole)} angemeldet. Die Einführung zeigt dir die Bereiche, die für deine Rolle freigegeben sind.`,
     },
     {
-      target: "staff-tour-guidance",
-      title: "So funktioniert die Navigation",
-      description: "Häufig genutzte Bereiche liegen direkt in der Leiste. Alles Weitere erreichst du über „Weitere Bereiche“.",
-    },
-    {
       target: "staff-tour-groups",
       title: "Deine Bereiche",
-      description: `Die ${tabs.length} freigegebenen Bereiche sind nach Themen sortiert. Öffne eine Gruppe, um ihre Links und Kurzbeschreibungen zu sehen.`,
+      description: `Die ${tabs.length} freigegebenen Bereiche sind nach Themen sortiert und mit Kurzbeschreibungen versehen.`,
     },
     ...groups.map((group, index) => ({
       target: `staff-tour-group-${index}`,
@@ -155,7 +148,7 @@ export function StaffOnboarding({
             {previousRole
               ? "Dein Zugang hat sich geändert"
               : firstVisit
-                ? `Willkommen im Staff-Center, ${name}`
+                ? "Willkommen im Staff-Center"
                 : "Deine Bereiche im Staff-Center"}
           </h2>
           <p className="mt-2 text-sm leading-6 text-muted">
@@ -213,22 +206,13 @@ export function StaffOnboarding({
         </div>
       ) : null}
 
-      <div id="staff-tour-guidance" className="mt-4 rounded-xl border border-line/70 bg-black/10 p-4">
-        <h3 className="font-semibold text-fg">So findest du dich zurecht</h3>
-        <p className="mt-1 text-sm leading-6 text-muted">
-          Deine Schnellzugriffe stehen in der Leiste. Die übrigen Bereiche liegen unter „Weitere Bereiche“.
-          Über „Ansicht anpassen“ kannst du Bereiche anheften und sortieren; das ändert keine Berechtigungen.
-          Zähler an einem Bereich weisen auf neue Hinweise hin.
-        </p>
-      </div>
-
       <div className="mt-5">
         <h3 id="staff-tour-groups" className="font-semibold text-fg">Deine Bereiche ({tabs.length})</h3>
         <div className="mt-2 grid gap-2 lg:grid-cols-2">
           {groups.map((group, index) => {
             const groupTabs = tabs.filter((tab) => tab.group === group);
             return (
-              <details key={group} className="rounded-xl border border-line/70 bg-black/10 p-4" open={index === 0}>
+              <details key={group} className="rounded-xl border border-line/70 bg-black/10 p-4" open>
                 <summary id={`staff-tour-group-${index}`} className="cursor-pointer font-semibold text-fg">
                   {group} <span className="text-sm font-normal text-muted">· {groupTabs.length}</span>
                 </summary>

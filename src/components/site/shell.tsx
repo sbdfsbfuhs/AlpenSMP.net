@@ -257,8 +257,8 @@ export function PageHero({
   wide = false,
 }: {
   kicker: string;
-  title: string;
-  lede: string;
+  title: ReactNode;
+  lede?: string;
   wide?: boolean;
 }) {
   return (
@@ -269,7 +269,7 @@ export function PageHero({
       <div className={`${wide ? "shell-staff" : "shell"} py-14 md:py-16`}>
         <p className="kicker">{kicker}</p>
         <h1 className="display mt-3 max-w-3xl text-4xl text-fg md:text-5xl">{title}</h1>
-        <p className="mt-4 max-w-2xl text-lg text-muted">{lede}</p>
+        {lede ? <p className="mt-4 max-w-2xl text-lg text-muted">{lede}</p> : null}
       </div>
     </header>
   );

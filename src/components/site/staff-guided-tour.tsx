@@ -201,10 +201,7 @@ export function StaffGuidedTour({
         className="fixed z-[152] max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] max-w-md overflow-y-auto rounded-2xl border border-line bg-surface p-5 text-fg shadow-2xl"
         style={{ top: tooltipPosition.top, left: tooltipPosition.left }}
       >
-        <div className="flex items-center justify-between gap-3">
-          <p className="text-xs font-semibold uppercase tracking-wide text-brand" aria-live="polite">
-            Schritt {stepIndex + 1} von {steps.length}
-          </p>
+        <div className="flex justify-end">
           <button type="button" className="btn-ghost min-h-9 px-3 py-1 text-sm" onClick={onClose}>
             Beenden
           </button>

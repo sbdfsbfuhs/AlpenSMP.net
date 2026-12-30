@@ -13,6 +13,7 @@ import { can, roleLabel, ROLES, asRole, type Role } from "@/lib/alpen/roles";
 import { suggestMinecraftPlayers } from "@/lib/alpen/minecraft";
 import { moveStaffLayoutTab, normalizeStaffLayout, reorderStaffLayoutTab, staffLayoutForView, type StaffLayout } from "@/lib/alpen/staff-layout";
 import { staffTabsForRole } from "@/lib/alpen/staff-onboarding";
+import { staffGreeting } from "@/lib/alpen/staff-greeting";
 import {
   countStaffNotifications,
   isStaffNotificationArea,
@@ -256,7 +257,15 @@ function StaffPage() {
   const [toast, setToast] = useState("");
   const [liveErrors, setLiveErrors] = useState<Array<{ code: string; message: string }>>([]);
   const [bootstrapError, setBootstrapError] = useState("");
+  const [greeting, setGreeting] = useState("");
   const toastTimer = useRef<number | null>(null);
+
+  useEffect(() => {
+    const updateGreeting = () => setGreeting(staffGreeting());
+    updateGreeting();
+    const timer = window.setInterval(updateGreeting, 60_000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   useEffect(() => {
     const url = new URL(window.location.href);
@@ -423,8 +432,14 @@ function StaffPage() {
       <PageHero
         wide
         kicker="Nur fürs Team"
-        title="Staff-Center"
-        lede="Lege häufig genutzte Bereiche in deinen Schnellzugriff. Alle weiteren Werkzeuge findest du sortiert unter „Weitere Bereiche“."
+        title={user ? (
+          <>
+            {greeting ? `${greeting}, ` : ""}
+            <span style={{ color: isStaffProfileColor(user.profileColor) ? user.profileColor : "#e1062c" }}>
+              {user.displayName?.trim() || user.username}
+            </span>
+          </>
+        ) : "Staff-Center"}
       />
       <SiteMascot home="team" bias="sit" align="end" line="Öffentliche Fragen beantworte ich auf den anderen Seiten." />
       <div className="shell-staff py-10">
@@ -1764,7 +1779,7 @@ function Desk({
   return (
     <div>
       <StaffDeviceApprovalPrompt key={user.uid} uid={user.uid} />
-      <section className="staff-profile card card-still grid gap-4 p-4 sm:p-5 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
+      <section className="staff-profile card card-still flex flex-wrap items-center justify-between gap-3 p-4 sm:p-5">
         <div className="flex min-w-0 items-center gap-3">
           <StaffProfileAvatar
             username={user.username}
@@ -1773,10 +1788,8 @@ function Desk({
             className="size-12 text-lg"
           />
           <div className="min-w-0">
-            <p className="text-xs font-semibold uppercase tracking-[0.12em] text-faint">Angemeldet als</p>
-            <p className="truncate text-lg font-semibold text-fg">{user.displayName || user.username}</p>
-            {user.displayName ? <p className="truncate text-xs text-faint">@{user.username}</p> : null}
-            <p className="text-sm text-muted">{roleLabel(shown)}</p>
+            <p className="text-xs font-semibold uppercase tracking-[0.12em] text-faint">Angemeldet</p>
+            <p className="text-sm font-semibold text-fg">{roleLabel(shown)}</p>
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2 sm:justify-end">
@@ -1839,7 +1852,6 @@ function Desk({
         ) : null}
       {guideState.open ? (
         <StaffOnboarding
-          name={user.displayName || user.username}
           role={real}
           previousRole={guideState.previousRole ? asRole(guideState.previousRole) : null}
           firstVisit={guideState.completedRole === null && guideState.previousRole === null}
@@ -1957,14 +1969,11 @@ function Desk({
         {layoutError ? <p className="mt-2 rounded-lg border border-red-500/60 bg-red-950/50 px-3 py-2 text-sm text-red-100" role="alert">{layoutError}</p> : null}
         <section className="staff-content min-w-0">
           {activeTab ? (
-            <header className="mb-4 flex items-end justify-between gap-3 px-1">
+            <header className="mb-4 px-1">
               <div>
                 <p className="kicker">{activeTab.group}</p>
                 <h2 className="display mt-1 text-2xl text-fg">{activeTab.label}</h2>
               </div>
-              <p className="shrink-0 text-xs text-faint">
-                {tabs.findIndex((item) => item.id === safeTab) + 1} / {tabs.length} Bereiche
-              </p>
             </header>
           ) : null}
           {canReadMinecraft ? (

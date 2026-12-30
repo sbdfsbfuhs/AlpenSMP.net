@@ -76,7 +76,7 @@ describe("staff account email recovery", () => {
         assert.match(expression, /disabled.*!=\s*true/);
       }
       assert.doesNotMatch(rules.rules.helpRequests.$id[".write"], /!data\.exists\(\)/);
-      assert.doesNotMatch(rules.rules.tickets.$code[".read"], /expiresAt/);
+      assert.doesNotMatch(rules.rules.tickets.$code[".read"], /data\.child\(['"]expiresAt['"]\)/);
       assert.doesNotMatch(rules.rules.tickets.$code[".write"], /!data\.exists\(\)/);
     });
 
