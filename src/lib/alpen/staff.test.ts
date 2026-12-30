@@ -4,6 +4,7 @@ import {
   hasCurrentStaffActivityConsent,
   hasCurrentStaffWorldTimeConsent,
   isValidMinecraftUsername,
+  staffAvatarFailureFallback,
   staffMinecraftNameFromConsent,
   staffSkinAvatarUrl,
   STAFF_ACTIVITY_CONSENT_VERSION,
@@ -102,6 +103,24 @@ describe("staff activity consent", () => {
     assert.equal(hasCurrentStaffActivityConsent({ ...consent, acceptedAt: NaN }), false);
     assert.equal(hasCurrentStaffActivityConsent({ ...consent, minecraftName: "invalid name" }), false);
     assert.equal(hasCurrentStaffActivityConsent(null), false);
+  });
+
+  it("retries a failed skin avatar once with a fresh URL after falling back from an uploaded image", () => {
+    const skinAvatar = staffSkinAvatarUrl(consent.minecraftName);
+    const uploadedAvatar = "data:image/jpeg;base64,SGVsbG8=";
+
+    assert.deepEqual(
+      staffAvatarFailureFallback(uploadedAvatar, uploadedAvatar, skinAvatar, 0, 123),
+      { source: skinAvatar, skinRetryCount: 0 },
+    );
+    assert.deepEqual(
+      staffAvatarFailureFallback(skinAvatar, uploadedAvatar, skinAvatar, 0, 123),
+      { source: `${skinAvatar}?retry=123`, skinRetryCount: 1 },
+    );
+    assert.deepEqual(
+      staffAvatarFailureFallback(`${skinAvatar}?retry=123`, uploadedAvatar, skinAvatar, 1, 456),
+      { source: "", skinRetryCount: 1 },
+    );
   });
 });
 

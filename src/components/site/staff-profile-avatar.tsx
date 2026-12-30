@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { isStaffProfileAvatar } from "@/lib/alpen/staff";
-import { staffSkinAvatarUrl } from "@/lib/alpen/staff-consent";
+import { staffAvatarFailureFallback, staffSkinAvatarUrl } from "@/lib/alpen/staff-consent";
 
 export function StaffProfileAvatar({
   username,
@@ -21,8 +21,12 @@ export function StaffProfileAvatar({
   const [expanded, setExpanded] = useState(false);
   const dialogId = useId();
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const failedImages = useRef(new Set<string>());
+  const skinRetryCount = useRef(0);
 
   useEffect(() => {
+    failedImages.current.clear();
+    skinRetryCount.current = 0;
     setImageSource(uploadedAvatar || skinAvatar);
   }, [skinAvatar, uploadedAvatar]);
 
@@ -33,20 +37,30 @@ export function StaffProfileAvatar({
     else if (!expanded && dialog.open) dialog.close();
   }, [expanded]);
 
+  function handleImageError(failedSource: string) {
+    if (failedSource !== imageSource || failedImages.current.has(failedSource)) return;
+    failedImages.current.add(failedSource);
+    const fallback = staffAvatarFailureFallback(
+      failedSource,
+      uploadedAvatar,
+      skinAvatar,
+      skinRetryCount.current,
+      Date.now(),
+    );
+    skinRetryCount.current = fallback.skinRetryCount;
+    setImageSource(fallback.source);
+  }
+
   function avatarImage() {
     return imageSource ? (
       <img
+        key={imageSource}
         src={imageSource}
         alt=""
         className="size-full object-cover"
         loading="lazy"
         referrerPolicy="no-referrer"
-        onError={() => {
-          setImageSource((current) => {
-            if (uploadedAvatar && current === uploadedAvatar) return skinAvatar;
-            return "";
-          });
-        }}
+        onError={() => handleImageError(imageSource)}
       />
     ) : (
       (username || "?").slice(0, 2).toUpperCase()
@@ -90,16 +104,12 @@ export function StaffProfileAvatar({
             </button>
           </div>
           <img
+            key={imageSource}
             src={imageSource}
             alt={`Profilbild von ${username}`}
             className="mx-auto max-h-[70dvh] w-full rounded-xl object-contain"
             referrerPolicy="no-referrer"
-            onError={() => {
-              setImageSource((current) => {
-                if (uploadedAvatar && current === uploadedAvatar) return skinAvatar;
-                return "";
-              });
-            }}
+            onError={() => handleImageError(imageSource)}
           />
         </dialog>
       ) : null}

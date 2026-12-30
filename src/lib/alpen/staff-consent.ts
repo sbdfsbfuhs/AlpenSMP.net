@@ -23,6 +23,27 @@ export function staffSkinAvatarUrl(minecraftName: unknown): string {
   return `https://mc-heads.net/avatar/${encodeURIComponent(minecraftName)}/64`;
 }
 
+export function staffAvatarFailureFallback(
+  failedSource: string,
+  uploadedAvatar: string,
+  skinAvatar: string,
+  skinRetryCount: number,
+  retryToken: number,
+) {
+  if (uploadedAvatar && failedSource === uploadedAvatar) {
+    return { source: skinAvatar, skinRetryCount };
+  }
+  if (skinAvatar && failedSource === skinAvatar) {
+    return skinRetryCount === 0
+      ? { source: `${skinAvatar}?retry=${retryToken}`, skinRetryCount: 1 }
+      : { source: skinAvatar, skinRetryCount };
+  }
+  if (skinAvatar && failedSource.startsWith(`${skinAvatar}?retry=`)) {
+    return { source: "", skinRetryCount };
+  }
+  return { source: "", skinRetryCount };
+}
+
 export function hasCurrentStaffActivityConsent(value: unknown) {
   if (!value || typeof value !== "object" || Array.isArray(value)) return false;
   const consent = value as { version?: unknown; acceptedAt?: unknown; minecraftName?: unknown };
