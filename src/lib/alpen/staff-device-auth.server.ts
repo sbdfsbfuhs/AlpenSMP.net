@@ -1,6 +1,7 @@
 import { createHash, randomBytes, randomInt, timingSafeEqual } from "node:crypto";
 import { createRemoteJWKSet, importPKCS8, jwtVerify, SignJWT } from "jose";
 import { SITE } from "@/lib/alpen/site";
+import { staffDeviceExpiryIsActive } from "./staff-device-auth-policy.ts";
 import {
   allowEmailRequest,
   getAccessToken,
@@ -19,7 +20,7 @@ type DeviceRecord = {
   label: string;
   createdAt: number;
   lastSeenAt: number;
-  expiresAt: number | null;
+  expiresAt?: number | null;
   revokedAt?: number | null;
 };
 
@@ -215,7 +216,7 @@ async function requireActiveDevice(idToken: string) {
     !device ||
     device.deviceId !== identity.deviceId ||
     device.revokedAt ||
-    (device.expiresAt !== null && device.expiresAt <= Date.now())
+    !staffDeviceExpiryIsActive(device.expiresAt, Date.now())
   ) {
     throw new Error("Dieses Gerät ist nicht mehr als vertrauenswürdig angemeldet. Bitte melde dich erneut an.");
   }
@@ -385,7 +386,7 @@ export async function beginStaffDeviceLogin(input: {
     current &&
     current.deviceId === deviceId &&
     !current.revokedAt &&
-    (current.expiresAt === null || current.expiresAt > Date.now())
+    staffDeviceExpiryIsActive(current.expiresAt, Date.now())
   ) {
     const label = cleanDeviceLabel(input.deviceLabel || current.label);
     await mutateAdminRecord<DeviceRecord>(devicePath, (latest) => {
@@ -393,7 +394,7 @@ export async function beginStaffDeviceLogin(input: {
         !latest ||
         latest.deviceId !== deviceId ||
         latest.revokedAt ||
-        (latest.expiresAt !== null && latest.expiresAt <= Date.now())
+        !staffDeviceExpiryIsActive(latest.expiresAt, Date.now())
       ) {
         throw new Error("Dieses Gerät ist nicht mehr vertrauenswürdig. Bitte verifiziere es erneut.");
       }
