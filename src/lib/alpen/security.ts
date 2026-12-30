@@ -117,6 +117,17 @@ export async function loadPath(path: string) {
     const moved = await relayDetail(path, "GET");
     if (moved.ok) return moved.data;
     if (moved.status === 404) return null;
+    if (path === "banGuide" && moved.status === 403) {
+      // Firebase rules grant read-only access to helpers and admins even when the panel relay denies it.
+      try {
+        return await firebaseGet(path);
+      } catch (error) {
+        if (error instanceof Error && (error.message === "401" || error.message === "403")) {
+          throw new SecurityDenied("keine Berechtigung");
+        }
+        throw new SecurityDown(error instanceof Error ? error.message : "nicht erreichbar");
+      }
+    }
     if (moved.status === 401 || moved.status === 403) throw new SecurityDenied("keine Berechtigung");
     throw new SecurityDown(moved.error || "nicht erreichbar");
   }
