@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { Eye, EyeOff } from "lucide-react";
 import { lazy, Suspense, useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { PageHero, Shell } from "@/components/site/shell";
 import { SiteMascot } from "@/components/site/assistant";
@@ -549,6 +550,7 @@ function Login({
 }) {
   const [name, setName] = useState(initialName || "");
   const [password, setPassword] = useState("");
+  const [passwordVisible, setPasswordVisible] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [recoveryEmail, setRecoveryEmail] = useState("");
@@ -973,17 +975,39 @@ function Login({
   }
 
   return (
-    <div className="mx-auto max-w-md space-y-4">
+    <div className="staff-login mx-auto max-w-md space-y-4">
       <form className="card card-still panel-in p-6" onSubmit={submit}>
         <h2 className="text-xl font-semibold">Anmelden</h2>
         <p className="mt-2 text-sm text-muted">Melde dich mit E-Mail und Passwort an. Bei älteren Konten funktioniert auch der Teamname.</p>
         <label className="mt-5 block text-sm">
-          E-Mail oder Teamname
+          E-Mail-Adresse oder Staff-Name
           <input className="field mt-1" value={name} onChange={(e) => setName(e.target.value)} autoComplete="username" required />
         </label>
         <label className="mt-3 block text-sm">
           Passwort oder Einrichtungscode
-          <input className="field mt-1" type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" required />
+          <span className="staff-password-field">
+            <input
+              id="staff-login-password"
+              className="field"
+              type={passwordVisible ? "text" : "password"}
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              autoComplete="current-password"
+              required
+            />
+            <button
+              type="button"
+              className="staff-password-toggle"
+              aria-label={passwordVisible ? "Passwort verbergen" : "Passwort anzeigen"}
+              aria-pressed={passwordVisible}
+              aria-controls="staff-login-password"
+              onClick={() => setPasswordVisible((visible) => !visible)}
+            >
+              {passwordVisible
+                ? <EyeOff aria-hidden="true" className="size-5" />
+                : <Eye aria-hidden="true" className="size-5" />}
+            </button>
+          </span>
         </label>
         <p className="mt-2 text-sm text-muted">
           Erste Anmeldung? Nutze den Einrichtungscode. Nach der E-Mail-Bestätigung legst du dein

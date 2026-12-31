@@ -18,6 +18,34 @@ export function SeasonalDecorations() {
   );
 }
 
+export function GlobalNewYearFireworks() {
+  const season = useSeason();
+  const fireworksActive = useFireworksActive(season === "newyear");
+  if (!fireworksActive) return null;
+
+  return (
+    <div className="newyear-global-fireworks" aria-hidden="true">
+      {Array.from({ length: 6 }, (_, index) => (
+        <span key={index} className={`firework global-firework-${index + 1}`} />
+      ))}
+    </div>
+  );
+}
+
+function useFireworksActive(enabled: boolean) {
+  const [active, setActive] = useState(false);
+
+  useEffect(() => {
+    if (!enabled) return;
+    const update = () => setActive(fireworksOpen());
+    update();
+    const interval = window.setInterval(update, 60_000);
+    return () => window.clearInterval(interval);
+  }, [enabled]);
+
+  return enabled && active;
+}
+
 function Snow({ count }: { count: number }) {
   return (
     <>
@@ -246,24 +274,16 @@ function Butterfly({ className }: { className: string }) {
 }
 
 function NewYear() {
-  const [fireworksActive, setFireworksActive] = useState(false);
-  useEffect(() => {
-    const update = () => setFireworksActive(fireworksOpen());
-    update();
-    const interval = window.setInterval(update, 60_000);
-    return () => window.clearInterval(interval);
-  }, []);
+  const fireworksActive = useFireworksActive(true);
 
   return (
     <>
       <span className="newyear-star star-a" />
       <span className="newyear-star star-b" />
       {fireworksActive ? (
-        <>
-          <span className="firework firework-one" />
-          <span className="firework firework-two" />
-          <span className="firework firework-three" />
-        </>
+        Array.from({ length: 12 }, (_, index) => (
+          <span key={index} className={`firework firework-${index + 1}`} />
+        ))
       ) : null}
     </>
   );
