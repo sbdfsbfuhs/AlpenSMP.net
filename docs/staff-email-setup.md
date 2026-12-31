@@ -54,7 +54,7 @@ Einladungen zur erstmaligen Einrichtung verwenden eine separate Willkommensmail 
 
 ## Inaktivitätserinnerungen
 
-Owner können jederzeit den eigenen Aktivitätsstatus per E-Mail anfordern. Für andere Teammitglieder können Owner und Buildmanager (nur für Builder) manuelle Erinnerungen an überfällige, nicht abwesende Konten senden. Der Server prüft Berechtigung, Kontoverknüpfung, Aktivität und Abwesenheit erneut; pausierte Konten erhalten keine Erinnerung. Der Versand geht an die persönliche E-Mail-Adresse und ist serverseitig begrenzt.
+Owner können jederzeit den eigenen Aktivitätsstatus per E-Mail anfordern. Für andere Teammitglieder können Owner und Buildmanager (nur für Builder) manuelle Erinnerungen an überfällige, nicht abwesende Konten senden. Der Standard dafür sind zwei Tage ohne Website-Aktivität; Owner können die Schwelle pro Konto ändern. Der Server prüft Berechtigung, Kontoverknüpfung, Aktivität und Abwesenheit erneut; pausierte Konten erhalten keine Erinnerung. Der Versand geht an die persönliche E-Mail-Adresse und ist serverseitig begrenzt.
 
 Die Nachricht nennt die erfasste Inaktivitätsdauer und weist darauf hin, dass Staff-Center-Aktivität nicht beweist, ob Aufgaben erledigt wurden. Es werden keine automatischen Erinnerungen versendet.
 

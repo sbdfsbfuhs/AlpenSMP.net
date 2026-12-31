@@ -474,8 +474,8 @@ export function freshStamp(ts?: number, updatedAt?: number) {
   );
 }
 
-export function lateDays(value: unknown) {
-  return staffInactivityThreshold(value);
+export function lateDays(value: unknown, version?: unknown) {
+  return staffInactivityThreshold(value, version);
 }
 
 export function staffLoginId(value: string) {
@@ -567,7 +567,13 @@ export async function completeFirstStaffPasswordSetup(
 export async function syncStaffDirectory(actor: Pick<StaffSession, "role">) {
   if (actor.role !== "owner") throw new Error("Nur der Owner darf das Teamverzeichnis synchronisieren.");
   const [users, directory] = await Promise.all([
-    fbGet<Record<string, { uid?: string; role?: string; disabled?: boolean; lateDays?: number }>>("staffUsers"),
+    fbGet<Record<string, {
+      uid?: string;
+      role?: string;
+      disabled?: boolean;
+      lateDays?: number;
+      lateDaysVersion?: number;
+    }>>("staffUsers"),
     fbGet<Record<string, StaffProfile>>("staffDirectory"),
   ]);
   const rows = entries(users);
@@ -585,7 +591,7 @@ export async function syncStaffDirectory(actor: Pick<StaffSession, "role">) {
         {
           role: asRole(item.role),
           disabled: item.disabled === true,
-          lateDays: lateDays(item.lateDays),
+          lateDays: lateDays(item.lateDays, item.lateDaysVersion),
         },
         directory?.[staffName(username)] ?? null,
       ),
@@ -670,14 +676,16 @@ export async function createStaffAccount(input: {
       disabled: false,
       createdAt: Date.now(),
       createdBy: input.createdBy,
-      lateDays: 3,
-      lateHours: 72,
+      lateDays: 2,
+      lateDaysVersion: 2,
+      lateHours: 48,
+      lateHoursVersion: 2,
     });
     accountCreated = true;
     await writeStaffDirectory(name, {
       role,
       disabled: false,
-      lateDays: 3,
+      lateDays: 2,
     }, builderDirectoryProfile);
     directoryWriteAttempted = true;
     await fbRemove(`staffGate/${name}`);
@@ -698,7 +706,7 @@ export async function createStaffAccount(input: {
         try {
           await writeStaffDirectory(
             name,
-            { role, disabled: true, lateDays: 3 },
+            { role, disabled: true, lateDays: 2 },
             builderDirectoryProfile,
           );
         } catch (cleanupError) {
@@ -798,7 +806,12 @@ export async function setStaffRole(username: string, role: string, actor: string
   if (actorRole !== "owner") throw new Error("Nur der Owner darf Rollen ändern.");
   const name = staffName(username);
   const safeRole = asRole(role);
-  const row = await fbGet<{ uid?: string; disabled?: boolean; lateDays?: number }>(
+  const row = await fbGet<{
+    uid?: string;
+    disabled?: boolean;
+    lateDays?: number;
+    lateDaysVersion?: number;
+  }>(
     `staffUsers/${name}`,
   );
   if (!row?.uid) throw new Error("Account fehlt oder ist nicht verknüpft.");
@@ -807,7 +820,7 @@ export async function setStaffRole(username: string, role: string, actor: string
   await writeStaffDirectory(name, {
     role: safeRole,
     disabled: row.disabled === true,
-    lateDays: lateDays(row.lateDays),
+    lateDays: lateDays(row.lateDays, row.lateDaysVersion),
   });
   let auditWarning: string | undefined;
   try {
@@ -828,7 +841,12 @@ export async function setStaffRole(username: string, role: string, actor: string
 
 export async function setStaffPaused(username: string, paused: boolean, actor: string, actorRole: string) {
   const name = staffName(username);
-  const row = await fbGet<{ uid?: string; role?: string; lateDays?: number }>(
+  const row = await fbGet<{
+    uid?: string;
+    role?: string;
+    lateDays?: number;
+    lateDaysVersion?: number;
+  }>(
     `staffUsers/${name}`,
   );
   if (!row?.uid) throw new Error("Account fehlt oder ist nicht verknüpft.");
@@ -845,7 +863,7 @@ export async function setStaffPaused(username: string, paused: boolean, actor: s
   await writeStaffDirectory(name, {
     role: asRole(row.role),
     disabled: paused,
-    lateDays: lateDays(row.lateDays),
+    lateDays: lateDays(row.lateDays, row.lateDaysVersion),
   });
   await logStaff(actor, paused ? "Account pausiert" : "Account freigegeben", name, name);
 }
@@ -954,7 +972,12 @@ export async function setStaffEmail(username: string, value: string, actor: stri
 
 export async function removeStaffAccount(username: string, actor: string, actorRole: string) {
   const name = staffName(username);
-  const row = await fbGet<{ uid?: string; role?: string; lateDays?: number }>(
+  const row = await fbGet<{
+    uid?: string;
+    role?: string;
+    lateDays?: number;
+    lateDaysVersion?: number;
+  }>(
     `staffUsers/${name}`,
   );
   if (!row?.uid) throw new Error("Account fehlt oder ist nicht mit Firebase verknüpft.");
@@ -964,7 +987,7 @@ export async function removeStaffAccount(username: string, actor: string, actorR
   await writeStaffDirectory(name, {
     role: asRole(row.role),
     disabled: true,
-    lateDays: lateDays(row.lateDays),
+    lateDays: lateDays(row.lateDays, row.lateDaysVersion),
   });
   await fbRemove(`staffGate/${name}`);
   await fbUpdate(`staffByUid/${row.uid}`, { disabled: true, removed: true });

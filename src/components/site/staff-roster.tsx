@@ -893,7 +893,11 @@ export function Roster({
     true,
     buildmanagerView ? { orderBy: "role", equalTo: "builder" } : undefined,
   );
-  const accountSettings = useLive<{ lateHours?: number }>("staffUsers", owner);
+  const accountSettings = useLive<{
+    lateHours?: number;
+    lateHoursVersion?: number;
+    lateDaysVersion?: number;
+  }>("staffUsers", owner);
   const ownDirectory = useLive<unknown>(
     `staffDirectory/${encodeURIComponent(username)}`,
     buildmanagerView,
@@ -995,11 +999,14 @@ export function Roster({
       absencePeriodsByName.get(name) ?? [],
       now,
     );
-    const websiteLimitDays = lateDays(item.lateDays);
+    const websiteLimitDays = lateDays(item.lateDays, accountSettings[name]?.lateDaysVersion);
     const websiteAgeDays = websiteActivity.timestamp !== null
       ? Math.max(0, (now - websiteActivity.timestamp) / 86_400_000)
       : websiteLimitDays;
-    const gameLimitHours = staffInactivityHours(accountSettings[name]?.lateHours);
+    const gameLimitHours = staffInactivityHours(
+      accountSettings[name]?.lateHours,
+      accountSettings[name]?.lateHoursVersion,
+    );
     const gameTracked = Boolean(
       gameReport?.trackingReady === true && gameReport.minecraftNames?.[name],
     );
@@ -1097,7 +1104,7 @@ export function Roster({
       <h2 className="text-lg font-semibold">Team</h2>
       <p className="text-sm text-muted">
         Eine Karte wird nur rot, wenn sowohl im Staff-Center als auch in Minecraft länger keine Aktivität erfasst wurde.
-        Standard: 3 Tage ohne Website-Aktivität und 72 Stunden ohne aktive Spielzeit. Abwesenheitszeit zählt nicht.
+        Standard: 2 Tage ohne Website-Aktivität und 48 Stunden ohne aktive Spielzeit. Abwesenheitszeit zählt nicht.
         {owner ? " Beide Schwellen stellst du pro Account ein." : ""}
       </p>
       {owner && !gameReport ? (
@@ -1243,10 +1250,10 @@ export function Roster({
                       defaultValue={limit}
                       key={`${name}-days-${limit}`}
                       onBlur={(event) => {
-                        const next = lateDays(event.target.value);
+                        const next = lateDays(event.target.value, 2);
                         event.target.value = String(next);
                         if (next === limit) return;
-                        void fbUpdate(`staffUsers/${name}`, { lateDays: next })
+                        void fbUpdate(`staffUsers/${name}`, { lateDays: next, lateDaysVersion: 2 })
                           .then(() => fbUpdate(`staffDirectory/${name}`, { lateDays: next }))
                           .then(() => note("Website-Inaktivitätsschwelle gespeichert"))
                           .catch((error) =>
@@ -1266,10 +1273,10 @@ export function Roster({
                       defaultValue={inactivity.gameLimitHours}
                       key={`${name}-hours-${inactivity.gameLimitHours}`}
                       onBlur={(event) => {
-                        const next = staffInactivityHours(event.target.value);
+                        const next = staffInactivityHours(event.target.value, 2);
                         event.target.value = String(next);
                         if (next === inactivity.gameLimitHours) return;
-                        void fbUpdate(`staffUsers/${name}`, { lateHours: next })
+                        void fbUpdate(`staffUsers/${name}`, { lateHours: next, lateHoursVersion: 2 })
                           .then(() => note("Minecraft-Inaktivitätsschwelle gespeichert"))
                           .catch((error) =>
                             note(error instanceof Error ? error.message : "Speichern fehlgeschlagen"),
@@ -1281,7 +1288,7 @@ export function Roster({
                 </div>
               ) : (
                 <p className="mt-3 border-t border-line pt-3 text-xs text-faint">
-                  Rot erst nach {limit} Tagen ohne Website-Aktivität und {inactivity.gameLimitHours} h ohne Ingame-Aktivität
+                  Inaktivitätsstatus berücksichtigt Website- und Minecraft-Aktivität sowie eingetragene Abwesenheiten.
                 </p>
               )}
               {open.length ? (

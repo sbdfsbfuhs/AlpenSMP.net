@@ -27,7 +27,7 @@ test("staff email templates include a matching subject, call to action, and text
     inactivity: {
       memberName: "Alex",
       inactiveDays: 5,
-      thresholdDays: 3,
+      thresholdDays: 2,
       lastSeenLabel: "18. Okt. 2026, 12:30",
       absenceResetDate: null,
       selfRequested: false,
@@ -40,7 +40,7 @@ test("staff email templates include a matching subject, call to action, and text
     inactivity: {
       memberName: "Owner",
       inactiveDays: 0,
-      thresholdDays: 3,
+      thresholdDays: 2,
       lastSeenLabel: "16. Dez. 2026, 19:00",
       absenceResetDate: null,
       selfRequested: true,
@@ -71,7 +71,7 @@ test("staff email templates include a matching subject, call to action, and text
   assert.match(inactivityReminder.subject, /Aktivität im Staff-Center/);
   assert.match(inactivityReminder.text, /Hallo Alex,/);
   assert.match(inactivityReminder.text, /seit 5 Tagen keine Aktivität/);
-  assert.match(inactivityReminder.text, /Erinnerungsschwelle beträgt 3 Tage/);
+  assert.match(inactivityReminder.text, /Erinnerungsschwelle beträgt 2 Tage/);
   assert.match(inactivityReminder.text, /18\. Okt\. 2026/);
   assert.match(inactivityReminder.text, /sagt nicht aus, ob Aufgaben erledigt wurden/);
   assert.match(inactivityReminder.html, /href="https:\/\/alpensmp\.net\/team"/);
