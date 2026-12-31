@@ -1,4 +1,24 @@
 import { createFileRoute } from "@tanstack/react-router";
+import {
+  Activity,
+  Archive as ArchiveIcon,
+  BookOpen,
+  CalendarDays,
+  FileText,
+  Globe,
+  ListChecks,
+  MessageSquare,
+  MoreHorizontal,
+  Newspaper,
+  Radio,
+  Server,
+  Settings as SettingsIcon,
+  ShieldAlert,
+  SlidersHorizontal,
+  Terminal,
+  Users,
+  type LucideIcon,
+} from "lucide-react";
 import { lazy, Suspense, useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { PageHero, Shell } from "@/components/site/shell";
 import { SiteMascot } from "@/components/site/assistant";
@@ -184,6 +204,30 @@ type TabArea =
   | "season"
   | "channels"
   | "console";
+
+const STAFF_TAB_ICONS: Record<Tab, LucideIcon> = {
+  roster: Users,
+  moderation: ShieldAlert,
+  help: MessageSquare,
+  community: Users,
+  tasks: ListChecks,
+  absence: CalendarDays,
+  chat: MessageSquare,
+  commands: Terminal,
+  rules: FileText,
+  ban: FileText,
+  guide: BookOpen,
+  settings: SettingsIcon,
+  website: Globe,
+  archive: ArchiveIcon,
+  users: Users,
+  news: Newspaper,
+  status: Activity,
+  stream: Radio,
+  season: CalendarDays,
+  channels: MessageSquare,
+  console: Server,
+};
 
 const TABS: { id: Tab; label: string; group: TabGroup; area: TabArea }[] = [
   { id: "roster", label: "Team", group: "Team", area: "roster" },
@@ -1971,6 +2015,7 @@ function Desk({
             {quickTabs.map((item) => {
               const count = badges[item.id] || 0;
               const selected = item.id === safeTab;
+              const Icon = STAFF_TAB_ICONS[item.id];
               return (
                 <button
                   key={item.id}
@@ -1979,6 +2024,7 @@ function Desk({
                   className={`staff-nav-button${selected ? " is-active" : ""}`}
                   onClick={() => setTab(item.id)}
                 >
+                  <Icon aria-hidden="true" className="size-4 shrink-0" />
                   <span>{item.label}</span>
                   {count > 0 ? <span className="staff-nav-badge">{count}</span> : null}
                 </button>
@@ -1988,7 +2034,10 @@ function Desk({
           {otherTabs.length ? (
             <details ref={staffMoreRef} className="staff-more">
               <summary id="staff-tour-more" aria-label={otherUnreadCount > 0 ? `${otherUnreadCount} neue Hinweise in weiteren Bereichen` : undefined}>
-                Weitere Bereiche
+                <span className="flex items-center gap-2">
+                  <MoreHorizontal aria-hidden="true" className="size-4 shrink-0" />
+                  <span>Weitere Bereiche</span>
+                </span>
                 {otherUnreadCount > 0 ? (
                   <span className="staff-nav-badge" aria-hidden="true">{otherUnreadCount}</span>
                 ) : null}
@@ -1998,21 +2047,25 @@ function Desk({
                   <section id={`staff-tour-more-group-${index}`} key={group} className="staff-more-group">
                     <h2>{group}</h2>
                     <div className="staff-more-items">
-                      {otherTabs.filter((item) => item.group === group).map((item) => (
-                        <button
-                          key={item.id}
-                          type="button"
-                          aria-current={item.id === safeTab ? "page" : undefined}
-                          className={`staff-more-button${item.id === safeTab ? " is-active" : ""}`}
-                          onClick={(event) => {
-                            setTab(item.id);
-                            event.currentTarget.closest("details")?.removeAttribute("open");
-                          }}
-                        >
-                          {item.label}
-                          {(badges[item.id] || 0) > 0 ? <span className="staff-nav-badge">{badges[item.id]}</span> : null}
-                        </button>
-                      ))}
+                      {otherTabs.filter((item) => item.group === group).map((item) => {
+                        const Icon = STAFF_TAB_ICONS[item.id];
+                        return (
+                          <button
+                            key={item.id}
+                            type="button"
+                            aria-current={item.id === safeTab ? "page" : undefined}
+                            className={`staff-more-button${item.id === safeTab ? " is-active" : ""}`}
+                            onClick={(event) => {
+                              setTab(item.id);
+                              event.currentTarget.closest("details")?.removeAttribute("open");
+                            }}
+                          >
+                            <Icon aria-hidden="true" className="size-4 shrink-0" />
+                            <span>{item.label}</span>
+                            {(badges[item.id] || 0) > 0 ? <span className="staff-nav-badge">{badges[item.id]}</span> : null}
+                          </button>
+                        );
+                      })}
                     </div>
                   </section>
                 ))}
@@ -2021,7 +2074,10 @@ function Desk({
           ) : null}
           <details className="staff-customize" inert={layoutLoading || previewing}>
             <summary id="staff-tour-customize">
-              Ansicht anpassen
+              <span className="flex items-center gap-2">
+                <SlidersHorizontal aria-hidden="true" className="size-4 shrink-0" />
+                <span>Ansicht anpassen</span>
+              </span>
             </summary>
             <div className="staff-customize-panel">
               <header className="flex flex-wrap items-baseline justify-between gap-2">
@@ -2061,10 +2117,14 @@ function Desk({
           </details>
           {can(shown, "console") ? (
             previewing ? (
-              <span className="staff-console-link" aria-disabled="true">Control Center · Vorschau</span>
+              <span className="staff-console-link" aria-disabled="true">
+                <Server aria-hidden="true" className="size-4 shrink-0" />
+                <span>Control Center · Vorschau</span>
+              </span>
             ) : (
               <a className="staff-console-link" href="https://panel.alpensmp.net/" target="_blank" rel="noopener noreferrer">
-                Control Center
+                <Server aria-hidden="true" className="size-4 shrink-0" />
+                <span>Control Center</span>
               </a>
             )
           ) : null}
