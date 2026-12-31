@@ -4,6 +4,8 @@ import {
   Archive as ArchiveIcon,
   BookOpen,
   CalendarDays,
+  Eye,
+  EyeOff,
   FileText,
   Globe,
   ListChecks,
@@ -699,6 +701,7 @@ function Login({
 }) {
   const [name, setName] = useState(initialName || "");
   const [password, setPassword] = useState("");
+  const [passwordVisible, setPasswordVisible] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [recoveryEmail, setRecoveryEmail] = useState("");
@@ -1182,12 +1185,34 @@ function Login({
         <h2 className="text-xl font-semibold">Anmelden</h2>
         <p className="mt-2 text-sm text-muted">Melde dich mit den Zugangsdaten deines Staff-Kontos an.</p>
         <label className="mt-5 block text-sm">
-          Anmeldename
+          E-Mail-Adresse oder Staff-Name
           <input className="field mt-1" value={name} onChange={(e) => setName(e.target.value)} autoComplete="username" required />
         </label>
         <label className="mt-3 block text-sm">
           Passwort
-          <input className="field mt-1" type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" required />
+          <span className="staff-password-field">
+            <input
+              id="staff-login-password"
+              className="field"
+              type={passwordVisible ? "text" : "password"}
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              autoComplete="current-password"
+              required
+            />
+            <button
+              type="button"
+              className="staff-password-toggle"
+              aria-label={passwordVisible ? "Passwort verbergen" : "Passwort anzeigen"}
+              aria-pressed={passwordVisible}
+              aria-controls="staff-login-password"
+              onClick={() => setPasswordVisible((visible) => !visible)}
+            >
+              {passwordVisible
+                ? <EyeOff aria-hidden="true" className="size-5" />
+                : <Eye aria-hidden="true" className="size-5" />}
+            </button>
+          </span>
         </label>
         {mfaRequired ? (
           <label className="mt-3 block text-sm">

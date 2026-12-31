@@ -9,6 +9,32 @@ export const STREAM_PLATFORMS = [
 export type StreamPlatformId = (typeof STREAM_PLATFORMS)[number]["id"];
 
 const PLATFORM_LABELS = new Map<string, string>(STREAM_PLATFORMS.map(({ id, label }) => [id, label]));
+const PLATFORM_HOSTS: Record<StreamPlatformId, readonly string[]> = {
+  twitch: ["twitch.tv"],
+  youtube: ["youtube.com", "youtu.be"],
+  tiktok: ["tiktok.com"],
+  kick: ["kick.com"],
+  other: [],
+};
+
+export function normalizeStreamLink(platform: StreamPlatformId, raw: string): string | null {
+  const value = raw.trim().replace(/\s+/g, "").replace(/^(?:https?:\/\/)+/i, "").replace(/^\/+/, "");
+  if (!value) return null;
+
+  let url: URL;
+  try {
+    url = new URL(`https://${value}`);
+  } catch {
+    return null;
+  }
+
+  if (url.username || url.password || !url.hostname.includes(".")) return null;
+  const allowedHosts = PLATFORM_HOSTS[platform];
+  const matchesPlatform = platform === "other" || allowedHosts.some(
+    (host) => url.hostname === host || url.hostname.endsWith(`.${host}`),
+  );
+  return matchesPlatform ? url.href : null;
+}
 
 export function normalizeStreamPlatforms(value: unknown, fallback?: string): StreamPlatformId[] {
   const values = Array.isArray(value) ? value : [];

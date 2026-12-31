@@ -337,7 +337,7 @@ export function Settings({
   }
 
   return (
-    <div className="grid gap-4 lg:grid-cols-2">
+    <div className="staff-settings-grid grid min-w-0 items-start gap-4 lg:grid-cols-2">
       {user.role !== "streamer" ? (
         <form className="card card-still p-5" onSubmit={saveProfile}>
           <h2 className="text-lg font-semibold">Dein Profil</h2>
@@ -439,7 +439,7 @@ export function Settings({
           </button>
         </form>
       ) : null}
-      <form className="card card-still max-w-md p-5" onSubmit={savePasswordChange}>
+      <form className="card card-still min-w-0 p-5" onSubmit={savePasswordChange}>
         <h2 className="text-lg font-semibold">Passwort ändern</h2>
         <input className="field mt-3" type="password" placeholder="Altes Passwort" value={oldPw} onChange={(e) => setOld(e.target.value)} />
         {user.mfaEnabled ? (
@@ -449,7 +449,7 @@ export function Settings({
         <input className="field mt-2" type="password" placeholder="Wiederholen" value={b} onChange={(e) => setB(e.target.value)} />
         <button className="btn-brand mt-4" type="submit">Passwort speichern</button>
       </form>
-      <section className="card card-still max-w-md p-5">
+      <section className="card card-still min-w-0 p-5">
         <h2 className="text-lg font-semibold">Persönliche Konto-E-Mail</h2>
         <p className="mt-1 text-sm text-muted">
           Diese Adresse dient Anmeldung und Wiederherstellung. Die neue Adresse gilt nach dem Bestätigungslink.
@@ -503,7 +503,7 @@ export function Settings({
         {emailMessage ? <p className="mt-3 text-sm text-emerald-200" role="status">{emailMessage}</p> : null}
         {emailError ? <p className="mt-3 text-sm text-red-300" role="alert">{emailError}</p> : null}
       </section>
-      <section className="card card-still max-w-md p-5">
+      <section className="card card-still min-w-0 p-5">
         <h2 className="text-lg font-semibold">Gemerkte Geräte</h2>
         <p className="mt-1 text-sm text-muted">
           Gemerkte Geräte brauchen keinen neuen E-Mail-Code. Widerruf sperrt ihren Zugriff sofort.
@@ -552,7 +552,7 @@ export function Settings({
         )}
         {deviceError ? <p className="mt-3 text-sm text-red-300" role="alert">{deviceError}</p> : null}
       </section>
-      <section className="card card-still max-w-md p-5">
+      <section className="card card-still min-w-0 p-5">
         <h2 className="text-lg font-semibold">Anfragen für neue Geräte</h2>
         <p className="mt-1 text-sm text-muted">
           Bestätige eine Anfrage nur, wenn du die Anmeldung selbst gestartet hast.
@@ -580,7 +580,7 @@ export function Settings({
           <p className="mt-4 text-sm text-muted">Keine offenen Geräteanfragen.</p>
         )}
       </section>
-      <section className="card card-still max-w-md p-5">
+      <section className="card card-still min-w-0 p-5">
         <h2 className="text-lg font-semibold">Weltzeit je Minecraft-Welt</h2>
         <p className="mt-1 text-sm text-muted">
           Beim Widerruf werden nur gespeicherte Weltzeiten gelöscht. Für den nächsten Zugang ist eine neue Freigabe nötig.
@@ -595,7 +595,7 @@ export function Settings({
         </button>
         {worldTimeWithdrawalError ? <p className="mt-3 text-sm text-red-300" role="alert">{worldTimeWithdrawalError}</p> : null}
       </section>
-      <section className="card card-still max-w-md p-5">
+      <section className="card card-still min-w-0 p-5">
         <h2 className="text-lg font-semibold">Aktivitäts-Einwilligung</h2>
         <p className="mt-1 text-sm text-muted">
           Beim Widerruf werden Website- und Minecraft-Wochenwerte gelöscht und dein Zugang endet.

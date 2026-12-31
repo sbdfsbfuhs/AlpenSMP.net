@@ -9,6 +9,7 @@ import { MORE, NAV, SITE } from "@/lib/alpen/site";
 import { FooterReview } from "@/components/site/reviews";
 import { SiteSearch } from "@/components/site/site-search";
 import { PlayerCommandsProvider } from "@/components/site/player-commands-provider";
+import { GlobalNewYearFireworks } from "@/components/site/season-decor";
 
 export function Shell({ children }: { children: ReactNode }) {
   const path = useRouterState({ select: (state) => state.location.pathname });
@@ -63,6 +64,7 @@ export function Shell({ children }: { children: ReactNode }) {
       <div className="embers" aria-hidden="true">
         <span /><span /><span /><span /><span /><span /><span /><span />
       </div>
+      <GlobalNewYearFireworks />
       <div className="relative z-10">
       {customBanner ? null : <CautionTape notice={notice} />}
       <a

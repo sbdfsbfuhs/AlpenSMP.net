@@ -75,7 +75,7 @@ export function StaffGuidedTour({
 
     const setFallbackPosition = () => {
       const tooltipHeight = dialogRef.current?.getBoundingClientRect().height ?? 280;
-      const tooltipWidth = Math.min(416, window.innerWidth - 32);
+      const tooltipWidth = Math.min(288, window.innerWidth - 32);
       setTooltipPosition({
         top: Math.max(16, (window.innerHeight - tooltipHeight) / 2),
         left: Math.max(16, (window.innerWidth - tooltipWidth) / 2),
@@ -139,7 +139,7 @@ export function StaffGuidedTour({
           setHighlight(nextHighlight);
 
           const tooltipHeight = dialogRef.current?.getBoundingClientRect().height ?? 220;
-          const tooltipWidth = Math.min(416, window.innerWidth - 32);
+          const tooltipWidth = Math.min(288, window.innerWidth - 32);
           let tooltipLeft = Math.min(
             Math.max(16, left + nextHighlight.width / 2 - tooltipWidth / 2),
             window.innerWidth - tooltipWidth - 16,
@@ -290,7 +290,7 @@ export function StaffGuidedTour({
         aria-labelledby="staff-tour-title"
         aria-describedby="staff-tour-description staff-tour-purpose"
         tabIndex={-1}
-        className={`fixed z-[152] max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] max-w-md overflow-y-auto rounded-2xl border border-line bg-surface p-5 text-fg shadow-2xl ${tooltipPosition ? "" : "left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2"}`}
+        className={`fixed z-[152] max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] max-w-[18rem] overflow-y-auto rounded-2xl border border-line bg-surface p-5 text-fg shadow-2xl ${tooltipPosition ? "" : "left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2"}`}
         style={tooltipPosition ?? undefined}
       >
         <div className="flex justify-end">

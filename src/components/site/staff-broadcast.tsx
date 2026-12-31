@@ -4,7 +4,7 @@ import { fbGet, fbPush, fbRemove, fbSet, fbUpdate, formatWhen, type StaffSession
 import { currentLogin, ensureIdToken } from "@/lib/alpen/fb-auth";
 import { autoSeason, SEASONS } from "@/lib/alpen/seasons";
 import { groupLiveNotices } from "@/lib/alpen/live-notices";
-import { liveStreamDestinations, normalizeStreamPlatforms, STREAM_PLATFORMS } from "@/lib/alpen/live-platforms";
+import { liveStreamDestinations, normalizeStreamLink, normalizeStreamPlatforms, STREAM_PLATFORMS } from "@/lib/alpen/live-platforms";
 import { MascotView } from "@/components/site/mascot-art";
 import { SITE } from "@/lib/alpen/site";
 
@@ -173,12 +173,6 @@ export function StatusDesk({ user, note }: { user: StaffSession; note: (text: st
   );
 }
 
-function streamLink(raw: string) {
-  const value = raw.trim().replace(/\s+/g, "");
-  if (!value) return "";
-  return `https://${value.replace(/^(?:https?:\/\/)+/i, "").replace(/^\/+/, "")}`;
-}
-
 type StreamLiveStat = {
   uid: string;
   username: string;
@@ -282,6 +276,7 @@ export function StreamDesk({ user, note }: { user: StaffSession; note: (text: st
   const [title, setTitle] = useState("");
   const [platformLinks, setPlatformLinks] = useState<Record<string, string>>({});
   const [name, setName] = useState(user.username);
+  const [previewDirty, setPreviewDirty] = useState(false);
   const [when, setWhen] = useState("now");
   const [start, setStart] = useState("");
   const [end, setEnd] = useState("");
@@ -348,15 +343,12 @@ export function StreamDesk({ user, note }: { user: StaffSession; note: (text: st
     }
     const normalizedLinks: Record<string, string> = {};
     for (const item of selectedPlatforms) {
-      const link = streamLink(platformLinks[item.id] || "");
-      let host = "";
-      try {
-        host = new URL(link).hostname;
-      } catch {
-        host = "";
-      }
-      if (!host || !host.includes(".")) {
-        const text = `Bitte einen vollständigen Link für ${item.label} eintragen.`;
+      const link = normalizeStreamLink(item.id, platformLinks[item.id] || "");
+      if (!link) {
+        const host = item.placeholder.replace(/^https?:\/\//, "").split("/")[0];
+        const text = item.id === "other"
+          ? "Bitte einen vollständigen, gültigen Link zu deiner Streaming-Plattform eintragen."
+          : `Der ${item.label}-Link muss zu ${host} gehören.`;
         setMsg({ ok: false, text });
         note(text);
         return;
@@ -459,6 +451,7 @@ export function StreamDesk({ user, note }: { user: StaffSession; note: (text: st
           ts: Date.now(),
         }).catch(() => undefined);
       }
+      setPreviewDirty(false);
       const text = when === "later"
         ? `Dein Stream ist für ${new Date(started).toLocaleString("de-CH")} geplant.`
         : "Du bist live. Der Hinweis steht jetzt auf der Startseite.";
@@ -505,139 +498,125 @@ export function StreamDesk({ user, note }: { user: StaffSession; note: (text: st
   }
 
   const selectedPlatforms = STREAM_PLATFORMS.filter(({ id }) => platforms.includes(id));
-  const previewPlatforms = onAir
+  const previewUsesLive = (onAir || scheduled) && !previewDirty;
+  const previewPlatforms = previewUsesLive
     ? liveStreamDestinations(live).map(({ label }) => label)
     : selectedPlatforms.map(({ label }) => label);
-  const platformLabel = previewPlatforms.join(" + ") || live?.platform || "Stream";
+  const platformLabel = previewPlatforms.join(" + ") || "Noch keine Plattform";
+  const previewName = previewUsesLive
+    ? live?.streamer_name?.trim() || name.trim() || user.username
+    : name.trim() || user.username;
+  const previewTitle = previewUsesLive
+    ? live?.title?.trim() || "Streamtitel noch leer"
+    : title.trim() || "Hier erscheint dein Streamtitel.";
 
   function togglePlatform(id: string) {
+    setPreviewDirty(true);
     setPlatforms((current) =>
       current.includes(id) ? current.filter((item) => item !== id) : [...current, id],
     );
   }
 
   return (
-    <div className="stream-desk space-y-4">
-      <section className={`stream-hero${onAir ? " is-on" : ""}`}>
-        <header className="stream-hero-head">
-          <div>
-            <p className="stream-kicker">CREATOR CONTROL</p>
-            <h2 className="stream-hero-title">Mein Stream</h2>
-            <p className="stream-hero-copy">Steuere deinen Live-Auftritt und sieh direkt, wie er auf der Website wirkt.</p>
-            <p className="mt-2 text-sm text-muted">
-              Live-Starts seit Erfassung: <strong>{liveCount === null ? "…" : liveCount}</strong>
-            </p>
-            {statsError ? <p className="mt-1 text-xs text-red-300" role="status">{statsError}</p> : null}
-          </div>
-          <span className={`stream-status-badge${onAir ? " is-on" : " is-off"}`} aria-live="polite">
-            <i className="live-dot" aria-hidden="true" />
-            {onAir ? "LIVE" : scheduled ? "GEPLANT" : "OFFLINE"}
-          </span>
-        </header>
-
+    <div className="stream-desk">
+      <section className="stream-overview" aria-label="Streamstatus und Vorschau">
         <div className="stream-board">
-        <div className="stream-panel">
-          <div className="stream-control-head">
-            <div>
-              <p className="stream-control-label">LIVE-SCHALTER</p>
-              <p className="stream-control-subtitle">Ein Zug startet oder beendet deinen Stream.</p>
-            </div>
-            <span className={`stream-control-state${busy ? " is-busy" : onAir ? " is-on" : ""}`}>
-              {busy ? "SPEICHERT" : onAir ? "AKTIV" : scheduled ? "GEPLANT" : "BEREIT"}
-            </span>
-          </div>
-          <button
-            type="button"
-            className="stream-hook"
-            data-on={onAir || scheduled ? "1" : "0"}
-            role="switch"
-            aria-checked={onAir || scheduled}
-            aria-label={scheduled ? "Geplanten Stream abbrechen" : onAir ? "Stream beenden" : "Stream jetzt starten"}
-            disabled={busy || occupiedByOther}
-            onClick={() => {
-              if (onAir || scheduled) void stopLive();
-              else {
-                const form = document.getElementById("stream-form");
-                if (form instanceof HTMLFormElement) form.requestSubmit();
-              }
-            }}
-          >
-            <span className="stream-hook-track" aria-hidden="true">
-              <span className="stream-hook-knob" />
-              <span className="stream-hook-track-label">{onAir ? "LIVE" : "GO"}</span>
-            </span>
-            <span className="stream-hook-copy">
-              <strong>{busy ? "Einen Moment …" : onAir ? "Du bist live" : scheduled ? "Stream ist geplant" : "Bereit zum Livegehen"}</strong>
-              <span>
-                {scheduled
-                  ? `Startet am ${new Date(live?.started_at || 0).toLocaleString("de-CH")} · zum Abbrechen schieben`
-                  : onAir
-                    ? "Nach links schieben, um zu beenden"
-                    : "Nach rechts schieben, um live zu gehen"}
+          <section className="stream-panel" aria-labelledby="stream-status-title">
+            <header className="stream-control-head">
+              <div>
+                <h3 id="stream-status-title" className="stream-control-label">Live-Status</h3>
+                <p className="stream-control-subtitle">Website-Ankündigung und Minecraft-Status</p>
+              </div>
+              <span className={`stream-status-badge${onAir ? " is-on" : " is-off"}`} aria-live="polite">
+                <i className="live-dot" aria-hidden="true" />
+                {busy ? "Speichert" : onAir ? "Live" : scheduled ? "Geplant" : "Offline"}
               </span>
-            </span>
-          </button>
-          <p className="stream-control-hint">
-            {live?.is_live && !mine
-              ? `${live?.streamer_name || "Ein Teammitglied"} ${scheduled ? "hat einen Stream geplant" : "ist live"}.`
-              : busy
-                ? "Deine Änderung wird gespeichert."
-                : scheduled
-                  ? "Die Minecraft-Ankündigung und der Live-Rang werden automatisch zur geplanten Startzeit gesetzt."
-                  : onAir
-                  ? "Dein Live-Hinweis ist aktuell auf der Website sichtbar."
-                  : "Deine Angaben kannst du unten vorbereiten. Live geht es erst mit dem Schalter."}
-          </p>
-        </div>
-        <figure className="stream-frame">
-          <figcaption>
-            <span>VORSCHAU FÜR BESUCHER</span>
-            <span className={`stream-preview-state${onAir ? " is-on" : ""}`}>{onAir ? "LIVE-KARTE" : "BEREIT"}</span>
-          </figcaption>
-          <div className={`stream-mini${onAir ? " is-on" : ""}`}>
-            <div className="stream-mini-top">
-              <span>ALPENSMP <b>·</b> COMMUNITY</span>
-              <span className="stream-mini-live">{onAir ? "● ON AIR" : "STREAM PREVIEW"}</span>
-            </div>
-            <div className="stream-mini-content">
-              <i className={`live-dot${onAir ? "" : " stream-dot-off"}`} aria-hidden="true" />
-              <div className="min-w-0">
-                <p className="stream-mini-kicker">{onAir ? `${platformLabel} · JETZT LIVE` : "DEIN NÄCHSTER STREAM"}</p>
-                <p className="stream-mini-title">{onAir ? `${live?.streamer_name || name} streamt` : "Dein Stream erscheint hier"}</p>
-                <p className="stream-mini-description">
-                  {onAir
-                    ? live?.title || "AlpenSMP"
-                    : "Sobald du live gehst, sehen Besucher hier deinen Namen, Titel und Plattform."}
-                </p>
+            </header>
+            <p className="stream-control-hint">
+              {live?.is_live && !mine
+                ? `${live.streamer_name || "Ein Teammitglied"} ${scheduled ? "hat einen Stream geplant" : "ist live"}.`
+                : busy
+                  ? "Deine Änderung wird gespeichert."
+                  : scheduled
+                    ? `Dein Stream startet am ${new Date(live?.started_at || 0).toLocaleString("de-CH")}.`
+                    : onAir
+                      ? "Deine Stream-Karte ist auf der Website sichtbar."
+                      : "Prüfe erst die Vorschau. Mit dem Startknopf veröffentlichst du sie."}
+            </p>
+            <button
+              type="button"
+              className={`stream-hook${onAir || scheduled ? " is-stop" : ""}`}
+              disabled={busy || occupiedByOther}
+              onClick={() => {
+                if (onAir || scheduled) void stopLive();
+                else {
+                  const form = document.getElementById("stream-form");
+                  if (form instanceof HTMLFormElement) form.requestSubmit();
+                }
+              }}
+            >
+              {busy
+                ? "Wird gespeichert …"
+                : onAir
+                  ? "Stream beenden"
+                  : scheduled
+                    ? "Geplanten Stream absagen"
+                    : "Jetzt live gehen"}
+            </button>
+            <p className="stream-live-count">
+              {statsError
+                ? <span role="status">{statsError}</span>
+                : `Live-Starts seit Erfassung: ${liveCount === null ? "…" : liveCount}`}
+            </p>
+          </section>
+          <figure className="stream-frame">
+            <figcaption>
+              <span>Vorschau der Website-Karte</span>
+              <span className={`stream-preview-state${onAir ? " is-on" : ""}`}>
+                {onAir ? "Live" : scheduled ? "Geplant" : "Entwurf"}
+              </span>
+            </figcaption>
+            <div className={`stream-mini${onAir ? " is-on" : ""}`}>
+              <div className="stream-mini-top">
+                <span>AlpenSMP <b>·</b> Community</span>
+                <span className="stream-mini-live">{onAir ? "Live" : scheduled ? "Start geplant" : "Vorschau"}</span>
+              </div>
+              <div className="stream-mini-content">
+                <i className={`live-dot${onAir ? "" : " stream-dot-off"}`} aria-hidden="true" />
+                <div className="min-w-0">
+                  <p className="stream-mini-kicker">{platformLabel}</p>
+                  <p className="stream-mini-title">
+                    {onAir ? `${previewName} streamt` : scheduled ? `${previewName} startet bald` : previewName}
+                  </p>
+                  <p className="stream-mini-description">{previewTitle}</p>
+                </div>
+              </div>
+              <div className="stream-mini-footer">
+                <span>{onAir ? "Öffentlich sichtbar" : scheduled ? "Wird zum Start sichtbar" : "Entwurf · nur für dich"}</span>
               </div>
             </div>
-            <div className="stream-mini-footer">
-              <span>{onAir ? "LIVE AUF DER WEBSITE" : "VORSCHAU · NUR FÜR DICH"}</span>
-              <span aria-hidden="true">↗</span>
-            </div>
-          </div>
-        </figure>
+          </figure>
         </div>
       </section>
 
       <form id="stream-form" className="card card-still stream-form" onSubmit={(event) => void goLive(event)}>
         <header className="stream-form-head">
           <div>
-            <p className="stream-kicker">STREAM SETUP</p>
-            <h2 className="stream-form-title">{onAir ? "Stream-Details" : "Stream vorbereiten"}</h2>
-            <p className="stream-form-copy">Lege fest, was deine Community sieht, wenn du live bist.</p>
+            <p className="stream-kicker">Stream-Einstellungen</p>
+            <h2 className="stream-form-title">{onAir ? "Angaben aktualisieren" : "Stream vorbereiten"}</h2>
+            <p className="stream-form-copy">Name, Plattform und Titel erscheinen auf der Website-Karte. Den Titel auf Twitch oder YouTube änderst du direkt beim Anbieter.</p>
           </div>
-          <span className="stream-form-step">01 <i>/</i> 01</span>
         </header>
 
         <div className="stream-fields">
           <label className="stream-field">
             <span>Anzeigename</span>
-            <input className="field" value={name} onChange={(e) => setName(e.target.value)} placeholder={user.username} />
+            <input className="field" aria-describedby="stream-name-help" value={name} onChange={(e) => { setPreviewDirty(true); setName(e.target.value); }} placeholder={user.username} />
+            <small id="stream-name-help" className="stream-field-help">Dieser Name steht auf deiner öffentlichen Live-Karte. Leer lassen nutzt deinen Staff-Namen.</small>
           </label>
           <fieldset className="stream-platform-picker stream-field-wide">
             <legend>Plattformen <span>Mehrfachauswahl möglich</span></legend>
-            <p className="stream-platform-copy">Wähle alle Orte aus, auf denen du gleichzeitig live bist. Besucher können auf der Website ihre Plattform öffnen.</p>
+            <p id="stream-platform-help" className="stream-platform-copy">Wähle jede Plattform aus, auf der du diesen Stream sendest. Für jede Auswahl erscheint darunter ein eigener Link; Besucher öffnen damit deinen Kanal.</p>
             <div className="stream-platform-options">
               {STREAM_PLATFORMS.map((item) => {
                 const checked = platforms.includes(item.id);
@@ -664,6 +643,7 @@ export function StreamDesk({ user, note }: { user: StaffSession; note: (text: st
                 <span>{item.label}-Link</span>
                 <input
                   className="field"
+                  aria-describedby={`stream-link-help-${item.id}`}
                   placeholder={item.placeholder}
                   value={platformLinks[item.id] || ""}
                   onChange={(event) => setPlatformLinks((current) => ({
@@ -671,40 +651,48 @@ export function StreamDesk({ user, note }: { user: StaffSession; note: (text: st
                     [item.id]: event.target.value,
                   }))}
                 />
+                <small id={`stream-link-help-${item.id}`} className="stream-field-help">
+                  {item.id === "other"
+                    ? "Vollständiger Link zu deiner Streaming-Plattform; Besucher öffnen ihn über die Live-Karte."
+                    : `Direkter Kanal-Link auf ${item.placeholder.replace(/^https?:\/\//, "").split("/")[0]}. Ein Link einer anderen Plattform wird abgelehnt.`}
+                </small>
               </label>
             ))}
           </div>
-          <label className="stream-field stream-field-wide">
+          <label className="stream-field">
             <span className="stream-field-row">
               <span>Streamtitel</span>
               <span className="stream-char-count">{title.length}/80</span>
             </span>
-            <input className="field" maxLength={80} value={title} onChange={(e) => setTitle(e.target.value.slice(0, 80))} placeholder="Woran arbeitest du heute?" />
+            <input className="field" aria-describedby="stream-title-help" maxLength={80} value={title} onChange={(e) => { setPreviewDirty(true); setTitle(e.target.value.slice(0, 80)); }} placeholder="Woran arbeitest du heute?" />
+            <small id="stream-title-help" className="stream-field-help">Dieser Text steht auf der Website-Karte. Den Titel auf deiner Streaming-Plattform änderst du dort selbst.</small>
           </label>
         </div>
 
         <fieldset className="stream-schedule">
           <legend>Wann startest du?</legend>
+          <p id="stream-schedule-help" className="stream-schedule-help">„Jetzt live“ veröffentlicht sofort. „Später planen“ schaltet die Ankündigung zur ausgewählten Zeit frei.</p>
           <div className="stream-schedule-options">
-            <button type="button" className={when === "now" ? "stream-schedule-choice is-active" : "stream-schedule-choice"} aria-pressed={when === "now"} onClick={() => setWhen("now")}>
-              <span className="stream-schedule-icon" aria-hidden="true">●</span>
+            <button type="button" className={when === "now" ? "stream-schedule-choice is-active" : "stream-schedule-choice"} aria-describedby="stream-schedule-help" aria-pressed={when === "now"} onClick={() => setWhen("now")}>
+              <span className="stream-schedule-icon" aria-hidden="true" />
               <span><strong>Jetzt live</strong><small>Direkt ankündigen</small></span>
             </button>
-            <button type="button" className={when === "later" ? "stream-schedule-choice is-active" : "stream-schedule-choice"} aria-pressed={when === "later"} onClick={() => setWhen("later")}>
-              <span className="stream-schedule-icon" aria-hidden="true">◷</span>
+            <button type="button" className={when === "later" ? "stream-schedule-choice is-active" : "stream-schedule-choice"} aria-describedby="stream-schedule-help" aria-pressed={when === "later"} onClick={() => setWhen("later")}>
+              <span className="stream-schedule-icon" aria-hidden="true" />
               <span><strong>Später planen</strong><small>Startzeit festlegen</small></span>
             </button>
           </div>
           {when === "later" ? (
             <label className="stream-field stream-field-wide stream-date-field">
               <span>Geplanter Start</span>
-              <input className="field" type="datetime-local" value={start} onChange={(e) => setStart(e.target.value)} />
+              <input className="field" aria-describedby="stream-date-help" type="datetime-local" value={start} onChange={(e) => setStart(e.target.value)} />
             </label>
           ) : null}
           <label className="stream-field stream-field-wide stream-date-field">
             <span>Ende <i>optional</i></span>
-            <input className="field" type="datetime-local" value={end} onChange={(e) => setEnd(e.target.value)} />
+            <input className="field" aria-describedby="stream-date-help" type="datetime-local" value={end} onChange={(e) => setEnd(e.target.value)} />
           </label>
+          <p id="stream-date-help" className="stream-schedule-help">Zeiten richten sich nach deiner lokalen Zeitzone. Ohne Endzeit bleibt der Live-Status aktiv, bis du ihn oben beendest.</p>
         </fieldset>
 
         {msg ? (
@@ -715,9 +703,9 @@ export function StreamDesk({ user, note }: { user: StaffSession; note: (text: st
         ) : null}
 
         <footer className="stream-form-footer">
-          <p>{onAir ? "Deine Änderungen werden direkt für den Stream übernommen." : "Du kannst den Stream auch mit dem Schalter oben starten."}</p>
+          <p>{onAir ? "Das Formular aktualisiert die Website-Karte. Plattform-Titel bearbeitest du beim jeweiligen Anbieter." : when === "later" ? "Der Termin wird gespeichert und zur Startzeit auf der Website angekündigt." : "Der Start veröffentlicht deine Karte und aktiviert den Minecraft-Live-Status."}</p>
           <button className="btn-brand stream-submit" type="submit" disabled={busy || occupiedByOther}>
-            {busy ? "Wird gespeichert …" : onAir ? "Stream-Details aktualisieren" : "Jetzt live gehen"}
+            {busy ? "Wird gespeichert …" : onAir ? "Stream-Details aktualisieren" : when === "later" ? "Stream planen" : "Jetzt live gehen"}
           </button>
         </footer>
       </form>
