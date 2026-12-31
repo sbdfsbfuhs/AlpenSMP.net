@@ -6322,7 +6322,7 @@ html[data-season="halloween"] {
 
 .staff-chat-shell .btn-brand.staff-chat-send {
   background: var(--color-brand);
-  color: #fff;
+  color: #10171b;
   box-shadow: none;
   transition: background-color 160ms ease, color 160ms ease;
 }
@@ -6335,6 +6335,7 @@ html[data-season="halloween"] {
 
 .staff-chat-shell .btn-brand.staff-chat-send:hover {
   background: #c8102e;
+  color: #fff;
   box-shadow: none;
   transform: none;
 }
@@ -6346,6 +6347,11 @@ html[data-season="halloween"] {
 .staff-chat-shell textarea[aria-label="Nachricht"] {
   scrollbar-width: thin;
   scrollbar-color: rgb(237 237 237 / 0.28) transparent;
+}
+
+.staff-chat-shell textarea[aria-label="Nachricht"]::placeholder {
+  color: #b6c0c5;
+  opacity: 1;
 }
 
 .staff-chat-shell textarea[aria-label="Nachricht"]::-webkit-scrollbar {
