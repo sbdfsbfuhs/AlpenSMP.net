@@ -1553,6 +1553,10 @@ function Desk({
   const layoutWriteQueue = useRef<Promise<void>>(Promise.resolve());
   const layoutWriteRevision = useRef(0);
   const tabs = staffTabsForRole(shown, TABS);
+  const showMoreLayoutSection =
+    tabs.length > MAX_STAFF_QUICK_TABS ||
+    staffLayout.moreTabs.some((id) => tabs.some((item) => item.id === id));
+  const compactLayout = !showMoreLayoutSection;
   const viewLayout = staffLayoutForView(
     staffLayout,
     previewing,
@@ -2023,7 +2027,11 @@ function Desk({
               <header className="flex flex-wrap items-baseline justify-between gap-2">
                 <div>
                   <h2 className="text-base font-semibold">Deine Navigation</h2>
-                  <p className="mt-1 text-xs text-muted">Nur für {user.username}. Änderungen werden mit deinem Teamkonto synchronisiert.</p>
+                  <p className="mt-1 text-xs text-muted">
+                    {compactLayout
+                      ? `Nur für ${user.username}.`
+                      : `Nur für ${user.username}. Änderungen werden mit deinem Teamkonto synchronisiert.`}
+                  </p>
                 </div>
                 <p className="text-xs text-faint" role="status" aria-live="polite">
                   {previewing ? "In der Rollen-Vorschau nicht änderbar" : layoutLoading ? "Lade Ansicht…" : layoutSaving ? "Speichere…" : "Gespeichert"}
@@ -2033,17 +2041,21 @@ function Desk({
                 <section>
                   <h3>Schnellzugriff</h3>
                   <p id="staff-layout-quick-hint" className="staff-layout-hint">
-                    Maximal {MAX_STAFF_QUICK_TABS} direkt sichtbare Bereiche; weitere findest du unter „Weitere Bereiche“.
+                    {compactLayout
+                      ? "Alle verfügbaren Bereiche sind direkt sichtbar."
+                      : `Maximal ${MAX_STAFF_QUICK_TABS} direkt sichtbare Bereiche; weitere findest du unter „Weitere Bereiche“.`}
                   </p>
                   <ol className="staff-layout-list">{layoutItems("quickTabs")}</ol>
                   {!staffLayout.quickTabs.length ? <p className="staff-layout-empty">Noch keine Bereiche angeheftet.</p> : null}
                 </section>
-                <section>
-                  <h3>Weitere Bereiche</h3>
-                  <p className="staff-layout-hint">Bleiben immer über „Weitere Bereiche“ erreichbar</p>
-                  <ol className="staff-layout-list">{layoutItems("moreTabs")}</ol>
-                  {!staffLayout.moreTabs.some((id) => tabs.some((item) => item.id === id)) ? <p className="staff-layout-empty">Alle verfügbaren Bereiche sind im Schnellzugriff.</p> : null}
-                </section>
+                {showMoreLayoutSection ? (
+                  <section>
+                    <h3>Weitere Bereiche</h3>
+                    <p className="staff-layout-hint">Bleiben immer über „Weitere Bereiche“ erreichbar</p>
+                    <ol className="staff-layout-list">{layoutItems("moreTabs")}</ol>
+                    {!staffLayout.moreTabs.some((id) => tabs.some((item) => item.id === id)) ? <p className="staff-layout-empty">Alle verfügbaren Bereiche sind im Schnellzugriff.</p> : null}
+                  </section>
+                ) : null}
               </div>
             </div>
           </details>
