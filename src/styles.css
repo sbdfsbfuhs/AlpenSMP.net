@@ -5326,8 +5326,8 @@ html[data-season="halloween"] {
   .season-tree { width: 82px; height: 96px; }
   .easter-eggs { left: 10px; bottom: 8px; width: min(150px, 40vw); opacity: 0.7; }
   .butterfly { width: 24px; height: 18px; }
-  .season-scene-newyear .firework-7,
-  .season-scene-newyear .firework-8 { display: none; }
+  .season-scene.season-scene-newyear .firework-7,
+  .season-scene.season-scene-newyear .firework-8 { display: none; }
 }
 
 .snowman {
