@@ -1243,7 +1243,7 @@ export function Roster({
         const overdue = inactivity.overdue;
         const selfReminder = name.toLowerCase() === username.toLowerCase();
         return (
-          <div key={name}>
+          <div key={name} className="min-w-0">
             {!hasBuildmanager && index === buildmanagerInsertIndex ? emptyBuildmanagerSection : null}
             {role !== previous ? <h3 className="pt-2 text-sm font-semibold text-muted">{roleLabel(role)}</h3> : null}
             <article className={`card card-still mt-2 border-2 p-4 text-sm ${tone}`}>
@@ -1280,19 +1280,19 @@ export function Roster({
                     : " · offline"}
                 {typing ? " · schreibt" : ""}
               </p>
-              <dl className={`mt-3 grid gap-x-4 gap-y-3 border-t border-line pt-3${owner ? " sm:grid-cols-2" : ""}`}>
-                <div>
+              <dl className={`mt-3 grid gap-x-4 gap-y-3 border-t border-line pt-3${owner ? " grid-cols-1 min-[26rem]:grid-cols-2" : ""}`}>
+                <div className="min-w-0">
                   <dt className="text-xs font-medium text-faint">Zuletzt auf der Website</dt>
-                  <dd className="mt-1 text-sm text-muted">
+                  <dd className="mt-1 break-words text-sm text-muted">
                     {seen
                       ? `${formatWhen(seen)} · ${formatStaffLastSeenAge(seen, now)}`
                       : "Noch nie online"}
                   </dd>
                 </div>
                 {owner ? (
-                  <div>
+                  <div className="min-w-0">
                     <dt className="text-xs font-medium text-faint">Zuletzt in Minecraft</dt>
-                    <dd className="mt-1 text-sm text-muted">
+                    <dd className="mt-1 break-words text-sm text-muted">
                       {!gameReport
                         ? gameActivityError
                           ? "Tracking nicht verfügbar"
@@ -1301,17 +1301,17 @@ export function Roster({
                           ? "Tracking nicht zugeordnet"
                           : inactivity.gameSlot
                             ? formatMinecraftActivitySlot(inactivity.gameSlot, now)
-                            : "Keine aktive Spielzeit erfasst"}
+                            : "Noch keine Minecraft-Zeit im Tracking erfasst"}
                     </dd>
                   </div>
                 ) : null}
               </dl>
               {owner ? (
-                <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-line pt-3 text-xs text-muted">
-                  <label className="flex items-center gap-2">
-                    Website rot nach
+                <div className="mt-3 grid grid-cols-2 items-center gap-x-4 gap-y-2 border-t border-line pt-3 text-xs text-muted max-[30rem]:grid-cols-1">
+                  <label className="flex min-w-0 flex-wrap items-center gap-2">
+                    <span className="min-w-0">Website rot nach</span>
                     <input
-                      className="field w-16 py-1"
+                      className="field w-16 shrink-0 py-1"
                       type="number"
                       min={1}
                       max={30}
@@ -1329,12 +1329,12 @@ export function Roster({
                           );
                       }}
                     />
-                    Tagen
+                    <span className="shrink-0">Tagen</span>
                   </label>
-                  <label className="flex items-center gap-2">
-                    Ingame rot nach
+                  <label className="flex min-w-0 flex-wrap items-center gap-2">
+                    <span className="min-w-0">Ingame rot nach</span>
                     <input
-                      className="field w-20 py-1"
+                      className="field w-20 shrink-0 py-1"
                       type="number"
                       min={1}
                       max={720}
@@ -1351,7 +1351,7 @@ export function Roster({
                           );
                       }}
                     />
-                    h
+                    <span className="shrink-0">h</span>
                   </label>
                 </div>
               ) : (

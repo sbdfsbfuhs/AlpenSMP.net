@@ -75,18 +75,23 @@ export function latestMinecraftActivityAt(value: unknown, now: number) {
   return latest;
 }
 
-export type MinecraftActivitySlot = { date: string; hour: number | null };
+export type MinecraftActivitySlot = {
+  date: string;
+  hour: number | null;
+  kind: "active" | "afk" | "mixed" | "legacy";
+  precision?: "week";
+};
 
 export function latestMinecraftActivitySlot(value: unknown, now: number): MinecraftActivitySlot | null {
   if (!isRecord(value)) return null;
-  const hourly = isRecord(value.hourly) ? value.hourly : value;
+  const hourly = isRecord(value.hourly) ? value.hourly : {};
   const today = dateInZurich(now);
   const currentHour = Number(new Intl.DateTimeFormat("en-US", {
     timeZone: "Europe/Zurich",
     hour: "2-digit",
     hourCycle: "h23",
   }).format(new Date(now)));
-  let latest: MinecraftActivitySlot | null = null;
+  const candidates: MinecraftActivitySlot[] = [];
 
   for (const [date, hours] of Object.entries(hourly)) {
     if (calendarDateTimestamp(date) === null || date > today || !isRecord(hours)) continue;
@@ -94,32 +99,67 @@ export function latestMinecraftActivitySlot(value: unknown, now: number): Minecr
       if (!/^(?:0|[1-9]|1\d|2[0-3])$/.test(hour) || !isRecord(bucket)) continue;
       const hourNumber = Number(hour);
       if (date === today && hourNumber > currentHour) continue;
-      if (typeof bucket.active !== "number" || !Number.isFinite(bucket.active) || bucket.active <= 0) continue;
-      if (
-        latest === null
-        || date > latest.date
-        || (date === latest.date && hourNumber > (latest.hour ?? -1))
-      ) {
-        latest = { date, hour: hourNumber };
-      }
+      const active = typeof bucket.active === "number" && Number.isFinite(bucket.active) && bucket.active > 0;
+      const afk = typeof bucket.afk === "number" && Number.isFinite(bucket.afk) && bucket.afk > 0;
+      if (!active && !afk) continue;
+      candidates.push({
+        date,
+        hour: hourNumber,
+        kind: active && afk ? "mixed" : active ? "active" : "afk",
+      });
     }
   }
+
+  for (const kind of ["active", "afk", "legacy"] as const) {
+    const metric = isRecord(value[kind]) ? value[kind] : null;
+    const daily = metric && isRecord(metric.daily) ? metric.daily : null;
+    if (!daily) continue;
+    for (const [date, seconds] of Object.entries(daily)) {
+      if (
+        calendarDateTimestamp(date) === null
+        || date > today
+        || typeof seconds !== "number"
+        || !Number.isFinite(seconds)
+        || seconds <= 0
+      ) continue;
+      candidates.push({ date, hour: null, kind });
+    }
+  }
+
+  const latest = candidates.reduce<MinecraftActivitySlot | null>((current, candidate) => {
+    if (
+      !current
+      || candidate.date > current.date
+      || (candidate.date === current.date && (candidate.hour ?? -1) > (current.hour ?? -1))
+    ) return candidate;
+    if (
+      candidate.date === current.date
+      && candidate.hour === current.hour
+      && ((candidate.kind === "active" && current.kind === "afk")
+        || (candidate.kind === "afk" && current.kind === "active"))
+    ) {
+      return { ...current, kind: "mixed" };
+    }
+    return current;
+  }, null);
   if (latest) return latest;
 
-  const active = isRecord(value.active) ? value.active : null;
-  const daily = active && isRecord(active.daily) ? active.daily : null;
-  if (!daily) return null;
-  for (const [date, seconds] of Object.entries(daily)) {
-    if (
-      calendarDateTimestamp(date) === null
-      || date > today
-      || typeof seconds !== "number"
-      || !Number.isFinite(seconds)
-      || seconds <= 0
-    ) continue;
-    if (latest === null || date > latest.date) latest = { date, hour: null };
-  }
-  return latest;
+  const legacy = isRecord(value.legacy) ? value.legacy : null;
+  const weekly = legacy && isRecord(legacy.weekly) ? legacy.weekly : null;
+  if (!weekly) return null;
+  const latestWeek = Object.entries(weekly)
+    .filter(([week, seconds]) =>
+      calendarDateTimestamp(week) !== null &&
+      week <= today &&
+      typeof seconds === "number" &&
+      Number.isFinite(seconds) &&
+      seconds > 0)
+    .map(([week]) => week)
+    .sort()
+    .at(-1);
+  return latestWeek
+    ? { date: latestWeek, hour: null, kind: "legacy", precision: "week" }
+    : null;
 }
 
 export function formatMinecraftActivitySlot(slot: MinecraftActivitySlot, now: number) {
@@ -131,10 +171,19 @@ export function formatMinecraftActivitySlot(slot: MinecraftActivitySlot, now: nu
         year: "numeric",
         timeZone: "UTC",
       }).format(new Date(`${slot.date}T12:00:00.000Z`));
-  if (slot.hour === null) return `${dateLabel} · nur Tageswert`;
+  if (slot.precision === "week") {
+    return `Historische Verbindungszeit · Woche ab ${dateLabel}`;
+  }
+  const kindLabel = {
+    active: "Aktiv",
+    afk: "AFK",
+    mixed: "Aktiv-/AFK-Zeit",
+    legacy: "Historische Verbindungszeit",
+  }[slot.kind];
+  if (slot.hour === null) return `${kindLabel} · ${dateLabel} · nur Tageswert`;
   const start = String(slot.hour).padStart(2, "0");
   const end = String((slot.hour + 1) % 24).padStart(2, "0");
-  return `${dateLabel} · ca. ${start}:00–${end}:00 Uhr`;
+  return `${kindLabel} · ${dateLabel} · ca. ${start}:00–${end}:00 Uhr`;
 }
 
 export function dateInZurich(timestamp = Date.now()) {

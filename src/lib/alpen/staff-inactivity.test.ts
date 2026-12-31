@@ -90,20 +90,83 @@ test("Minecraft last-seen display uses the latest Zurich hour bucket and labels 
     },
   }, now);
 
-  assert.deepEqual(slot, { date: "2026-12-03", hour: 10 });
+  assert.deepEqual(slot, { date: "2026-12-03", hour: 10, kind: "active" });
   assert.ok(slot);
-  assert.equal(formatMinecraftActivitySlot(slot, now), "Heute · ca. 10:00–11:00 Uhr");
+  assert.equal(formatMinecraftActivitySlot(slot, now), "Aktiv · Heute · ca. 10:00–11:00 Uhr");
 });
 
-test("Minecraft daily-only activity is shown without inventing an hour", () => {
+test("Minecraft last-seen display includes AFK hours without treating them as active", () => {
+  const now = Date.parse("2026-12-03T09:30:00.000Z");
+  const slot = latestMinecraftActivitySlot({
+    hourly: {
+      "2026-12-03": {
+        "9": { active: 0, afk: 600 },
+      },
+    },
+  }, now);
+
+  assert.deepEqual(slot, { date: "2026-12-03", hour: 9, kind: "afk" });
+  assert.ok(slot);
+  assert.equal(formatMinecraftActivitySlot(slot, now), "AFK · Heute · ca. 09:00–10:00 Uhr");
+  assert.equal(latestMinecraftActivityAt({
+    hourly: { "2026-12-03": { "9": { active: 0, afk: 600 } } },
+  }, now), null);
+});
+
+test("Minecraft daily-only data is shown without inventing an hour", () => {
   const now = Date.parse("2026-12-03T09:30:00.000Z");
   const slot = latestMinecraftActivitySlot({
     active: { daily: { "2026-12-02": 60, "2026-12-04": 30 } },
   }, now);
 
-  assert.deepEqual(slot, { date: "2026-12-02", hour: null });
+  assert.deepEqual(slot, { date: "2026-12-02", hour: null, kind: "active" });
   assert.ok(slot);
-  assert.equal(formatMinecraftActivitySlot(slot, now), "02.12.2026 · nur Tageswert");
+  assert.equal(formatMinecraftActivitySlot(slot, now), "Aktiv · 02.12.2026 · nur Tageswert");
+});
+
+test("Minecraft daily summaries identify days with both active and AFK time", () => {
+  const now = Date.parse("2026-12-03T09:30:00.000Z");
+  const slot = latestMinecraftActivitySlot({
+    active: { daily: { "2026-12-02": 60 } },
+    afk: { daily: { "2026-12-02": 120 } },
+  }, now);
+
+  assert.deepEqual(slot, { date: "2026-12-02", hour: null, kind: "mixed" });
+  assert.ok(slot);
+  assert.equal(formatMinecraftActivitySlot(slot, now), "Aktiv-/AFK-Zeit · 02.12.2026 · nur Tageswert");
+});
+
+test("Minecraft last-seen display falls back to legacy connection data without calling it active", () => {
+  const now = Date.parse("2026-12-03T09:30:00.000Z");
+  const slot = latestMinecraftActivitySlot({
+    legacy: {
+      daily: { "2026-12-01": 3600 },
+      weekly: { "2026-11-30": 7200 },
+    },
+  }, now);
+
+  assert.deepEqual(slot, { date: "2026-12-01", hour: null, kind: "legacy" });
+  assert.ok(slot);
+  assert.equal(
+    formatMinecraftActivitySlot(slot, now),
+    "Historische Verbindungszeit · 01.12.2026 · nur Tageswert",
+  );
+});
+
+test("Minecraft last-seen display labels legacy week aggregates at weekly precision", () => {
+  const now = Date.parse("2026-12-03T09:30:00.000Z");
+  const slot = latestMinecraftActivitySlot({
+    legacy: { weekly: { "2026-11-23": 3600, "2026-11-30": 7200 } },
+  }, now);
+
+  assert.deepEqual(slot, {
+    date: "2026-11-30",
+    hour: null,
+    kind: "legacy",
+    precision: "week",
+  });
+  assert.ok(slot);
+  assert.equal(formatMinecraftActivitySlot(slot, now), "Historische Verbindungszeit · Woche ab 30.11.2026");
 });
 
 test("staff roster last-seen labels use Zurich calendar days and correct singular/plural", () => {
