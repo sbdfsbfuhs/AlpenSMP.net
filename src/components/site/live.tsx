@@ -1,6 +1,6 @@
-import { Copy } from "lucide-react";
+import { Copy, RefreshCw } from "lucide-react";
 import { CopyTick, useCopyBurst } from "@/components/site/copy-burst";
-import { Component, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Component, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import {
   fetchDiscordCount,
@@ -247,36 +247,44 @@ export function StatStrip() {
 export function PlayerLeaderboards() {
   const [snapshot, setSnapshot] = useState<PlayerLeaderboardsData | null>(null);
   const [error, setError] = useState("");
+  const [refreshing, setRefreshing] = useState(false);
+  const requestPending = useRef(false);
+  const mounted = useRef(false);
+
+  const load = useCallback(async (force = false) => {
+    if ((document.hidden && !force) || requestPending.current) return;
+    requestPending.current = true;
+    if (mounted.current) setRefreshing(true);
+    try {
+      const data = await fetchPlayerLeaderboards();
+      if (mounted.current) {
+        setSnapshot(data);
+        setError("");
+      }
+    } catch (cause: unknown) {
+      if (mounted.current) {
+        setError(cause instanceof Error
+          ? cause.message
+          : "Spieler-Ranglisten konnten nicht geladen werden.");
+      }
+    } finally {
+      requestPending.current = false;
+      if (mounted.current) setRefreshing(false);
+    }
+  }, []);
 
   useEffect(() => {
-    let stop = false;
-    const load = (force = false) => {
-      if (document.hidden && !force) return;
-      fetchPlayerLeaderboards()
-        .then((data) => {
-          if (!stop) {
-            setSnapshot(data);
-            setError("");
-          }
-        })
-        .catch((cause: unknown) => {
-          if (!stop) {
-            setError(cause instanceof Error
-              ? cause.message
-              : "Spieler-Ranglisten konnten nicht geladen werden.");
-          }
-        });
-    };
-    load(true);
+    mounted.current = true;
+    void load(true);
     const id = window.setInterval(() => load(), 60_000);
-    const onVisibilityChange = () => load();
+    const onVisibilityChange = () => void load();
     document.addEventListener("visibilitychange", onVisibilityChange);
     return () => {
-      stop = true;
+      mounted.current = false;
       window.clearInterval(id);
       document.removeEventListener("visibilitychange", onVisibilityChange);
     };
-  }, []);
+  }, [load]);
 
   const boardTitles = [
     { id: "playtime", title: "Spielzeit" },
@@ -292,14 +300,30 @@ export function PlayerLeaderboards() {
           <h3 id="player-leaderboards-title" className="text-base font-semibold">Spieler-Ranglisten</h3>
           <p className="text-sm text-muted">Top-Spieler nach den Statistiken aus der Hauptwelt.</p>
         </div>
-        {snapshot ? (
-          <p className="text-xs text-faint">
-            Aktualisiert {new Date(snapshot.generatedAt).toLocaleTimeString("de-CH", {
-              hour: "2-digit",
-              minute: "2-digit",
-            })}
-          </p>
-        ) : null}
+        <div className="flex items-center gap-3">
+          {snapshot ? (
+            <p className="text-xs text-faint">
+              Aktualisiert {new Date(snapshot.generatedAt).toLocaleTimeString("de-CH", {
+                hour: "2-digit",
+                minute: "2-digit",
+              })}
+            </p>
+          ) : null}
+          <button
+            type="button"
+            className="btn-ghost inline-flex min-h-9 items-center gap-2 px-3 py-1.5 text-xs disabled:cursor-not-allowed disabled:opacity-60"
+            onClick={() => void load(true)}
+            disabled={refreshing}
+            aria-label="Spieler-Ranglisten aktualisieren"
+            aria-busy={refreshing}
+          >
+            <RefreshCw
+              className={`size-3.5${refreshing ? " animate-spin motion-reduce:animate-none" : ""}`}
+              aria-hidden="true"
+            />
+            {refreshing ? "Lädt …" : "Aktualisieren"}
+          </button>
+        </div>
       </div>
       {!snapshot ? (
         <p className="mt-4 text-sm text-muted" role={error ? "alert" : "status"}>
