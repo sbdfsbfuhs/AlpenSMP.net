@@ -186,15 +186,17 @@ function tourStepsForTab(
       ...areaStep,
       target: "staff-tour-area-absence",
       title: "Abwesenheit eintragen",
-      description: can(role, "absenceAll")
-        ? "Hier meldest du einen Zeitraum für dich oder ein Teammitglied."
+      description: role === "owner"
+        ? "Hier meldest du einen Zeitraum, in dem du selbst nicht verfügbar bist."
+        : can(role, "absenceAll")
+          ? "Hier meldest du einen Zeitraum für dich oder ein Teammitglied."
         : "Hier meldest du einen Zeitraum, in dem du selbst nicht verfügbar bist.",
       purpose: "Das Team kann Vertretungen planen und sieht, wann mit deiner Rückkehr zu rechnen ist.",
     },
     ...(role === "owner" ? [{
       target: "staff-tour-absence-person",
       title: "Teammitglied auswählen",
-      description: "Wähle aus, für wen die Abwesenheit gilt. Für andere Rollen wird dieser Schritt übersprungen.",
+      description: "Wähle aus, für wen die Abwesenheit gilt.",
       purpose: "So landet der Zeitraum im Kalender der richtigen Person.",
     }] : []),
     {
