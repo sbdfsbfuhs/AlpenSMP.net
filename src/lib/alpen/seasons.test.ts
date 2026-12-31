@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { autoSeason, easterSunday, fireworksOpen } from "./seasons.ts";
+import { autoSeason, easterSunday, fireworksOpen, newYearBadgeLabel } from "./seasons.ts";
 
 describe("saisonale Kalenderlogik", () => {
   it("berechnet Ostersonntag für repräsentative Jahre", () => {
@@ -28,5 +28,10 @@ describe("saisonale Kalenderlogik", () => {
     assert.equal(fireworksOpen(new Date(2026, 11, 31, 20, 0)), true);
     assert.equal(fireworksOpen(new Date(2027, 0, 1, 2, 59, 59)), true);
     assert.equal(fireworksOpen(new Date(2027, 0, 1, 3, 0)), false);
+  });
+
+  it("zeigt im Neujahrszeitraum das passende Kalenderjahr", () => {
+    assert.equal(newYearBadgeLabel(new Date(2026, 11, 31)), "Silvester · Neujahr 2027");
+    assert.equal(newYearBadgeLabel(new Date(2027, 0, 1)), "Silvester · Neujahr 2027");
   });
 });

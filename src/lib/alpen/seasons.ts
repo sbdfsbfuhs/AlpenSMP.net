@@ -64,6 +64,11 @@ export function fireworksOpen(now = new Date()) {
   return (month === 12 && day === 31 && hour >= 20) || (month === 1 && day === 1 && hour < 3);
 }
 
+export function newYearBadgeLabel(now = new Date()) {
+  const year = now.getFullYear() + (now.getMonth() === 11 ? 1 : 0);
+  return `Silvester · Neujahr ${year}`;
+}
+
 export function autoSeason(now = new Date()): SeasonKey {
   const month = now.getMonth() + 1;
   const day = now.getDate();

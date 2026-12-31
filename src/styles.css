@@ -2549,6 +2549,13 @@
     linear-gradient(145deg, #15231b, #0d1511 68%);
 }
 
+html[data-season="newyear"] .home-year-recap {
+  background:
+    radial-gradient(ellipse at 11% 18%, rgb(119 203 232 / 13%), transparent 30%),
+    radial-gradient(ellipse at 88% 17%, rgb(226 95 91 / 11%), transparent 27%),
+    linear-gradient(145deg, #14283a, #0b1522 68%, #10171d);
+}
+
 .home-scroll-cue {
   position: absolute;
   z-index: 4;
@@ -2600,6 +2607,12 @@
     linear-gradient(180deg, rgb(14 19 16 / 5%), rgb(9 13 11 / 18%));
 }
 
+html[data-season="newyear"] .home-year-recap .hero-read {
+  background:
+    linear-gradient(90deg, rgb(7 14 23 / 63%), rgb(9 15 22 / 49%) 48%, rgb(8 14 19 / 24%) 100%),
+    linear-gradient(180deg, rgb(11 20 29 / 6%), rgb(5 11 19 / 22%));
+}
+
 .home-year-recap .home-hero-layout {
   pointer-events: none;
 }
@@ -2625,6 +2638,14 @@
     radial-gradient(circle at 84% 28%, rgb(241 224 186 / 8%) 0 1px, transparent 2px),
     repeating-linear-gradient(90deg, transparent 0 84px, rgb(224 236 225 / 3%) 85px, transparent 88px),
     linear-gradient(135deg, #173326, #10271e 54%, #183528);
+}
+
+html[data-season="newyear"] .year-wall-board {
+  background:
+    radial-gradient(circle at 12% 18%, rgb(119 203 232 / 9%) 0 1px, transparent 2px),
+    radial-gradient(circle at 84% 28%, rgb(255 209 102 / 10%) 0 1px, transparent 2px),
+    repeating-linear-gradient(90deg, transparent 0 84px, rgb(193 222 236 / 3%) 85px, transparent 88px),
+    linear-gradient(135deg, #14283a, #0b1522 54%, #10171d);
 }
 
 .year-wall-board::before,
@@ -2982,6 +3003,19 @@
   border-color: rgb(241 210 154 / 48%);
   background: rgb(18 49 34 / 72%);
   color: #f1d29a;
+}
+
+html[data-season="newyear"] .year-recap-season {
+  border-color: rgb(248 190 93 / 72%);
+  background: linear-gradient(110deg, rgb(105 35 43 / 92%), rgb(20 41 58 / 94%));
+  box-shadow: 0 0 20px rgb(247 180 72 / 14%), inset 0 1px 0 rgb(255 255 255 / 12%);
+  color: #fff1cf;
+}
+
+.season-badge-newyear-icon {
+  width: 0.95rem;
+  height: 0.95rem;
+  color: #ffd166;
 }
 
 .home-hero-live {
@@ -4984,7 +5018,12 @@ html[data-season="halloween"] {
 .season-scene-spring { background: radial-gradient(circle at 20% 10%, rgb(150 200 160 / 0.16), transparent 34%); }
 .season-scene-summer { background: radial-gradient(circle at 88% 8%, rgb(242 181 68 / 0.22), transparent 28%); }
 .season-scene-easter { background: radial-gradient(circle at 18% 80%, rgb(196 181 253 / 0.16), transparent 30%); }
-.season-scene-newyear { background: radial-gradient(circle at 50% 20%, rgb(40 48 80 / 0.2), transparent 36%); }
+.season-scene-newyear {
+  background:
+    radial-gradient(ellipse at 8% 17%, rgb(119 203 232 / 14%), transparent 29%),
+    radial-gradient(ellipse at 91% 19%, rgb(226 95 91 / 13%), transparent 27%),
+    radial-gradient(ellipse at 55% 78%, rgb(255 209 102 / 9%), transparent 34%);
+}
 
 .season-lights-svg {
   position: absolute;
@@ -5190,30 +5229,61 @@ html[data-season="halloween"] {
 .star-a { top: 24%; left: 33%; }
 .star-b { top: 38%; right: 29%; animation-delay: -2.2s; }
 .firework {
+  --burst-color: #f1b84b;
+  --burst-highlight: #fff1c8;
   position: absolute;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: transparent;
+  width: 6px;
+  height: 6px;
+  background: var(--burst-highlight);
   box-shadow:
-    0 -30px 0 -2px #ffd700,
-    15px -26px 0 -2px #fff4bf,
-    26px -15px 0 -2px #ff8e69,
-    30px 0 0 -2px #fff,
-    26px 15px 0 -2px #ffd700,
-    15px 26px 0 -2px #fff4bf,
-    0 30px 0 -2px #ff8e69,
-    -15px 26px 0 -2px #fff,
-    -26px 15px 0 -2px #ffd700,
-    -30px 0 0 -2px #fff4bf,
-    -26px -15px 0 -2px #ff8e69,
-    -15px -26px 0 -2px #fff;
-  filter: drop-shadow(0 0 8px rgb(255 215 0 / 0.45));
-  animation: firework-bloom 6.5s ease-in-out infinite;
+    0 -58px 0 var(--burst-color),
+    24px -50px 0 var(--burst-highlight),
+    42px -42px 0 var(--burst-color),
+    50px -24px 0 var(--burst-highlight),
+    58px 0 0 var(--burst-color),
+    50px 24px 0 var(--burst-highlight),
+    42px 42px 0 var(--burst-color),
+    24px 50px 0 var(--burst-highlight),
+    0 58px 0 var(--burst-color),
+    -24px 50px 0 var(--burst-highlight),
+    -42px 42px 0 var(--burst-color),
+    -50px 24px 0 var(--burst-highlight),
+    -58px 0 0 var(--burst-color),
+    -50px -24px 0 var(--burst-highlight),
+    -42px -42px 0 var(--burst-color),
+    -24px -50px 0 var(--burst-highlight);
+  filter: drop-shadow(0 0 8px var(--burst-color));
+  will-change: opacity, transform;
+  animation: firework-bloom 5.8s cubic-bezier(0.16, 0.8, 0.4, 1) infinite;
 }
-.firework-one { top: 27%; left: 23%; }
-.firework-two { top: 19%; left: 68%; animation-delay: -2.1s; }
-.firework-three { top: 48%; left: 48%; animation-delay: -4.3s; }
+
+.firework::before {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 4px;
+  height: 4px;
+  background: var(--burst-color);
+  box-shadow:
+    0 -24px 0 var(--burst-highlight),
+    17px -17px 0 var(--burst-color),
+    24px 0 0 var(--burst-highlight),
+    17px 17px 0 var(--burst-color),
+    0 24px 0 var(--burst-highlight),
+    -17px 17px 0 var(--burst-color),
+    -24px 0 0 var(--burst-highlight),
+    -17px -17px 0 var(--burst-color);
+  content: "";
+}
+
+.firework-1 { top: 24%; left: 12%; --burst-color: #f1b84b; --burst-highlight: #fff1c8; animation-delay: -0.15s; }
+.firework-2 { top: 12%; left: 33%; --burst-color: #e66a68; --burst-highlight: #ffe7d7; animation-delay: -0.85s; }
+.firework-3 { top: 26%; left: 55%; --burst-color: #83cde2; --burst-highlight: #effcff; animation-delay: -1.55s; }
+.firework-4 { top: 14%; left: 78%; --burst-color: #f1b84b; --burst-highlight: #fff1c8; animation-delay: -2.25s; }
+.firework-5 { top: 39%; left: 91%; --burst-color: #e66a68; --burst-highlight: #ffe7d7; animation-delay: -2.95s; }
+.firework-6 { top: 51%; left: 23%; --burst-color: #83cde2; --burst-highlight: #effcff; animation-delay: -3.65s; }
+.firework-7 { top: 53%; left: 67%; --burst-color: #f1b84b; --burst-highlight: #fff1c8; animation-delay: -4.35s; }
+.firework-8 { top: 37%; left: 42%; --burst-color: #e66a68; --burst-highlight: #ffe7d7; animation-delay: -5.05s; }
 
 @keyframes spirit-drift {
   from { transform: translate3d(-6vw, 0, 0); }
@@ -5242,13 +5312,22 @@ html[data-season="halloween"] {
 @keyframes easter-butterfly { 0% { transform: translate3d(0, 0, 0); } 50% { transform: translate3d(12px, -10px, 0); } 100% { transform: translate3d(-8px, 2px, 0); } }
 @keyframes easter-wing { from { transform: scaleX(0.72); } to { transform: scaleX(1); } }
 @keyframes star-glow { from { opacity: 0.45; transform: scale(0.8); } to { opacity: 0.9; transform: scale(1.15); } }
-@keyframes firework-bloom { 0%, 72%, 100% { opacity: 0; transform: scale(0.25); } 80%, 90% { opacity: 0.9; transform: scale(1); } }
+@keyframes firework-bloom {
+  0%,
+  100% { opacity: 0; transform: scale(0.18); }
+  8% { opacity: 1; transform: scale(0.85); }
+  22%,
+  42% { opacity: 0.95; transform: scale(1); }
+  58% { opacity: 0; transform: scale(1.12); }
+}
 
 @media (max-width: 767px) {
   .flake:nth-child(n + 16) { display: none; }
   .season-tree { width: 82px; height: 96px; }
   .easter-eggs { left: 10px; bottom: 8px; width: min(150px, 40vw); opacity: 0.7; }
   .butterfly { width: 24px; height: 18px; }
+  .season-scene-newyear .firework-7,
+  .season-scene-newyear .firework-8 { display: none; }
 }
 
 .snowman {
@@ -5302,7 +5381,12 @@ html[data-season="halloween"] {
   .season-scene .spirit-2,
   .season-scene .spirit-4,
   .season-scene .spirit-6 { left: 70%; }
-  .season-scene .firework { display: none; }
+  .season-scene .firework {
+    display: block;
+    opacity: 0.42;
+    transform: scale(0.78);
+    will-change: auto;
+  }
 }
 
 

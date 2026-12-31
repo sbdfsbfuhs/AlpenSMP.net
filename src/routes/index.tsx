@@ -22,6 +22,7 @@ import { HomeLiveCard } from "@/components/site/broadcast";
 import { CopyIp, MotdNotice, PlayerChart, PlayerLeaderboards, StatStrip, StatusCard } from "@/components/site/live";
 import { SeasonalDecorations } from "@/components/site/season-decor";
 import { FEATURES, PILLARS } from "@/lib/alpen/content";
+import { newYearBadgeLabel } from "@/lib/alpen/seasons";
 import { SITE } from "@/lib/alpen/site";
 
 export const Route = createFileRoute("/")({
@@ -65,11 +66,21 @@ function SeasonBadge({ labelOverride }: { labelOverride?: string }) {
     window.addEventListener("alpen-season", read);
     return () => window.removeEventListener("alpen-season", read);
   }, []);
-  const displayLabel = labelOverride || label;
+  const displayLabel =
+    season === "newyear"
+      ? newYearBadgeLabel()
+      : labelOverride
+        ? label
+          ? `${label} · ${labelOverride}`
+          : labelOverride
+        : label;
   if (!displayLabel) return null;
   return (
     <div className={`season-badge-wrap${labelOverride ? " year-recap-season-wrap" : ""}`}>
       <div className={`season-badge${labelOverride ? " year-recap-season" : ""}`}>
+        {season === "newyear" ? (
+          <Sparkles className="season-badge-newyear-icon" aria-hidden="true" />
+        ) : null}
         <span>{displayLabel}</span>
         {season === "easter" && !labelOverride ? (
           <button
@@ -493,7 +504,7 @@ function Home() {
         <div className="shell relative z-[3] hero-layout home-hero-layout">
           <div className="home-hero-copy">
             <p className="kicker">Deutschsprachiger Minecraft Survival Server</p>
-            <SeasonBadge labelOverride="Weihnachten · Rückblick 2026" />
+            <SeasonBadge labelOverride="Rückblick 2026" />
             <h1 className="display mt-3 text-6xl text-fg md:text-8xl">
               Alpen<span className="text-brand">SMP</span>
             </h1>

@@ -259,11 +259,9 @@ function NewYear() {
       <span className="newyear-star star-a" />
       <span className="newyear-star star-b" />
       {fireworksActive ? (
-        <>
-          <span className="firework firework-one" />
-          <span className="firework firework-two" />
-          <span className="firework firework-three" />
-        </>
+        Array.from({ length: 8 }, (_, index) => (
+          <span key={index} className={`firework firework-${index + 1}`} />
+        ))
       ) : null}
     </>
   );
