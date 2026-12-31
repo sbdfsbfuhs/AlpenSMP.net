@@ -679,6 +679,7 @@ export async function saveStaffProfile(
   profileColor: StaffProfileColor,
   avatarData?: string | null,
   minecraftName?: string,
+  currentMinecraftName?: string,
 ) {
   const name = staffName(username);
   const cleanName = displayName.trim();
@@ -688,23 +689,58 @@ export async function saveStaffProfile(
   if (avatarData !== undefined && avatarData !== null && !isStaffProfileAvatar(avatarData))
     throw new Error("Das Profilbild ist ungültig oder zu gross. Bitte lade es erneut hoch.");
   if (minecraftName !== undefined && !isValidMinecraftUsername(minecraftName))
-    throw new Error("Der verknüpfte Minecraft-Name ist ungültig. Bitte melde dich erneut an.");
-  await Promise.all([
-    fbUpdate(`staffDirectory/${name}`, {
-      displayName: cleanName || null,
-      profileColor,
-    }),
-    fbUpdate(`staffChatProfiles/${name}`, {
-      displayName: cleanName || null,
-      profileColor,
-      ...(minecraftName !== undefined ? { minecraftName } : {}),
-      ...(avatarData !== undefined ? { avatarData } : {}),
-    }),
-  ]);
+    throw new Error("Bitte gib einen gültigen Minecraft-Namen mit 3 bis 16 Zeichen ein.");
+  let linkedMinecraftName = minecraftName;
+  let minecraftNameChanged = false;
+  if (minecraftName !== undefined && minecraftName !== currentMinecraftName) {
+    const verification = await verifyMinecraftNamePlayed(minecraftName);
+    if (!verification.verified) {
+      throw new Error(
+        verification.suggestions.length
+          ? `Dieser Name wurde nicht gefunden. Vorschläge: ${verification.suggestions.join(", ")}`
+          : "Dieser Name wurde in den nachweisbaren Serverdaten nicht gefunden.",
+      );
+    }
+    if (!verification.indexed) {
+      throw new Error(
+        `Servernachweis für ${verification.canonicalName} gefunden. Bitte den Owner die Aktivitätsstatistik aktualisieren lassen.`,
+      );
+    }
+    linkedMinecraftName = verification.canonicalName;
+    minecraftNameChanged = linkedMinecraftName !== currentMinecraftName;
+  }
+  const updates: Record<string, unknown> = {
+    displayName: cleanName || null,
+    profileColor,
+    ...(linkedMinecraftName !== undefined
+      ? { minecraftName: linkedMinecraftName }
+      : {}),
+    ...(avatarData !== undefined ? { avatarData } : {}),
+  };
+  if (minecraftNameChanged && linkedMinecraftName !== undefined) {
+    await fbUpdate(`staffUsers/${name}/activityConsent`, { minecraftName: linkedMinecraftName });
+  }
+  try {
+    await Promise.all([
+      fbUpdate(`staffDirectory/${name}`, {
+        displayName: cleanName || null,
+        profileColor,
+      }),
+      fbUpdate(`staffChatProfiles/${name}`, updates),
+    ]);
+  } catch (error) {
+    if (minecraftNameChanged && linkedMinecraftName !== undefined) {
+      const detail = error instanceof Error ? ` (${error.message})` : "";
+      throw new Error(
+        `Minecraft-Name ${linkedMinecraftName} wurde im Konto geändert, das Profil konnte aber nicht vollständig gespeichert werden.${detail}`,
+      );
+    }
+    throw error;
+  }
   return {
     displayName: cleanName || undefined,
     profileColor,
-    ...(minecraftName === undefined ? {} : { minecraftName }),
+    ...(linkedMinecraftName === undefined ? {} : { minecraftName: linkedMinecraftName }),
     ...(avatarData === undefined ? {} : { avatarData: avatarData || undefined }),
   } satisfies StaffProfile;
 }

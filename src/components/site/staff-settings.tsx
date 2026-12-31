@@ -99,6 +99,7 @@ export function Settings({
   const [withdrawingWorldTime, setWithdrawingWorldTime] = useState(false);
   const [worldTimeWithdrawalError, setWorldTimeWithdrawalError] = useState("");
   const [displayName, setDisplayName] = useState(user.displayName || "");
+  const [minecraftName, setMinecraftName] = useState(user.minecraftName || "");
   const [profileColor, setProfileColor] = useState<StaffProfileColor>(
     user.profileColor || STAFF_PROFILE_COLORS[0].value,
   );
@@ -114,12 +115,13 @@ export function Settings({
 
   useEffect(() => {
     setDisplayName(user.displayName || "");
+    setMinecraftName(user.minecraftName || "");
     setProfileColor(user.profileColor || STAFF_PROFILE_COLORS[0].value);
     setAvatarData(user.avatarData || "");
     setAvatarChange(undefined);
     setProfileError("");
     setAccountEmail("");
-  }, [user.displayName, user.profileColor, user.avatarData, user.email]);
+  }, [user.displayName, user.minecraftName, user.profileColor, user.avatarData, user.email]);
 
   useEffect(() => {
     let active = true;
@@ -191,19 +193,22 @@ export function Settings({
   async function saveProfile(event: FormEvent) {
     event.preventDefault();
     setProfileBusy(true);
+    setProfileError("");
     try {
       const profile = await saveStaffProfile(
         user.username,
         displayName,
         profileColor,
         avatarChange,
+        minecraftName.trim(),
         user.minecraftName,
       );
       onProfileChange(profile);
+      setMinecraftName(profile.minecraftName || "");
       setAvatarChange(undefined);
       note("Profil gespeichert");
     } catch (err) {
-      note(err instanceof Error ? err.message : "Profil konnte nicht gespeichert werden");
+      setProfileError(err instanceof Error ? err.message : "Profil konnte nicht gespeichert werden.");
     } finally {
       setProfileBusy(false);
     }
@@ -288,7 +293,7 @@ export function Settings({
 
   async function withdrawActivityConsent() {
     if (!window.confirm(
-      "Aktivitäts-Einwilligung widerrufen? Website- und Minecraft-Historie werden gelöscht. Du wirst abgemeldet und brauchst für einen späteren Zugang eine neue Einwilligung.",
+      "Einwilligung widerrufen? Website- und Minecraft-Historie werden gelöscht. Du wirst abgemeldet und brauchst für später eine neue Einwilligung.",
     )) return;
     setWithdrawingConsent(true);
     setWithdrawalError("");
@@ -337,13 +342,12 @@ export function Settings({
         <form className="card card-still p-5" onSubmit={saveProfile}>
           <h2 className="text-lg font-semibold">Dein Profil</h2>
           <p className="mt-1 text-sm text-muted">
-            Login-Name und Berechtigungen bleiben unverändert. Der Anzeigename und die Farbe sind im Team sichtbar;
-            ohne eigenes Profilbild wird der Kopf zum verknüpften Minecraft-Namen angezeigt.
+            Anzeigename, Farbe, Bild und Minecraft-Name für Team und Chat.
           </p>
           <div className="mt-4 flex items-center gap-3 rounded-xl border border-line bg-bg/60 p-3">
             <StaffProfileAvatar
               username={user.username}
-              minecraftName={user.minecraftName}
+              minecraftName={minecraftName}
               avatarData={avatarData || undefined}
               color={profileColor}
               className="size-14"
@@ -353,7 +357,7 @@ export function Settings({
                 {displayName.trim() || user.username}
               </p>
               <p className="truncate text-xs text-muted">
-                Minecraft: {user.minecraftName || "nicht verknüpft"} · Vorschau im Chat
+                Minecraft: {minecraftName || "nicht verknüpft"} · Vorschau im Chat
               </p>
             </div>
           </div>
@@ -367,6 +371,24 @@ export function Settings({
               placeholder={user.username}
             />
           </label>
+          <label className="mt-3 block text-sm">
+            Minecraft-Ingame-Name
+            <input
+              className="field mt-1"
+              value={minecraftName}
+              maxLength={16}
+              autoComplete="off"
+              autoCapitalize="none"
+              spellCheck={false}
+              onChange={(event) => {
+                setMinecraftName(event.target.value);
+                setProfileError("");
+              }}
+              disabled={profileBusy}
+              required
+            />
+          </label>
+          <p className="mt-1 text-xs text-muted">Gespeichert werden nur Namen mit Servernachweis.</p>
           <label className="mt-3 block text-sm">
             Akzentfarbe
             <select
@@ -395,7 +417,7 @@ export function Settings({
             />
           </label>
           <p className="mt-1 text-xs text-muted">
-            PNG, JPEG oder WebP bis 5 MB. Das Bild wird quadratisch zugeschnitten und mit bis zu 512 px hochauflösend gespeichert (max. 40 KB).
+            PNG, JPEG oder WebP bis 5 MB.
           </p>
           {avatarData ? (
             <button
@@ -430,7 +452,7 @@ export function Settings({
       <section className="card card-still max-w-md p-5">
         <h2 className="text-lg font-semibold">Persönliche Konto-E-Mail</h2>
         <p className="mt-1 text-sm text-muted">
-          Ändere die Adresse für Anmeldung und Wiederherstellung. Zur Sicherheit bestätigst du die Änderung mit deinem aktuellen Passwort; die neue Adresse gilt erst nach dem Bestätigungslink.
+          Diese Adresse dient Anmeldung und Wiederherstellung. Die neue Adresse gilt nach dem Bestätigungslink.
         </p>
         <form className="mt-4 space-y-3" onSubmit={verifyAccountEmail}>
           <div className="rounded-lg border border-line p-3">
@@ -484,8 +506,7 @@ export function Settings({
       <section className="card card-still max-w-md p-5">
         <h2 className="text-lg font-semibold">Gemerkte Geräte</h2>
         <p className="mt-1 text-sm text-muted">
-          Geräte mit aktivem Eintrag können sich ohne neuen E-Mail-Code anmelden. Beim Widerruf wird
-          der Firebase-Zugriff sofort gesperrt; Konten und andere Daten bleiben unverändert.
+          Gemerkte Geräte brauchen keinen neuen E-Mail-Code. Widerruf sperrt ihren Zugriff sofort.
         </p>
         {trustedDevices.length ? (
           <ul className="mt-4 space-y-3">
@@ -562,9 +583,7 @@ export function Settings({
       <section className="card card-still max-w-md p-5">
         <h2 className="text-lg font-semibold">Weltzeit je Minecraft-Welt</h2>
         <p className="mt-1 text-sm text-muted">
-          Diese Freigabe ist getrennt von deinen übrigen Aktivitätswerten. Beim Widerruf werden nur die
-          gespeicherten Weltzeiten entfernt. Du wirst abgemeldet und musst die Freigabe für einen erneuten
-          Staff-Center-Zugang wieder erteilen.
+          Beim Widerruf werden nur gespeicherte Weltzeiten gelöscht. Für den nächsten Zugang ist eine neue Freigabe nötig.
         </p>
         <button
           type="button"
@@ -579,8 +598,7 @@ export function Settings({
       <section className="card card-still max-w-md p-5">
         <h2 className="text-lg font-semibold">Aktivitäts-Einwilligung</h2>
         <p className="mt-1 text-sm text-muted">
-          Du kannst die Einwilligung jederzeit widerrufen. Dabei werden die gespeicherten Website-
-          und Minecraft-Wochenwerte gelöscht; der Zugang zum Staff-Center endet.
+          Beim Widerruf werden Website- und Minecraft-Wochenwerte gelöscht und dein Zugang endet.
         </p>
         <button
           type="button"

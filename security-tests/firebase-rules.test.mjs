@@ -86,7 +86,7 @@ before(async () => {
           },
         },
       ])),
-      minecraftKnownPlayers: { TestPlayer: true },
+      minecraftKnownPlayers: { TestPlayer: true, OtherPlayer: true },
       banGuide: {
         theft: { offense: "Diebstahl", duration: "1 Tag" },
       },
@@ -183,6 +183,31 @@ test("chat profiles are visible to active staff and editable only by their owner
   await assertFails(set(ref(helper, "staffChatProfiles/helper"), {
     displayName: "Team Helfer",
     profileColor: "#14b8a6",
+    minecraftName: "OtherPlayer",
+  }));
+  await assertSucceeds(update(ref(helper, "staffUsers/helper/activityConsent"), {
+    minecraftName: "OtherPlayer",
+  }));
+  await assertSucceeds(update(ref(helper, "staffDirectory/helper"), {
+    displayName: "Helper",
+    profileColor: "#14b8a6",
+  }));
+  await assertSucceeds(update(ref(helper, "staffChatProfiles/helper"), {
+    displayName: "Helper",
+    profileColor: "#14b8a6",
+    minecraftName: "OtherPlayer",
+  }));
+  assert.equal(
+    (await get(ref(helper, "staffChatProfiles/helper/minecraftName"))).val(),
+    "OtherPlayer",
+  );
+  await assertFails(update(ref(helper, "staffChatProfiles/helper"), {
+    minecraftName: "TestPlayer",
+  }));
+  await assertFails(update(ref(helper, "staffUsers/helper/activityConsent"), {
+    minecraftName: "UnknownPlayer",
+  }));
+  await assertFails(update(ref(helper, "staffUsers/owner/activityConsent"), {
     minecraftName: "OtherPlayer",
   }));
   await assertFails(set(
