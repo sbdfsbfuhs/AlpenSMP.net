@@ -898,7 +898,10 @@ export function Roster({
     true,
     buildmanagerView ? { orderBy: "role", equalTo: "builder" } : undefined,
   );
-  const accountSettings = useLive<{ lateHours?: number }>("staffUsers", owner);
+  const accountSettings = useLive<{
+    lateHours?: number;
+    activityConsent?: { minecraftName?: unknown };
+  }>("staffUsers", owner);
   const ownDirectory = useLive<unknown>(
     `staffDirectory/${encodeURIComponent(username)}`,
     buildmanagerView,
@@ -976,46 +979,54 @@ export function Roster({
   const profileLookupKey = people.map(([name]) => name).join("\u001f");
   useEffect(() => {
     let active = true;
+    const retryTimers = new Set<number>();
     const names = profileLookupKey.split("\u001f").filter(Boolean);
+    const retryDelays = [1000, 4000];
 
-    async function loadProfiles() {
-      const rows = await Promise.all(names.map(async (name) => {
-        try {
-          const profile = await fbGet<StaffProfile>(
-            `staffChatProfiles/${encodeURIComponent(name)}`,
-          );
-          return [
-            name,
-            profile
-              ? {
-                  displayName: typeof profile.displayName === "string" ? profile.displayName : undefined,
-                  profileColor: isStaffProfileColor(profile.profileColor) ? profile.profileColor : undefined,
-                  avatarData: isStaffProfileAvatar(profile.avatarData) ? profile.avatarData : undefined,
-                  minecraftName: isValidMinecraftUsername(profile.minecraftName)
-                    ? profile.minecraftName
-                    : undefined,
-                }
-              : null,
-          ] as const;
-        } catch (error) {
-          console.error(
-            `[Staff Roster] PROFILE-ROSTER-001: Profil für ${name} konnte nicht geladen werden.`,
-            error,
-          );
-          return [name, null] as const;
+    async function loadProfile(name: string, attempt = 0) {
+      try {
+        const profile = await fbGet<StaffProfile>(
+          `staffChatProfiles/${encodeURIComponent(name)}`,
+        );
+        if (!active) return;
+        const nextProfile = profile
+          ? {
+              displayName: typeof profile.displayName === "string" ? profile.displayName : undefined,
+              profileColor: isStaffProfileColor(profile.profileColor) ? profile.profileColor : undefined,
+              avatarData: isStaffProfileAvatar(profile.avatarData) ? profile.avatarData : undefined,
+              minecraftName: isValidMinecraftUsername(profile.minecraftName)
+                ? profile.minecraftName
+                : undefined,
+            }
+          : null;
+        setMemberProfiles((current) => {
+          const next = { ...current };
+          if (nextProfile) next[name] = nextProfile;
+          else delete next[name];
+          return next;
+        });
+      } catch (error) {
+        if (!active) return;
+        const retryDelay = retryDelays[attempt];
+        if (retryDelay !== undefined) {
+          const timer = window.setTimeout(() => {
+            retryTimers.delete(timer);
+            void loadProfile(name, attempt + 1);
+          }, retryDelay);
+          retryTimers.add(timer);
+          return;
         }
-      }));
-      if (!active) return;
-      const next: Record<string, StaffProfile> = {};
-      for (const [name, profile] of rows) {
-        if (profile) next[name] = profile;
+        console.error(
+          `[Staff Roster] PROFILE-ROSTER-001: Profil für ${name} konnte nicht geladen werden.`,
+          error,
+        );
       }
-      setMemberProfiles(next);
     }
 
-    void loadProfiles();
+    names.forEach((name) => void loadProfile(name));
     return () => {
       active = false;
+      retryTimers.forEach((timer) => window.clearTimeout(timer));
     };
   }, [profileLookupKey]);
   const hasBuildmanager = people.some(([, item]) => asRole(item.role) === "buildmanager");
@@ -1197,11 +1208,14 @@ export function Roster({
         const inactivity = inactivityByName.get(name)!;
         const chatProfile = memberProfiles[name];
         const activityMinecraftName = gameReport?.minecraftNames?.[name];
+        const accountMinecraftName = accountSettings?.[name]?.activityConsent?.minecraftName;
         const minecraftName = isValidMinecraftUsername(chatProfile?.minecraftName)
           ? chatProfile.minecraftName
           : isValidMinecraftUsername(activityMinecraftName)
             ? activityMinecraftName
-            : undefined;
+            : isValidMinecraftUsername(accountMinecraftName)
+              ? accountMinecraftName
+              : undefined;
         const profileColor = isStaffProfileColor(chatProfile?.profileColor)
           ? chatProfile.profileColor
           : isStaffProfileColor(item.profileColor)

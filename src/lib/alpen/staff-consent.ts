@@ -36,17 +36,24 @@ export function staffAvatarFailureFallback(
   retryToken: number,
 ) {
   if (uploadedAvatar && failedSource === uploadedAvatar) {
-    return { source: skinAvatar, skinRetryCount };
+    return { source: skinAvatar, skinRetryCount, retryAfterMs: 0 };
   }
-  if (skinAvatar && failedSource === skinAvatar) {
-    return skinRetryCount === 0
-      ? { source: `${skinAvatar}?retry=${retryToken}`, skinRetryCount: 1 }
-      : { source: skinAvatar, skinRetryCount };
+  if (skinAvatar && (
+    failedSource === skinAvatar ||
+    failedSource.startsWith(`${skinAvatar}?retry=`)
+  )) {
+    const retryDelays = [750, 2000, 5000];
+    const retryAfterMs = retryDelays[skinRetryCount];
+    if (retryAfterMs === undefined) {
+      return { source: "", skinRetryCount, retryAfterMs: 0 };
+    }
+    return {
+      source: `${skinAvatar}?retry=${retryToken}`,
+      skinRetryCount: skinRetryCount + 1,
+      retryAfterMs,
+    };
   }
-  if (skinAvatar && failedSource.startsWith(`${skinAvatar}?retry=`)) {
-    return { source: "", skinRetryCount };
-  }
-  return { source: "", skinRetryCount };
+  return { source: "", skinRetryCount, retryAfterMs: 0 };
 }
 
 export function hasCurrentStaffActivityConsent(value: unknown) {

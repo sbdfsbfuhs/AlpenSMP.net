@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { isStaffProfileAvatar } from "@/lib/alpen/staff";
 import {
   staffAvatarFailureFallback,
@@ -28,16 +28,24 @@ export function StaffProfileAvatar({
   const dialogId = useId();
   const dialogRef = useRef<HTMLDialogElement>(null);
   const failedImages = useRef(new Set<string>());
+  const loadedImages = useRef(new Set<string>());
   const skinRetryCount = useRef(0);
+  const retryTimer = useRef<number | null>(null);
   const isSkinImage =
     Boolean(skinAvatar) && (imageSource === skinAvatar || imageSource.startsWith(`${skinAvatar}?retry=`));
   const expandedImageSource = isSkinImage && !skinDetailFailed ? skinDetailAvatar : imageSource;
 
   useEffect(() => {
+    if (retryTimer.current !== null) window.clearTimeout(retryTimer.current);
+    retryTimer.current = null;
     failedImages.current.clear();
+    loadedImages.current.clear();
     skinRetryCount.current = 0;
     setSkinDetailFailed(false);
     setImageSource(uploadedAvatar || skinAvatar);
+    return () => {
+      if (retryTimer.current !== null) window.clearTimeout(retryTimer.current);
+    };
   }, [skinAvatar, uploadedAvatar]);
 
   useEffect(() => {
@@ -47,7 +55,7 @@ export function StaffProfileAvatar({
     else if (!expanded && dialog.open) dialog.close();
   }, [expanded]);
 
-  function handleImageError(failedSource: string) {
+  const handleImageError = useCallback((failedSource: string) => {
     if (failedSource !== imageSource || failedImages.current.has(failedSource)) return;
     failedImages.current.add(failedSource);
     const fallback = staffAvatarFailureFallback(
@@ -58,8 +66,25 @@ export function StaffProfileAvatar({
       Date.now(),
     );
     skinRetryCount.current = fallback.skinRetryCount;
+    if (retryTimer.current !== null) window.clearTimeout(retryTimer.current);
+    if (fallback.retryAfterMs > 0 && fallback.source) {
+      setImageSource("");
+      retryTimer.current = window.setTimeout(() => {
+        retryTimer.current = null;
+        setImageSource(fallback.source);
+      }, fallback.retryAfterMs);
+      return;
+    }
     setImageSource(fallback.source);
-  }
+  }, [imageSource, uploadedAvatar, skinAvatar]);
+
+  useEffect(() => {
+    if (!imageSource || !isSkinImage || loadedImages.current.has(imageSource)) return;
+    const timer = window.setTimeout(() => {
+      if (!loadedImages.current.has(imageSource)) handleImageError(imageSource);
+    }, 10_000);
+    return () => window.clearTimeout(timer);
+  }, [handleImageError, imageSource, isSkinImage]);
 
   function avatarImage() {
     return imageSource ? (
@@ -68,8 +93,10 @@ export function StaffProfileAvatar({
         src={imageSource}
         alt=""
         className="size-full object-cover"
-        loading="lazy"
+        loading="eager"
+        decoding="async"
         referrerPolicy="no-referrer"
+        onLoad={() => loadedImages.current.add(imageSource)}
         onError={() => handleImageError(imageSource)}
       />
     ) : (

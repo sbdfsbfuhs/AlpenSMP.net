@@ -111,21 +111,29 @@ describe("staff activity consent", () => {
     assert.equal(hasCurrentStaffActivityConsent(null), false);
   });
 
-  it("retries a failed skin avatar once with a fresh URL after falling back from an uploaded image", () => {
+  it("retries a failed skin avatar with delayed cache-busted URLs before falling back", () => {
     const skinAvatar = staffSkinAvatarUrl(consent.minecraftName);
     const uploadedAvatar = "data:image/jpeg;base64,SGVsbG8=";
 
     assert.deepEqual(
       staffAvatarFailureFallback(uploadedAvatar, uploadedAvatar, skinAvatar, 0, 123),
-      { source: skinAvatar, skinRetryCount: 0 },
+      { source: skinAvatar, skinRetryCount: 0, retryAfterMs: 0 },
     );
     assert.deepEqual(
       staffAvatarFailureFallback(skinAvatar, uploadedAvatar, skinAvatar, 0, 123),
-      { source: `${skinAvatar}?retry=123`, skinRetryCount: 1 },
+      { source: `${skinAvatar}?retry=123`, skinRetryCount: 1, retryAfterMs: 750 },
     );
     assert.deepEqual(
       staffAvatarFailureFallback(`${skinAvatar}?retry=123`, uploadedAvatar, skinAvatar, 1, 456),
-      { source: "", skinRetryCount: 1 },
+      { source: `${skinAvatar}?retry=456`, skinRetryCount: 2, retryAfterMs: 2000 },
+    );
+    assert.deepEqual(
+      staffAvatarFailureFallback(`${skinAvatar}?retry=456`, uploadedAvatar, skinAvatar, 2, 789),
+      { source: `${skinAvatar}?retry=789`, skinRetryCount: 3, retryAfterMs: 5000 },
+    );
+    assert.deepEqual(
+      staffAvatarFailureFallback(`${skinAvatar}?retry=789`, uploadedAvatar, skinAvatar, 3, 999),
+      { source: "", skinRetryCount: 3, retryAfterMs: 0 },
     );
   });
 });
