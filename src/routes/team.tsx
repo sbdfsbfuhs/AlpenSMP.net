@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { lazy, Suspense, useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { PageHero, Shell } from "@/components/site/shell";
 import { SiteMascot } from "@/components/site/assistant";
+import { StaffDesignPreview } from "@/components/site/staff-design-preview";
 import { StaffChat } from "@/components/site/staff-chat";
 import { StaffWorldTimeConsentGate } from "@/components/site/staff-world-time-consent";
 import { StaffOnboarding } from "@/components/site/staff-onboarding";
@@ -106,6 +107,7 @@ import {
   type StaffSession,
 } from "@/lib/alpen/staff";
 import { staffMinecraftNameFromConsent } from "@/lib/alpen/staff-consent";
+import { shouldShowStaffDesignPreview } from "@/lib/alpen/staff-preview";
 
 export const Route = createFileRoute("/team")({
   head: () => ({
@@ -114,7 +116,7 @@ export const Route = createFileRoute("/team")({
       { name: "description", content: "Interner Bereich für Moderation, Commands, Hilfe und Freigaben." },
     ],
   }),
-  component: StaffPage,
+  component: StaffRoute,
 });
 
 function LoadingStatus({ children, className = "" }: { children: string; className?: string }) {
@@ -254,6 +256,39 @@ function clearStaffSetupReturnMarker() {
     "",
     `${url.pathname}${url.search}${url.hash}`,
   );
+}
+
+function StaffRoute() {
+  const [view, setView] = useState<"checking" | "login" | "preview">("checking");
+
+  useEffect(() => {
+    setView(
+      shouldShowStaffDesignPreview(
+        window.location.hostname,
+        window.location.search,
+        import.meta.env.DEV,
+      )
+        ? "preview"
+        : "login",
+    );
+  }, []);
+
+  if (view === "preview") return <StaffDesignPreview />;
+  if (view === "checking") {
+    return (
+      <Shell>
+        <div className="staff-center">
+          <PageHero wide kicker="Teamzugang" title="Staff-Center" />
+          <div className="staff-center-content shell-staff py-10">
+            <LoadingStatus className="mx-auto justify-center text-sm text-muted">
+              Teamansicht wird vorbereitet …
+            </LoadingStatus>
+          </div>
+        </div>
+      </Shell>
+    );
+  }
+  return <StaffPage />;
 }
 
 function StaffPage() {
