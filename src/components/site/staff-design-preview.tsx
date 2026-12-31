@@ -1,13 +1,17 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import {
+  Archive,
   Activity,
+  BookOpen,
   CalendarDays,
   Check,
   Clock3,
   FileText,
+  Globe,
   Home,
   ListChecks,
   MessageSquare,
+  Radio,
   Newspaper,
   Plus,
   RotateCcw,
@@ -16,6 +20,7 @@ import {
   Server,
   Settings,
   ShieldAlert,
+  Terminal,
   Users,
   X,
   type LucideIcon,
@@ -27,12 +32,46 @@ type DemoArea =
   | "team"
   | "absence"
   | "tasks"
+  | "chat"
   | "moderation"
   | "support"
+  | "community"
   | "ban"
+  | "archive"
+  | "commands"
+  | "rules"
+  | "guide"
   | "news"
+  | "status"
+  | "stream"
+  | "season"
+  | "channels"
+  | "website"
+  | "accounts"
   | "server"
   | "settings";
+
+type FeatureArea =
+  | "chat"
+  | "community"
+  | "archive"
+  | "commands"
+  | "rules"
+  | "guide"
+  | "status"
+  | "stream"
+  | "season"
+  | "channels"
+  | "website"
+  | "accounts";
+
+type DemoFeatureEntry = {
+  id: string;
+  title: string;
+  meta: string;
+  status: string;
+  detail: string;
+};
 
 type StaffMember = {
   id: string;
@@ -100,28 +139,45 @@ const NAV_GROUPS: {
   items: { id: DemoArea; label: string; icon: LucideIcon }[];
 }[] = [
   {
-    label: "Arbeitsplatz",
+    label: "Team",
     items: [
       { id: "overview", label: "Übersicht", icon: Home },
       { id: "team", label: "Team", icon: Users },
       { id: "absence", label: "Abwesenheiten", icon: CalendarDays },
       { id: "tasks", label: "Aufgaben", icon: ListChecks },
+      { id: "chat", label: "Teamchat", icon: MessageSquare },
     ],
   },
   {
-    label: "Moderation",
+    label: "Moderation & Support",
     items: [
       { id: "moderation", label: "Meldungen", icon: ShieldAlert },
-      { id: "support", label: "Support", icon: MessageSquare },
+      { id: "support", label: "Support-Anfragen", icon: MessageSquare },
+      { id: "community", label: "Community", icon: Users },
       { id: "ban", label: "Ban-Leitfaden", icon: FileText },
+      { id: "archive", label: "Archiv", icon: Archive },
     ],
   },
   {
-    label: "Server & Inhalte",
+    label: "Inhalte & Kommunikation",
     items: [
+      { id: "commands", label: "Commands", icon: Terminal },
+      { id: "rules", label: "Regeln", icon: FileText },
+      { id: "guide", label: "Guide", icon: BookOpen },
       { id: "news", label: "News", icon: Newspaper },
-      { id: "server", label: "Serverstatus", icon: Server },
+      { id: "status", label: "Status", icon: Activity },
+      { id: "stream", label: "Mein Stream", icon: Radio },
+      { id: "season", label: "Season & Events", icon: CalendarDays },
+      { id: "channels", label: "Kanäle", icon: MessageSquare },
+    ],
+  },
+  {
+    label: "Verwaltung",
+    items: [
       { id: "settings", label: "Mein Konto", icon: Settings },
+      { id: "website", label: "Website", icon: Globe },
+      { id: "accounts", label: "Accounts", icon: Users },
+      { id: "server", label: "Serverstatus", icon: Server },
     ],
   },
 ];
@@ -143,21 +199,69 @@ const AREA_INFO: Record<DemoArea, { title: string; description: string }> = {
     title: "Aufgaben",
     description: "Offene Arbeit mit Zuständigkeit und Termin",
   },
+  chat: {
+    title: "Teamchat",
+    description: "Teamkanäle, angepinnte Hinweise und Nachrichten",
+  },
   moderation: {
     title: "Meldungen",
     description: "Neue Fälle prüfen und den Bearbeitungsstand festhalten",
   },
   support: {
-    title: "Support",
+    title: "Support-Anfragen",
     description: "Spielerfragen lesen und im Beispiel beantworten",
+  },
+  community: {
+    title: "Community",
+    description: "Community-Beiträge prüfen und Freigaben nachvollziehen",
   },
   ban: {
     title: "Ban-Leitfaden",
     description: "Einheitliche Gründe und Maßnahmen für das Team",
   },
+  archive: {
+    title: "Archiv",
+    description: "Abgeschlossene Moderations- und Supportfälle wiederfinden",
+  },
+  commands: {
+    title: "Commands",
+    description: "Befehle nach Kategorie und Beschreibung durchsuchen",
+  },
+  rules: {
+    title: "Regeln",
+    description: "Team- und Serverregeln nachlesen",
+  },
+  guide: {
+    title: "Guide",
+    description: "Arbeitsanleitungen und Schritt-für-Schritt-Themen",
+  },
   news: {
     title: "News",
     description: "Ankündigungen ansehen und einen Beispielentwurf erstellen",
+  },
+  status: {
+    title: "Status",
+    description: "Statusmeldung ansehen und die öffentliche Vorschau prüfen",
+  },
+  stream: {
+    title: "Mein Stream",
+    description: "Stream-Status, Plattformen und Ankündigung vorbereiten",
+  },
+  season: {
+    title: "Season & Events",
+    description: "Season-Termine und geplante Team-Events",
+  },
+  channels: {
+    title: "Kanäle",
+    description: "Community-Kanäle und verbundene Accounts verwalten",
+  },
+  website: {
+    title: "Website",
+    description: "Serverangaben, Hinweise und Wartungsmodus",
+  },
+  accounts: {
+    title: "Accounts",
+    description: "Teamzugänge, Rollen und Einladungen im Überblick",
   },
   server: {
     title: "Serverstatus",
@@ -168,6 +272,330 @@ const AREA_INFO: Record<DemoArea, { title: string; description: string }> = {
     description: "Persönliche Ansicht und Benachrichtigungen",
   },
 };
+
+const FEATURE_PREVIEWS: Record<
+  FeatureArea,
+  { listTitle: string; actionLabel: string; entries: DemoFeatureEntry[] }
+> = {
+  chat: {
+    listTitle: "Teamkanäle",
+    actionLabel: "Nachricht schreiben",
+    entries: [
+      {
+        id: "chat-team",
+        title: "# team",
+        meta: "6 Mitglieder · zuletzt vor 2 Min.",
+        status: "Aktiv",
+        detail: "Noah: Die Event-Kanäle sind vorbereitet. Mira hat den Hinweis oben angepinnt.",
+      },
+      {
+        id: "chat-help",
+        title: "# hilfe",
+        meta: "4 Mitglieder · zuletzt vor 8 Min.",
+        status: "Aktiv",
+        detail: "Lena: Die neue Anfrage zum Grundstück ist beantwortet.",
+      },
+      {
+        id: "chat-build",
+        title: "# build-team",
+        meta: "3 Mitglieder · zuletzt gestern",
+        status: "Ruhig",
+        detail: "Jule: Der Bauplatz für das Winter-Event ist markiert.",
+      },
+    ],
+  },
+  community: {
+    listTitle: "Einreichungen",
+    actionLabel: "Einreichung prüfen",
+    entries: [
+      {
+        id: "community-1",
+        title: "Burg am See",
+        meta: "Bergfuchs · Bauwerk",
+        status: "Zu prüfen",
+        detail: "Öffentliche Vorstellung eines gemeinsam gebauten Anwesens.",
+      },
+      {
+        id: "community-2",
+        title: "Screenshots vom Spawn",
+        meta: "LavaLuchs · Galerie",
+        status: "Freigegeben",
+        detail: "Mehrere Bilder mit bestätigter Zustimmung zur Veröffentlichung.",
+      },
+      {
+        id: "community-3",
+        title: "Redstone-Tür",
+        meta: "Waldhüter · Idee",
+        status: "Rückfrage",
+        detail: "Für die Veröffentlichung fehlt noch eine kurze Beschreibung.",
+      },
+    ],
+  },
+  archive: {
+    listTitle: "Abgeschlossene Einträge",
+    actionLabel: "Archiv-Eintrag öffnen",
+    entries: [
+      {
+        id: "archive-1",
+        title: "Chat-Spam · Bergfuchs",
+        meta: "Moderation · 30. Dezember",
+        status: "Erledigt",
+        detail: "Abgeschlossener Moderationsfall mit dokumentiertem Grund und Teammitglied.",
+      },
+      {
+        id: "archive-2",
+        title: "Verbindung zur Java-Version",
+        meta: "Support · 29. Dezember",
+        status: "Geschlossen",
+        detail: "Support-Anfrage wurde beantwortet und geschlossen.",
+      },
+      {
+        id: "archive-3",
+        title: "Hinweis zum Bauplatz",
+        meta: "Verwarnung · 27. Dezember",
+        status: "Archiviert",
+        detail: "Archivierter Eintrag mit nachvollziehbarem Verlauf.",
+      },
+    ],
+  },
+  commands: {
+    listTitle: "Befehlsliste",
+    actionLabel: "Befehl kopieren",
+    entries: [
+      {
+        id: "command-1",
+        title: "/srestart 1",
+        meta: "Server · Helper und Admin",
+        status: "Verfügbar",
+        detail:
+          "Geplanter Neustart in einer Minute. Im Beispiel wird kein echter Serverbefehl gesendet.",
+      },
+      {
+        id: "command-2",
+        title: "/claim",
+        meta: "Grundstücke · Spieler",
+        status: "Spieler",
+        detail: "Zeigt die Grundstücksaktionen, die Spieler im Beispiel nachschlagen können.",
+      },
+      {
+        id: "command-3",
+        title: "/staff",
+        meta: "Team · Staff",
+        status: "Staff",
+        detail: "Öffnet die Teamfunktionen im Spiel.",
+      },
+    ],
+  },
+  rules: {
+    listTitle: "Regelbereiche",
+    actionLabel: "Regeltext ansehen",
+    entries: [
+      {
+        id: "rule-1",
+        title: "Chat & Umgang",
+        meta: "Serverregeln · aktualisiert 28. Dezember",
+        status: "Aktuell",
+        detail: "Respektvoller Umgang, Spam und Werbung im Chat.",
+      },
+      {
+        id: "rule-2",
+        title: "Bauen & Grundstücke",
+        meta: "Serverregeln · aktualisiert 22. Dezember",
+        status: "Aktuell",
+        detail: "Regeln zu fremden Grundstücken, Griefing und gemeinsamen Bauprojekten.",
+      },
+      {
+        id: "rule-3",
+        title: "Interne Teamregeln",
+        meta: "Nur Team · aktualisiert 19. Dezember",
+        status: "Intern",
+        detail: "Interne Abläufe für die Bearbeitung von Meldungen und Support.",
+      },
+    ],
+  },
+  guide: {
+    listTitle: "Arbeitsanleitungen",
+    actionLabel: "Anleitung öffnen",
+    entries: [
+      {
+        id: "guide-1",
+        title: "Meldung bearbeiten",
+        meta: "Moderation · 4 Schritte",
+        status: "Team",
+        detail:
+          "Belege prüfen, passende Regel wählen, Maßnahme dokumentieren und Fall abschließen.",
+      },
+      {
+        id: "guide-2",
+        title: "Support-Anfrage beantworten",
+        meta: "Support · 3 Schritte",
+        status: "Team",
+        detail: "Anliegen lesen, Lösung erklären und Anfrage nach Rückmeldung schließen.",
+      },
+      {
+        id: "guide-3",
+        title: "Abwesenheit eintragen",
+        meta: "Team · 5 Schritte",
+        status: "Team",
+        detail: "Person und Zeitraum auswählen, optional einen Hinweis ergänzen und speichern.",
+      },
+    ],
+  },
+  status: {
+    listTitle: "Statusmeldungen",
+    actionLabel: "Status bearbeiten",
+    entries: [
+      {
+        id: "status-1",
+        title: "Server online",
+        meta: "Öffentlicher Status · seit 10:42 Uhr",
+        status: "Online",
+        detail:
+          "Alles läuft stabil. Die Vorschau zeigt, wie die Meldung auf der Website erscheint.",
+      },
+      {
+        id: "status-2",
+        title: "Wartungsfenster",
+        meta: "Geplant · Freitag, 18:00 Uhr",
+        status: "Geplant",
+        detail: "Ein kurzes Wartungsfenster für geplante Serverarbeiten.",
+      },
+    ],
+  },
+  stream: {
+    listTitle: "Stream-Profil",
+    actionLabel: "Stream vorbereiten",
+    entries: [
+      {
+        id: "stream-1",
+        title: "Twitch",
+        meta: "MiraLenz · verknüpft",
+        status: "Offline",
+        detail: "Kanal ist hinterlegt. Titel und Startzeit können vor dem Stream ergänzt werden.",
+      },
+      {
+        id: "stream-2",
+        title: "YouTube",
+        meta: "AlpenSMP Live · ausgewählt",
+        status: "Bereit",
+        detail: "Plattform für die nächste Stream-Ankündigung.",
+      },
+    ],
+  },
+  season: {
+    listTitle: "Termine & Events",
+    actionLabel: "Event-Details ansehen",
+    entries: [
+      {
+        id: "season-1",
+        title: "Winterbau",
+        meta: "Samstag · 18:00 Uhr",
+        status: "Geplant",
+        detail: "Gemeinsames Bau-Event am Spawn. Der Beispieltermin ist noch nicht veröffentlicht.",
+      },
+      {
+        id: "season-2",
+        title: "Season-Rückblick",
+        meta: "Sonntag · 16:00 Uhr",
+        status: "Vorbereitung",
+        detail: "Team sammelt Themen und Bilder für den saisonalen Rückblick.",
+      },
+      {
+        id: "season-3",
+        title: "Neujahrsrunde",
+        meta: "1. Januar · 20:00 Uhr",
+        status: "Geplant",
+        detail: "Treffen am Spawn mit Feuerwerk und Teamfoto.",
+      },
+    ],
+  },
+  channels: {
+    listTitle: "Community-Kanäle",
+    actionLabel: "Kanal-Einstellungen ansehen",
+    entries: [
+      {
+        id: "channel-1",
+        title: "Discord",
+        meta: "discord.gg/alpensmp · verbunden",
+        status: "Aktiv",
+        detail: "Community-Account für Neuigkeiten und Support.",
+      },
+      {
+        id: "channel-2",
+        title: "TikTok",
+        meta: "@alpensmp · verbunden",
+        status: "Aktiv",
+        detail: "Kanal für kurze Clips und Server-Einblicke.",
+      },
+      {
+        id: "channel-3",
+        title: "Live-Karte",
+        meta: "alpensmp.net/karte · Website",
+        status: "Aktiv",
+        detail: "Öffentliche Karte der Spielwelt.",
+      },
+    ],
+  },
+  website: {
+    listTitle: "Website-Bereiche",
+    actionLabel: "Website-Einstellung ansehen",
+    entries: [
+      {
+        id: "website-1",
+        title: "Serverangaben",
+        meta: "alpensmp.net · Java",
+        status: "Online",
+        detail: "Serveradresse, Version und Spielerzahl, die auf der Website angezeigt werden.",
+      },
+      {
+        id: "website-2",
+        title: "Hinweisbanner",
+        meta: "Wartungsfenster · geplant",
+        status: "Entwurf",
+        detail: "Kurzer Hinweis mit optionalem Link für Besucher der Website.",
+      },
+      {
+        id: "website-3",
+        title: "Wartungsmodus",
+        meta: "Öffentliche Website",
+        status: "Aus",
+        detail:
+          "Wartungsmodus und Erklärungstext für Besucher. In dieser Vorschau nicht schaltbar.",
+      },
+    ],
+  },
+  accounts: {
+    listTitle: "Teamzugänge",
+    actionLabel: "Account-Details ansehen",
+    entries: [
+      {
+        id: "account-1",
+        title: "Mira Lenz",
+        meta: "Owner · mira@example.test",
+        status: "Aktiv",
+        detail: "Owner-Konto mit Zugriff auf die Teamverwaltung.",
+      },
+      {
+        id: "account-2",
+        title: "Noah Kern",
+        meta: "Admin · noah@example.test",
+        status: "Aktiv",
+        detail: "Admin-Konto mit Zugriff auf Moderation und Serververwaltung.",
+      },
+      {
+        id: "account-3",
+        title: "Lena Fink",
+        meta: "Helper · lena@example.test",
+        status: "Aktiv",
+        detail: "Helper-Konto mit Team- und Moderationsbereichen.",
+      },
+    ],
+  },
+};
+
+function isFeatureArea(area: DemoArea): area is FeatureArea {
+  return Object.hasOwn(FEATURE_PREVIEWS, area);
+}
 
 const INITIAL_MEMBERS: StaffMember[] = [
   {
@@ -529,6 +957,8 @@ export function StaffDesignPreview() {
   const [newsTitle, setNewsTitle] = useState("");
   const [newsText, setNewsText] = useState("");
   const [selectedNewsId, setSelectedNewsId] = useState("news-1");
+  const [featureQuery, setFeatureQuery] = useState("");
+  const [selectedFeatureId, setSelectedFeatureId] = useState("");
   const [simulatedRestart, setSimulatedRestart] = useState(false);
   const [settings, setSettings] = useState<DemoSettings>({
     compact: false,
@@ -561,6 +991,8 @@ export function StaffDesignPreview() {
     setSelectedCaseId("case-1");
     setSelectedTicketId("ticket-1");
     setSelectedNewsId("news-1");
+    setFeatureQuery("");
+    setSelectedFeatureId("");
     setSimulatedRestart(false);
     setSettings({ compact: false, notifications: true, reminders: true });
     setMemberQuery("");
@@ -766,7 +1198,11 @@ export function StaffDesignPreview() {
                           type="button"
                           className={`staff-demo-nav-item${selected ? " is-active" : ""}`}
                           aria-current={selected ? "page" : undefined}
-                          onClick={() => setActiveArea(id)}
+                          onClick={() => {
+                            setActiveArea(id);
+                            setFeatureQuery("");
+                            setSelectedFeatureId("");
+                          }}
                         >
                           <Icon size={17} strokeWidth={1.7} aria-hidden="true" />
                           <span>{label}</span>
@@ -931,6 +1367,18 @@ export function StaffDesignPreview() {
                     setSettings((current) => ({ ...current, [key]: value }))
                   }
                   onSave={() => showNotice("Einstellungen nur für diese Vorschau übernommen")}
+                />
+              ) : null}
+              {isFeatureArea(activeArea) ? (
+                <FeatureAreaPanel
+                  area={activeArea}
+                  query={featureQuery}
+                  selectedId={selectedFeatureId}
+                  onQuery={setFeatureQuery}
+                  onSelect={setSelectedFeatureId}
+                  onAction={(label) =>
+                    showNotice(`${label} · nur Vorschau, es wurde nichts gespeichert`)
+                  }
                 />
               ) : null}
             </section>
@@ -1918,6 +2366,120 @@ function NewsArea({
       </div>
     </div>
   );
+}
+
+function FeatureAreaPanel({
+  area,
+  query,
+  selectedId,
+  onQuery,
+  onSelect,
+  onAction,
+}: {
+  area: FeatureArea;
+  query: string;
+  selectedId: string;
+  onQuery: (value: string) => void;
+  onSelect: (id: string) => void;
+  onAction: (label: string) => void;
+}) {
+  const page = FEATURE_PREVIEWS[area];
+  const normalizedQuery = query.trim().toLocaleLowerCase("de");
+  const entries = page.entries.filter((item) =>
+    [item.title, item.meta, item.status, item.detail]
+      .join(" ")
+      .toLocaleLowerCase("de")
+      .includes(normalizedQuery),
+  );
+  const selected = entries.find((item) => item.id === selectedId) ?? entries[0];
+
+  return (
+    <div className="staff-demo-stack">
+      <div className="staff-demo-toolbar">
+        <label className="staff-demo-feature-search">
+          <Search size={16} aria-hidden="true" />
+          <span className="sr-only">Bereich durchsuchen</span>
+          <input
+            type="search"
+            value={query}
+            onChange={(event) => onQuery(event.target.value)}
+            placeholder="Einträge durchsuchen"
+          />
+        </label>
+        <span className="staff-demo-toolbar-label">
+          {entries.length} von {page.entries.length} Beispielen
+        </span>
+      </div>
+
+      <div className="staff-demo-feature-layout">
+        <DemoCard title={page.listTitle} detail={AREA_INFO[area].description}>
+          <ul className="staff-demo-feature-list">
+            {entries.map((item) => (
+              <li key={item.id}>
+                <button
+                  className={`staff-demo-feature-row${selected?.id === item.id ? " is-selected" : ""}`}
+                  type="button"
+                  aria-pressed={selected?.id === item.id}
+                  onClick={() => onSelect(item.id)}
+                >
+                  <span>
+                    <strong>{item.title}</strong>
+                    <small>{item.meta}</small>
+                  </span>
+                  <DemoPill kind={featureStatusKind(item.status)}>{item.status}</DemoPill>
+                </button>
+              </li>
+            ))}
+            {entries.length === 0 ? (
+              <li className="staff-demo-feature-empty">Keine passenden Einträge</li>
+            ) : null}
+          </ul>
+        </DemoCard>
+
+        <DemoCard
+          title={selected?.title ?? page.listTitle}
+          detail={selected ? `${selected.meta} · ${selected.status}` : "Keine Auswahl"}
+        >
+          {selected ? (
+            <div className="staff-demo-feature-detail">
+              <p>{selected.detail}</p>
+              <button
+                className="staff-demo-button"
+                type="button"
+                onClick={() => onAction(`${page.actionLabel}: ${selected.title}`)}
+              >
+                {page.actionLabel}
+              </button>
+              <small>Beispielaktion · Es werden keine echten Daten geändert</small>
+            </div>
+          ) : (
+            <p className="staff-demo-feature-empty">
+              Passe die Suche an, um die Beispiel-Einträge wieder anzuzeigen.
+            </p>
+          )}
+        </DemoCard>
+      </div>
+    </div>
+  );
+}
+
+function featureStatusKind(status: string): string {
+  const normalized = status.toLocaleLowerCase("de");
+  if (
+    ["aktiv", "online", "freigegeben", "verfügbar", "erledigt"].some((value) =>
+      normalized.includes(value),
+    )
+  ) {
+    return "online";
+  }
+  if (
+    ["prüfung", "rückfrage", "geplant", "vorbereitung", "entwurf"].some((value) =>
+      normalized.includes(value),
+    )
+  ) {
+    return "warning";
+  }
+  return "neutral";
 }
 
 function ServerArea({ restarting, onRestart }: { restarting: boolean; onRestart: () => void }) {
