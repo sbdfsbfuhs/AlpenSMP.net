@@ -58,7 +58,7 @@ export function Shell({ children }: { children: ReactNode }) {
   }
   return (
     <PlayerCommandsProvider>
-    <div className="relative min-h-screen bg-bg text-fg">
+    <div className={`relative min-h-screen bg-bg text-fg${path.startsWith("/team") ? " shell-team" : ""}`}>
       <div className="aurora" aria-hidden="true" />
       <div className="embers" aria-hidden="true">
         <span /><span /><span /><span /><span /><span /><span /><span />

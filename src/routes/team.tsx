@@ -20,7 +20,6 @@ import {
   type StaffLayout,
 } from "@/lib/alpen/staff-layout";
 import { staffTabsForRole } from "@/lib/alpen/staff-onboarding";
-import { staffGreeting } from "@/lib/alpen/staff-greeting";
 import {
   countStaffNotifications,
   isStaffNotificationArea,
@@ -265,15 +264,7 @@ function StaffPage() {
   const [toast, setToast] = useState("");
   const [liveErrors, setLiveErrors] = useState<Array<{ code: string; message: string }>>([]);
   const [bootstrapError, setBootstrapError] = useState("");
-  const [greeting, setGreeting] = useState("");
   const toastTimer = useRef<number | null>(null);
-
-  useEffect(() => {
-    const updateGreeting = () => setGreeting(staffGreeting());
-    updateGreeting();
-    const timer = window.setInterval(updateGreeting, 60_000);
-    return () => window.clearInterval(timer);
-  }, []);
 
   useEffect(() => {
     const url = new URL(window.location.href);
@@ -437,69 +428,60 @@ function StaffPage() {
 
   return (
     <Shell>
-      <PageHero
-        wide
-        kicker="Nur fürs Team"
-        title={user ? (
-          <>
-            {greeting ? `${greeting}, ` : ""}
-            <span style={{ color: isStaffProfileColor(user.profileColor) ? user.profileColor : "#e1062c" }}>
-              {user.displayName?.trim() || user.username}
-            </span>
-          </>
-        ) : "Staff-Center"}
-      />
-      <SiteMascot home="team" bias="sit" align="end" line="Öffentliche Fragen beantworte ich auf den anderen Seiten." />
-      <div className="shell-staff py-10">
-        {liveErrors.length ? (
-          <div className="mb-5 space-y-2" role="alert" aria-live="assertive">
-            {liveErrors.map(({ code, message }) => (
-              <p key={code} className="rounded-xl border border-red-500/60 bg-red-950/60 px-4 py-3 text-sm text-red-100">
-                Live-Daten konnten nicht geladen werden. Fehlercode <strong>{code}</strong>: {message}
-              </p>
-            ))}
-          </div>
-        ) : null}
-        {bootstrapError ? (
-          <p role="alert" className="mb-5 rounded-xl border border-red-500/60 bg-red-950/60 px-4 py-3 text-sm text-red-100">
-            {bootstrapError}
-          </p>
-        ) : null}
-        {!ready ? <LoadingStatus className="mx-auto justify-center text-sm text-muted">Zugang wird geladen …</LoadingStatus> : null}
-        {ready && !user ? (
-          firstPasswordSetupRequested ? (
-            <FirstPasswordSetup
-              onComplete={(email) => {
-                clearStaffSetupReturnMarker();
-                setSetupLoginEmail(email);
-                setFirstPasswordSetupRequested(false);
-              }}
-              onLogin={(email) => {
-                clearStaffSetupReturnMarker();
-                setSetupLoginEmail(email);
-                setFirstPasswordSetupRequested(false);
-              }}
-            />
-          ) : (
-            <Login
-              key={setupLoginEmail || "team-login"}
-              initialName={setupLoginEmail}
-              note={note}
-              onIn={(next) => {
-                setBootstrapError("");
-                setUser(next);
-              }}
-            />
-          )
-        ) : null}
-        {user?.mustChangePw ? (
-          <ForcePassword user={user} onDone={setUser} note={note} />
-        ) : user ? (
-          <StaffWorldTimeConsentGate username={user.username} onDecline={logout}>
-            <Desk user={user} onLogout={logout} note={note} onProfileChange={updateProfile} onRoleChange={updateRole} />
-          </StaffWorldTimeConsentGate>
-        ) : null}
-        {toast ? <p role="status" className="panel-in fixed bottom-6 left-1/2 z-[80] max-w-[calc(100vw-2rem)] -translate-x-1/2 rounded-md bg-brand px-4 py-2 text-sm text-fg shadow-lg">{toast}</p> : null}
+      <div className="staff-center">
+        <PageHero wide kicker="Teamzugang" title="Staff-Center" />
+        <SiteMascot home="team" bias="sit" align="end" line="Öffentliche Fragen beantworte ich auf den anderen Seiten." />
+        <div className="staff-center-content shell-staff py-10">
+          {liveErrors.length ? (
+            <div className="mb-5 space-y-2" role="alert" aria-live="assertive">
+              {liveErrors.map(({ code, message }) => (
+                <p key={code} className="rounded-xl border border-red-500/60 bg-red-950/60 px-4 py-3 text-sm text-red-100">
+                  Live-Daten konnten nicht geladen werden. Fehlercode <strong>{code}</strong>: {message}
+                </p>
+              ))}
+            </div>
+          ) : null}
+          {bootstrapError ? (
+            <p role="alert" className="mb-5 rounded-xl border border-red-500/60 bg-red-950/60 px-4 py-3 text-sm text-red-100">
+              {bootstrapError}
+            </p>
+          ) : null}
+          {!ready ? <LoadingStatus className="mx-auto justify-center text-sm text-muted">Zugang wird geladen …</LoadingStatus> : null}
+          {ready && !user ? (
+            firstPasswordSetupRequested ? (
+              <FirstPasswordSetup
+                onComplete={(email) => {
+                  clearStaffSetupReturnMarker();
+                  setSetupLoginEmail(email);
+                  setFirstPasswordSetupRequested(false);
+                }}
+                onLogin={(email) => {
+                  clearStaffSetupReturnMarker();
+                  setSetupLoginEmail(email);
+                  setFirstPasswordSetupRequested(false);
+                }}
+              />
+            ) : (
+              <Login
+                key={setupLoginEmail || "team-login"}
+                initialName={setupLoginEmail}
+                note={note}
+                onIn={(next) => {
+                  setBootstrapError("");
+                  setUser(next);
+                }}
+              />
+            )
+          ) : null}
+          {user?.mustChangePw ? (
+            <ForcePassword user={user} onDone={setUser} note={note} />
+          ) : user ? (
+            <StaffWorldTimeConsentGate username={user.username} onDecline={logout}>
+              <Desk user={user} onLogout={logout} note={note} onProfileChange={updateProfile} onRoleChange={updateRole} />
+            </StaffWorldTimeConsentGate>
+          ) : null}
+          {toast ? <p role="status" className="panel-in fixed bottom-6 left-1/2 z-[80] max-w-[calc(100vw-2rem)] -translate-x-1/2 rounded-md bg-brand px-4 py-2 text-sm text-fg shadow-lg">{toast}</p> : null}
+        </div>
       </div>
     </Shell>
   );
@@ -1101,7 +1083,7 @@ function Login({
   }
 
   return (
-    <div className="mx-auto max-w-md space-y-4">
+    <div className="staff-login mx-auto max-w-md space-y-4">
       <form className="card card-still panel-in p-6" onSubmit={submit} aria-busy={busy}>
         <h2 className="text-xl font-semibold">Anmelden</h2>
         <p className="mt-2 text-sm text-muted">Melde dich mit den Zugangsdaten deines Staff-Kontos an.</p>
@@ -1339,7 +1321,7 @@ function Login({
         ) : null}
         {error ? <p className="mt-3 text-sm text-ember">{error}</p> : null}
         <button className="btn-brand mt-5 w-full" type="submit" disabled={busy}>
-          {busy ? <LoadingStatus className="justify-center">Anmeldung wird geprüft …</LoadingStatus> : deviceChallenge ? deviceApprovalHelp ? "Freigabe prüfen" : "Code bestätigen" : "Rein"}
+          {busy ? <LoadingStatus className="justify-center">Anmeldung wird geprüft …</LoadingStatus> : deviceChallenge ? deviceApprovalHelp ? "Freigabe prüfen" : "Code bestätigen" : "Anmelden"}
         </button>
       </form>
       <form id="passwort-vergessen" className="card card-still p-6 scroll-mt-24" onSubmit={recover} aria-busy={recoveryBusy}>
@@ -1836,8 +1818,8 @@ function Desk({
             className="size-12 text-lg"
           />
           <div className="min-w-0">
-            <p className="text-xs font-semibold uppercase tracking-[0.12em] text-faint">Angemeldet</p>
-            <p className="text-sm font-semibold text-fg">{roleLabel(shown)}</p>
+            <p className="truncate text-sm font-semibold text-fg">{user.displayName?.trim() || user.username}</p>
+            <p className="text-xs text-muted">{roleLabel(shown)}</p>
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2 sm:justify-end">
