@@ -108,6 +108,14 @@ function ChatThread({ path, user }: { path: string; user: StaffSession }) {
   }, [storageKey]);
 
   useEffect(() => {
+    const input = composer.current;
+    if (!input) return;
+    input.style.height = "auto";
+    input.style.height = `${Math.min(input.scrollHeight, 112)}px`;
+    input.style.overflowY = input.scrollHeight > 112 ? "auto" : "hidden";
+  }, [text]);
+
+  useEffect(() => {
     let stop = false;
     let pulling = false;
     async function pull() {
@@ -532,6 +540,7 @@ function ChatThread({ path, user }: { path: string; user: StaffSession }) {
             className="field min-h-10 max-h-28 min-w-0 flex-1 resize-none py-2"
             rows={1}
             maxLength={800}
+            style={{ overflowY: "hidden" }}
             aria-label="Nachricht"
             placeholder="Nachricht schreiben"
             value={text}

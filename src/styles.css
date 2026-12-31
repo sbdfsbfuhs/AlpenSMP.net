@@ -6259,6 +6259,26 @@ html[data-season="halloween"] {
   transform: none;
 }
 
+.staff-chat-shell textarea[aria-label="Nachricht"] {
+  scrollbar-width: thin;
+  scrollbar-color: rgb(237 237 237 / 0.28) transparent;
+}
+
+.staff-chat-shell textarea[aria-label="Nachricht"]::-webkit-scrollbar {
+  width: 6px;
+}
+
+.staff-chat-shell textarea[aria-label="Nachricht"]::-webkit-scrollbar-button {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+.staff-chat-shell textarea[aria-label="Nachricht"]::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: rgb(237 237 237 / 0.28);
+}
+
 .staff-center .staff-console-link {
   border-color: var(--color-line);
   background: var(--color-surface);
