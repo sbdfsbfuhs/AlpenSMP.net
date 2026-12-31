@@ -23,6 +23,11 @@ export function staffSkinAvatarUrl(minecraftName: unknown): string {
   return `https://mc-heads.net/avatar/${encodeURIComponent(minecraftName)}/64`;
 }
 
+export function staffSkinDetailAvatarUrl(minecraftName: unknown): string {
+  if (!isValidMinecraftUsername(minecraftName)) return "";
+  return `https://mc-heads.net/head/${encodeURIComponent(minecraftName)}/512`;
+}
+
 export function staffAvatarFailureFallback(
   failedSource: string,
   uploadedAvatar: string,

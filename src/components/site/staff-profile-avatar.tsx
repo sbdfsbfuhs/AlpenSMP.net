@@ -1,6 +1,10 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { isStaffProfileAvatar } from "@/lib/alpen/staff";
-import { staffAvatarFailureFallback, staffSkinAvatarUrl } from "@/lib/alpen/staff-consent";
+import {
+  staffAvatarFailureFallback,
+  staffSkinAvatarUrl,
+  staffSkinDetailAvatarUrl,
+} from "@/lib/alpen/staff-consent";
 
 export function StaffProfileAvatar({
   username,
@@ -17,16 +21,22 @@ export function StaffProfileAvatar({
 }) {
   const uploadedAvatar = isStaffProfileAvatar(avatarData) ? avatarData : "";
   const skinAvatar = staffSkinAvatarUrl(minecraftName);
+  const skinDetailAvatar = staffSkinDetailAvatarUrl(minecraftName);
   const [imageSource, setImageSource] = useState(uploadedAvatar || skinAvatar);
   const [expanded, setExpanded] = useState(false);
+  const [skinDetailFailed, setSkinDetailFailed] = useState(false);
   const dialogId = useId();
   const dialogRef = useRef<HTMLDialogElement>(null);
   const failedImages = useRef(new Set<string>());
   const skinRetryCount = useRef(0);
+  const isSkinImage =
+    Boolean(skinAvatar) && (imageSource === skinAvatar || imageSource.startsWith(`${skinAvatar}?retry=`));
+  const expandedImageSource = isSkinImage && !skinDetailFailed ? skinDetailAvatar : imageSource;
 
   useEffect(() => {
     failedImages.current.clear();
     skinRetryCount.current = 0;
+    setSkinDetailFailed(false);
     setImageSource(uploadedAvatar || skinAvatar);
   }, [skinAvatar, uploadedAvatar]);
 
@@ -103,14 +113,22 @@ export function StaffProfileAvatar({
               Schließen
             </button>
           </div>
-          <img
-            key={imageSource}
-            src={imageSource}
-            alt={`Profilbild von ${username}`}
-            className="mx-auto max-h-[70dvh] w-full rounded-xl object-contain"
-            referrerPolicy="no-referrer"
-            onError={() => handleImageError(imageSource)}
-          />
+          {expandedImageSource ? (
+            <img
+              key={expandedImageSource}
+              src={expanded ? expandedImageSource : undefined}
+              alt={`Profilbild von ${username}`}
+              className="mx-auto max-h-[70dvh] w-full rounded-xl object-contain"
+              referrerPolicy="no-referrer"
+              onError={() => {
+                if (isSkinImage && expandedImageSource === skinDetailAvatar) {
+                  setSkinDetailFailed(true);
+                  return;
+                }
+                handleImageError(imageSource);
+              }}
+            />
+          ) : null}
         </dialog>
       ) : null}
     </>

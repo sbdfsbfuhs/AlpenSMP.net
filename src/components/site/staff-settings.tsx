@@ -37,30 +37,37 @@ async function compressProfileAvatar(file: File) {
     if (bitmap.width > 8192 || bitmap.height > 8192) {
       throw new Error("Das Bild ist zu gross aufgelöst. Bitte wähle ein kleineres Bild.");
     }
-    const edge = 128;
     const crop = Math.min(bitmap.width, bitmap.height);
     const canvas = document.createElement("canvas");
-    canvas.width = edge;
-    canvas.height = edge;
     const context = canvas.getContext("2d");
     if (!context) throw new Error("Das Bild konnte nicht vorbereitet werden.");
-    context.fillStyle = "#18212b";
-    context.fillRect(0, 0, edge, edge);
-    context.drawImage(
-      bitmap,
-      (bitmap.width - crop) / 2,
-      (bitmap.height - crop) / 2,
-      crop,
-      crop,
-      0,
-      0,
-      edge,
-      edge,
-    );
-    const avatar = canvas.toDataURL("image/jpeg", 0.78);
-    if (!isStaffProfileAvatar(avatar))
-      throw new Error("Das Profilbild konnte nicht klein genug gespeichert werden.");
-    return avatar;
+    const edges = [...new Set([Math.min(512, crop), 384, 256, 192, 128])]
+      .filter((edge) => edge <= crop)
+      .sort((a, b) => b - a);
+    for (const edge of edges) {
+      canvas.width = edge;
+      canvas.height = edge;
+      context.imageSmoothingEnabled = true;
+      context.imageSmoothingQuality = "high";
+      context.fillStyle = "#18212b";
+      context.fillRect(0, 0, edge, edge);
+      context.drawImage(
+        bitmap,
+        (bitmap.width - crop) / 2,
+        (bitmap.height - crop) / 2,
+        crop,
+        crop,
+        0,
+        0,
+        edge,
+        edge,
+      );
+      for (const quality of [0.92, 0.86, 0.8]) {
+        const avatar = canvas.toDataURL("image/jpeg", quality);
+        if (isStaffProfileAvatar(avatar)) return avatar;
+      }
+    }
+    throw new Error("Das Profilbild konnte nicht klein genug gespeichert werden.");
   } finally {
     bitmap.close();
   }
@@ -388,7 +395,7 @@ export function Settings({
             />
           </label>
           <p className="mt-1 text-xs text-muted">
-            PNG, JPEG oder WebP bis 5 MB. Das Bild wird quadratisch zugeschnitten und als kleines JPEG gespeichert.
+            PNG, JPEG oder WebP bis 5 MB. Das Bild wird quadratisch zugeschnitten und mit bis zu 512 px hochauflösend gespeichert (max. 40 KB).
           </p>
           {avatarData ? (
             <button

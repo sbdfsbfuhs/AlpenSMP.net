@@ -7,6 +7,7 @@ import {
   staffAvatarFailureFallback,
   staffMinecraftNameFromConsent,
   staffSkinAvatarUrl,
+  staffSkinDetailAvatarUrl,
   STAFF_ACTIVITY_CONSENT_VERSION,
   STAFF_WORLD_TIME_CONSENT_VERSION,
 } from "./staff-consent.ts";
@@ -98,6 +99,11 @@ describe("staff activity consent", () => {
       "https://mc-heads.net/avatar/Test_Player/64",
     );
     assert.equal(staffSkinAvatarUrl(undefined), "");
+    assert.equal(
+      staffSkinDetailAvatarUrl(staffMinecraftNameFromConsent(consent)),
+      "https://mc-heads.net/head/Test_Player/512",
+    );
+    assert.equal(staffSkinDetailAvatarUrl(undefined), "");
     assert.equal(hasCurrentStaffActivityConsent(consent), true);
     assert.equal(hasCurrentStaffActivityConsent({ ...consent, version: "old-version" }), false);
     assert.equal(hasCurrentStaffActivityConsent({ ...consent, acceptedAt: NaN }), false);
