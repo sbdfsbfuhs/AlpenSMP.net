@@ -814,7 +814,10 @@ export async function sendStaffInactivityReminder(input: {
   }
   const presence = await readRecord(`presence/${encodeURIComponent(username)}`);
   const lastSeen = isRecord(presence) ? presence.lastSeen : undefined;
-  const thresholdDays = staffInactivityThreshold(directory.lateDays);
+  const thresholdDays = staffInactivityThreshold(
+    directory.lateDays,
+    targetAccount.lateDaysVersion,
+  );
   const now = Date.now();
   const absenceQuery = actorRole === "buildmanager"
     ? { orderByChild: "by", equalTo: username }

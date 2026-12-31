@@ -31,18 +31,33 @@ test("staff inactivity rejects an invalid threshold", () => {
   assert.throws(() => isStaffInactive(1, 31, 2), /zwischen 1 und 30 Tagen/);
 });
 
-test("staff inactivity threshold keeps the roster default and clamps configured values", () => {
-  assert.equal(staffInactivityThreshold(undefined), 3);
+test("staff inactivity threshold defaults to two days and migrates the previous default", () => {
+  assert.equal(staffInactivityThreshold(undefined), 2);
+  assert.equal(staffInactivityThreshold(3), 2);
+  assert.equal(staffInactivityThreshold(3, 2), 3);
   assert.equal(staffInactivityThreshold(2.6), 3);
   assert.equal(staffInactivityThreshold(0), 1);
   assert.equal(staffInactivityThreshold(31), 30);
 });
 
-test("staff inactivity in hours defaults to three days and clamps configured values", () => {
-  assert.equal(staffInactivityHours(undefined), 72);
+test("staff inactivity in hours defaults to two days and migrates the previous default", () => {
+  assert.equal(staffInactivityHours(undefined), 48);
+  assert.equal(staffInactivityHours(72), 48);
+  assert.equal(staffInactivityHours(72, 2), 72);
   assert.equal(staffInactivityHours(2.6), 3);
   assert.equal(staffInactivityHours(0), 1);
   assert.equal(staffInactivityHours(721), 720);
+});
+
+test("legacy inactivity defaults reach the two-day cutoff exactly", () => {
+  const now = Date.UTC(2026, 11, 3);
+  const websiteThreshold = staffInactivityThreshold(3);
+  const minecraftThreshold = staffInactivityHours(72);
+
+  assert.equal(isStaffInactive(now - 2 * DAY_MS + 1, websiteThreshold, now), false);
+  assert.equal(isStaffInactive(now - 2 * DAY_MS, websiteThreshold, now), true);
+  assert.equal(isStaffInactiveForHours(now - 48 * HOUR_MS + 1, minecraftThreshold, now), false);
+  assert.equal(isStaffInactiveForHours(now - 48 * HOUR_MS, minecraftThreshold, now), true);
 });
 
 test("red inactivity requires both website days and Minecraft hours to be exceeded", () => {

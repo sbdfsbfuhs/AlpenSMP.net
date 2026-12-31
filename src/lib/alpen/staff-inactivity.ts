@@ -1,22 +1,25 @@
 const DAY_MS = 86_400_000;
 const HOUR_MS = 3_600_000;
-const DEFAULT_INACTIVITY_HOURS = 72;
+const DEFAULT_INACTIVITY_HOURS = 48;
 const MAX_INACTIVITY_HOURS = 720;
+const CURRENT_INACTIVITY_THRESHOLD_VERSION = 2;
 
 export type StaffAbsencePeriod = {
   from?: unknown;
   until?: unknown;
 };
 
-export function staffInactivityThreshold(value: unknown) {
+export function staffInactivityThreshold(value: unknown, version?: unknown) {
   const days = Number(value);
-  if (!Number.isFinite(days)) return 3;
+  if (!Number.isFinite(days)) return 2;
+  if (version !== CURRENT_INACTIVITY_THRESHOLD_VERSION && days === 3) return 2;
   return Math.min(30, Math.max(1, Math.round(days)));
 }
 
-export function staffInactivityHours(value: unknown) {
+export function staffInactivityHours(value: unknown, version?: unknown) {
   const hours = Number(value);
   if (!Number.isFinite(hours)) return DEFAULT_INACTIVITY_HOURS;
+  if (version !== CURRENT_INACTIVITY_THRESHOLD_VERSION && hours === 72) return DEFAULT_INACTIVITY_HOURS;
   return Math.min(MAX_INACTIVITY_HOURS, Math.max(1, Math.round(hours)));
 }
 

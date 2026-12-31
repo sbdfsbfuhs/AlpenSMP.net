@@ -54,7 +54,7 @@ Einladungen zur erstmaligen Einrichtung verwenden eine separate Willkommensmail 
 
 ## Inaktivitätserinnerungen
 
-Ein Owner kann auf der eigenen Teamkarte jederzeit den eigenen Aktivitätsstatus per E-Mail anfordern. Für andere Teammitglieder bleibt die manuelle Erinnerung auf überfällige, nicht abwesende Konten beschränkt. Der Server prüft vor dem Versand die Owner-Berechtigung, die Verknüpfung des Kontos und die aktuelle Aktivität. Pausierte Konten erhalten keine Erinnerung. Die Mail geht an die persönliche E-Mail-Adresse des Staff-Kontos und wird serverseitig gegen zu häufige Anfragen begrenzt.
+Ein Owner kann auf der eigenen Teamkarte jederzeit den eigenen Aktivitätsstatus per E-Mail anfordern. Für andere Teammitglieder bleibt die manuelle Erinnerung auf überfällige, nicht abwesende Konten beschränkt. Der Standard dafür sind zwei Tage ohne Website-Aktivität; Owner können die Schwelle pro Konto ändern. Der Server prüft vor dem Versand die Owner-Berechtigung, die Verknüpfung des Kontos und die aktuelle Aktivität. Pausierte Konten erhalten keine Erinnerung. Die Mail geht an die persönliche E-Mail-Adresse des Staff-Kontos und wird serverseitig gegen zu häufige Anfragen begrenzt.
 
 Die Nachricht nennt die erfasste Inaktivitätsdauer und weist darauf hin, dass Staff-Center-Aktivität nicht beweist, ob Aufgaben erledigt wurden. Es wird keine automatische Erinnerung versendet.
 
