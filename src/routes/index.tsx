@@ -479,6 +479,14 @@ function Home() {
   const sky = useSky();
   const [isPaused, setIsPaused] = useState(false);
   const [activeMemory, setActiveMemory] = useState<YearMemory | null>(null);
+  const rankingsRef = useRef<HTMLDetailsElement>(null);
+
+  useEffect(() => {
+    if (window.location.hash === "#player-rankings" && rankingsRef.current) {
+      rankingsRef.current.open = true;
+    }
+  }, []);
+
   return (
     <Shell>
       <section className="hero-sky home-hero home-year-recap relative overflow-hidden border-b border-line" data-sky={sky || undefined}>
@@ -611,7 +619,11 @@ function Home() {
           <div className="space-y-4">
             <StatStrip />
             <PlayerChart />
-            <details className="home-rankings-disclosure">
+            <details
+              ref={rankingsRef}
+              id="player-rankings"
+              className="home-rankings-disclosure scroll-mt-24"
+            >
               <summary>
                 <span>
                   <strong>Spieler-Ranglisten</strong>

@@ -26,6 +26,12 @@ const SEARCH_ENTRIES: SearchEntry[] = [
     description: `Java ${SITE.ip} · Bedrock ${SITE.play} · Port ${SITE.bedrockPort}`,
     href: "/server",
   },
+  {
+    title: "Spieler-Ranglisten",
+    type: "Rangliste",
+    description: "Rangliste und Ranglisten der Spieler nach Spielzeit, Spieler-Kills, Toden und Mob-Kills.",
+    href: "/#player-rankings",
+  },
   ...FAQ.map((item, index) => ({
     title: item.q,
     type: "FAQ",
@@ -209,7 +215,17 @@ export function SiteSearch() {
         <ul className="site-search-results">
           {results.map((result) => (
             <li key={`${result.type}-${result.href}-${result.title}`}>
-              <a href={result.href} onClick={close} className="site-search-result">
+              <a
+                href={result.href}
+                onClick={() => {
+                  close();
+                  if (result.href === "/#player-rankings" && window.location.pathname === "/") {
+                    const rankings = document.getElementById("player-rankings");
+                    if (rankings instanceof HTMLDetailsElement) rankings.open = true;
+                  }
+                }}
+                className="site-search-result"
+              >
                 <span className="site-search-result-copy">
                   <span className="site-search-result-title">{result.title}</span>
                   <span className="site-search-result-description">{result.description}</span>
