@@ -21,53 +21,149 @@ const roleSummaries: Record<Role, string> = {
 };
 
 function describeTab(id: string, role: Role) {
+  const owner = role === "owner";
   switch (id) {
     case "roster":
-      return "Hier findest du Teammitglieder, Abwesenheiten und Aktivität. Klicke ein Profilbild an, um es groß zu sehen.";
+      return {
+        description: owner
+          ? "Öffne ein Profil, um Rolle, Abwesenheiten und freigegebene Aktivitätsangaben zu prüfen. Als Owner findest du hier zusätzlich die Teamverwaltung."
+          : "Öffne ein Profilbild, um Teamdetails, Abwesenheiten und freigegebene Aktivitätsangaben zu sehen.",
+        purpose: "Du erkennst, wer gerade verfügbar ist und an wen du eine Aufgabe oder Übergabe richten kannst.",
+      };
     case "absence":
-      return "Melde hier eine Abwesenheit, wähle Start und Ende, ergänze bei Bedarf einen kurzen Hinweis und speichere. Im Kalender kannst du einen Tag anklicken, um die Details zu sehen.";
+      return {
+        description: can(role, "absenceAll")
+          ? "Wähle die Person, Von- und Bis-Datum und ergänze optional einen kurzen Hinweis. Du kannst Abwesenheiten für dich oder das Team eintragen."
+          : "Trage deine eigenen Von- und Bis-Daten ein. Ein kurzer Hinweis wie „Ferien“ oder „Schule“ ist optional.",
+        purpose: "Das Team kann Vertretungen und Aufgaben planen, ohne private Details zu brauchen.",
+      };
     case "tasks":
-      return "Nimm eine passende Aufgabe an, halte den Status aktuell und trage beim Abschließen das Ergebnis ein. Mit Berechtigung kannst du oben eine Aufgabe mit Titel, Details, Zuweisung und optionaler Frist erstellen.";
+      return {
+        description: "Öffne eine Aufgabe, um sie anzunehmen und den Status aktuell zu halten. Beim Erstellen helfen Titel, konkrete Details, zuständige Person und eine optionale Frist; beim Abschließen hältst du Ergebnis und offene Rückfragen fest.",
+        purpose: "So bleiben Zuständigkeit, Fortschritt und Übergabe für das Team nachvollziehbar.",
+      };
     case "moderation":
       return can(role, "moderation")
-        ? "Suche den Spielernamen, wähle den richtigen Treffer und trage den konkreten Grund ein. Bei einem befristeten Bann kommt die Dauer dazu; prüfe den Eintrag vor dem Speichern."
-        : "Suche nach Spielernamen, Grund oder Teammitglied, um Moderationsfälle und interne Notizen einzusehen.";
+        ? {
+            description: "Suche den Spielernamen und wähle den richtigen Treffer. Halte im Grund fest, was vorgefallen ist; bei einem befristeten Bann kommt die Dauer dazu.",
+            purpose: "Ein konkreter Eintrag hilft dem Team, Entscheidungen einheitlich zu treffen und später nachzuvollziehen.",
+          }
+        : {
+            description: "Suche nach Spielernamen oder Grund und lies den dokumentierten Fall. Deine Rolle erlaubt hier das Nachschlagen, nicht das Anlegen von Banns oder Verwarnungen.",
+            purpose: "Du kannst frühere Entscheidungen prüfen, bevor du eine Anfrage weitergibst.",
+          };
     case "help":
       return can(role, "helpAct")
-        ? "Öffne ein Ticket und lies zuerst den bisherigen Verlauf. Schreibe die Antwort in „Antwort an den Spieler“; interne Hinweise gehören in „Neue interne Notiz“."
-        : "Öffne ein Ticket, um Verlauf und Status zu prüfen. Antworten und Statusänderungen sind je nach Rolle freigegeben.";
+        ? {
+            description: "Öffne eine Anfrage und lies den Verlauf. Schreibe die Antwort an den Spieler in das Antwortfeld; interne Absprachen gehören in die interne Notiz. Aktualisiere danach den Bearbeitungsstatus.",
+            purpose: "Spieler erhalten eine klare Antwort, während interne Informationen nur für das Team sichtbar bleiben.",
+          }
+        : {
+            description: "Öffne eine Anfrage, um Betreff, Nachrichtenverlauf und Status zu prüfen. Antworten und Änderungen sind nur mit der passenden Berechtigung verfügbar.",
+            purpose: "Du erkennst, worauf das Team bereits geantwortet hat und was noch offen ist.",
+          };
     case "community":
-      return "Öffne eine Einreichung, prüfe Text, Bild und Freigaben und bearbeite danach ihren Prüfstatus.";
+      return {
+        description: "Öffne eine Einreichung und prüfe Text, Bild, Veröffentlichungsfreigabe und bestätigte Bildrechte, bevor du den Prüfstatus änderst.",
+        purpose: "Nur geprüfte und freigegebene Beiträge werden auf der Community-Seite veröffentlicht.",
+      };
     case "ban":
-      return "Nutze die Suche, um einen Bann-Grund oder ein Vorgehen nachzuschlagen. Prüfe die Hinweise, bevor du einen Fall bearbeitest.";
+      return can(role, "banGuideEdit")
+        ? {
+            description: "Suche nach dem Vergehen oder pflege einen Leitfaden-Eintrag mit Vergehen, Dauer und passendem Befehl.",
+            purpose: "Einheitliche Vorgaben helfen dem Team, vergleichbare Fälle gleich zu behandeln.",
+          }
+        : {
+            description: "Suche nach einem Vergehen und lies die vorgesehene Dauer und den passenden Befehl nach.",
+            purpose: "Du kannst die geltende Vorgehensweise prüfen, bevor du einen Fall weitergibst.",
+          };
     case "archive":
-      return "Suche abgeschlossene Fälle nach Spieler, Grund oder Teammitglied und öffne einen Eintrag für den dokumentierten Verlauf.";
+      return {
+        description: "Suche nach Spieler, Ticketnummer, Grund oder Inhalt. Öffne einen Treffer, um den gespeicherten Verlauf zu lesen.",
+        purpose: "Abgeschlossene Fälle bleiben als Referenz verfügbar, ohne die offenen Listen zu füllen.",
+      };
     case "commands":
-      return "Suche nach Befehl, Kategorie oder Beschreibung. Wenn du Befehle bearbeiten darfst, trägst du Name, optionale Kategorie und eine kurze Beschreibung ein.";
+      return can(role, "commandsEdit")
+        ? {
+            description: "Suche nach Befehl, Kategorie oder Beschreibung. Beim Bearbeiten beginnt der Name mit `/`; ergänze eine optionale Kategorie und erkläre kurz, was der Befehl tut.",
+            purpose: "Spieler- und Team-Befehle bleiben auffindbar und werden mit verständlicher Beschreibung genutzt.",
+          }
+        : {
+            description: "Suche nach Befehl, Kategorie oder Beschreibung. Öffne einen Treffer, um Syntax und Einsatz nachzuschlagen.",
+            purpose: "Du findest die richtige Eingabe, ohne Befehle aus dem Gedächtnis erraten zu müssen.",
+          };
     case "rules":
-      return "Lies die aktuellen Serverregeln. Wenn Bearbeitungsfelder sichtbar sind, ändere nur den betroffenen Abschnitt und speichere deine Änderung.";
+      return can(role, "rulesEdit")
+        ? {
+            description: "Bearbeite den Titel oder Text des betroffenen Regelabschnitts und prüfe die Formulierung vor dem Speichern.",
+            purpose: "Änderungen an Regeln werden an einer Stelle gepflegt und können anschließend von Spielern nachgelesen werden.",
+          }
+        : {
+            description: "Lies hier die aktuellen Serverregeln. Du kannst sie in deiner Rolle nachschlagen, aber nicht bearbeiten.",
+            purpose: "So kannst du Fragen zur geltenden Regel beantworten und auf denselben Text verweisen.",
+          };
     case "guide":
-      return "Nutze den Spieler-Guide zum Nachschlagen. Bei Bearbeitungsrechten kannst du freigegebene Inhalte anpassen und speichern.";
+      return {
+        description: "Beim Erstellen eines Themas trägst du Titel, Kategorie, Kurzbeschreibung und je einen Schritt pro Zeile ein. Eine Bild-URL ist optional.",
+        purpose: "Der Guide macht wiederkehrende Abläufe für Spieler verständlich, ohne dass du sie jedes Mal neu erklären musst.",
+      };
     case "news":
-      return "Wähle eine Ankündigung zum Prüfen oder Bearbeiten. Trage neue Texte in die beschrifteten Felder ein und veröffentliche erst, wenn Inhalt und Vorschau stimmen.";
+      return {
+        description: "Trage einen kurzen Titel und den Nachrichtentext ein; Zeilenumbrüche und **fetter Text** sind möglich. Einen Link kannst du ergänzen. Prüfe die Vorschau vor dem Veröffentlichen.",
+        purpose: "Ankündigungen informieren Spieler über Änderungen, Termine und wichtige Neuigkeiten.",
+      };
     case "status":
-      return "Prüfe die aktuelle Meldung und aktualisiere Status und Hinweis, wenn sich der Serverzustand ändert.";
+      return {
+        description: "Wähle den passenden Zustand wie Online, Wartung oder Down, schreibe eine Meldung mit höchstens 120 Zeichen und setze bei Bedarf ein Ablaufdatum.",
+        purpose: "Besucher sehen schnell, ob der Server erreichbar ist und wann ein Hinweis nicht mehr gelten soll.",
+      };
     case "stream":
-      return "Trage deine Streaming-Plattform und den passenden Kanal ein. Prüfe anschließend, ob Profil und Live-Status richtig angezeigt werden.";
+      return {
+        description: role === "streamer"
+          ? "Pflege deinen Anzeigenamen, wähle deine Live-Plattformen und hinterlege für jede den Kanal-Link. Ergänze Streamtitel und Startzeit."
+          : "Prüfe Anzeigename, ausgewählte Plattformen, Kanal-Links und Streamtitel. Wähle „Jetzt live“ oder trage einen geplanten Start ein.",
+        purpose: "Spieler können den richtigen Kanal öffnen und sehen, woran gerade gearbeitet wird.",
+      };
     case "season":
-      return "Öffne eine Season oder ein Event, prüfe Zeitraum und Hinweise und speichere Änderungen in den beschrifteten Feldern.";
+      return {
+        description: "Wähle eine Saisonkarte oder „Automatisch nach Datum“. Sieh dir die Vorschau an und aktiviere erst dann die gewünschte Darstellung.",
+        purpose: "Die Website zeigt die passende Saison- oder Eventgestaltung, ohne dass du Inhalte manuell umstellen musst.",
+      };
     case "channels":
-      return "Prüfe Kanalname und Ziel-Link. Bearbeite nur freigegebene Kanäle und speichere die Änderung anschließend.";
+      return {
+        description: "Wähle die Plattform, trage den Namen ein, der auf der Seite erscheinen soll, und füge den vollständigen Kanal-Link ein.",
+        purpose: "Spieler finden die richtigen Community-Kanäle direkt auf der Website.",
+      };
     case "settings":
-      return "Ändere Anzeigename, Akzentfarbe oder Profilbild im Profilbereich. Passwort und E-Mail änderst du weiter unten; lies dort die Bestätigungsschritte sorgfältig.";
+      return role === "streamer"
+        ? {
+            description: "Nutze diesen Bereich für Passwort, persönliche Konto-E-Mail und Gerätefreigaben. Deine Stream-Angaben pflegst du unter „Mein Stream“.",
+            purpose: "Du hältst den Zugang sicher und erreichst dein Konto auch dann, wenn du ein neues Gerät verwendest.",
+          }
+        : {
+            description: "Im Profil trägst du Anzeigename und bestätigten Minecraft-Namen ein und wählst Farbe oder Bild. Weiter unten findest du Passwort, persönliche E-Mail und Gerätefreigaben.",
+            purpose: "Team und Chat zeigen deine aktuellen Angaben; die Kontobereiche helfen dir, Zugang und Geräte sicher zu halten.",
+          };
     case "website":
-      return "Öffne den passenden Website-Abschnitt, bearbeite die beschrifteten Inhalte und prüfe die Vorschau, bevor du speicherst.";
+      return {
+        description: "Wähle den passenden Abschnitt. Beim Besucherhinweis trägst du Titel und kurze Nachricht ein; ein Button mit Ziel-Link ist optional. Wartungstext und Serverangaben bearbeitest du in ihren eigenen Feldern.",
+        purpose: "Spieler sehen verlässliche Hinweise, Serverdaten und Wartungsinformationen auf der Website.",
+      };
     case "users":
       return role === "buildmanager"
-        ? "Suche ein Builder-Konto oder lade ein neues Mitglied mit E-Mail und Teamnamen ein."
-        : "Suche ein Teamkonto. Beim Einladen brauchst du E-Mail und Teamnamen; als Owner wählst du zusätzlich die passende Rolle.";
+        ? {
+            description: "Suche nach Builder-Konten oder lade eines mit persönlicher E-Mail-Adresse und Teamnamen ein. Deine Einladungen erhalten fest die Rolle Builder.",
+            purpose: "Neue Builder bekommen einen eigenen, passenden Zugang, ohne dass du andere Rollen vergeben kannst.",
+          }
+        : {
+            description: "Suche nach Teamname, E-Mail oder Rolle. Für eine Einladung brauchst du die persönliche E-Mail-Adresse und den Teamnamen; wähle danach die passende Rolle.",
+            purpose: "Du steuerst, wer Zugriff erhält und welche Bereiche für das Teammitglied freigeschaltet sind.",
+          };
     default:
-      return "Diesen Bereich öffnen.";
+      return {
+        description: "Öffne den Bereich und nutze die beschrifteten Felder für die jeweilige Aufgabe.",
+        purpose: "Die verfügbaren Funktionen richten sich nach deiner Rolle.",
+      };
   }
 }
 
@@ -76,10 +172,11 @@ function tourStepsForTab(
   role: Role,
   onNavigate: (tabId: string) => void,
 ): StaffTourStep[] {
+  const guidance = describeTab(tab.id, role);
   const areaStep: StaffTourStep = {
     target: `staff-tour-area-${tab.id}`,
     title: tab.label,
-    description: describeTab(tab.id, role),
+    ...guidance,
     onEnter: () => onNavigate(tab.id),
   };
   if (tab.id !== "absence") return [areaStep];
@@ -89,42 +186,52 @@ function tourStepsForTab(
       ...areaStep,
       target: "staff-tour-area-absence",
       title: "Abwesenheit eintragen",
-      description: "Hier meldest du einen Zeitraum, in dem du selbst nicht verfügbar bist. Als Owner kannst du den Eintrag auch für ein anderes Teammitglied erstellen.",
+      description: can(role, "absenceAll")
+        ? "Hier meldest du einen Zeitraum für dich oder ein Teammitglied."
+        : "Hier meldest du einen Zeitraum, in dem du selbst nicht verfügbar bist.",
+      purpose: "Das Team kann Vertretungen planen und sieht, wann mit deiner Rückkehr zu rechnen ist.",
     },
     ...(role === "owner" ? [{
       target: "staff-tour-absence-person",
       title: "Teammitglied auswählen",
       description: "Wähle aus, für wen die Abwesenheit gilt. Für andere Rollen wird dieser Schritt übersprungen.",
+      purpose: "So landet der Zeitraum im Kalender der richtigen Person.",
     }] : []),
     {
       target: "staff-tour-absence-from",
       title: "Erster Abwesenheitstag",
       description: "Wähle bei „Von“ den ersten Tag, an dem die Person fehlt.",
+      purpose: "Der Kalender zählt den Starttag als Teil der Abwesenheit.",
     },
     {
       target: "staff-tour-absence-until",
       title: "Letzter Abwesenheitstag",
       description: "Wähle bei „Bis“ den letzten Tag. Er muss am selben oder nach dem ersten Tag liegen.",
+      purpose: "Alle Tage bis einschließlich dieses Datums werden für die Planung markiert.",
     },
     {
       target: "staff-tour-absence-reason",
       title: "Kurzer Hinweis",
       description: "Das Feld ist optional. Ein kurzer Grund wie „Ferien“ oder „Schule“ hilft dem Team bei der Planung.",
+      purpose: "Ein knapper Hinweis erklärt die Abwesenheit, ohne private Einzelheiten zu verlangen.",
     },
     {
       target: "staff-tour-absence-save",
       title: "Abwesenheit speichern",
       description: "Speichere den Eintrag erst, wenn Zeitraum und Person stimmen. Danach erscheint er im Kalender und in der Liste.",
+      purpose: "Erst nach dem Speichern kann das Team den Zeitraum bei Aufgaben und Vertretungen berücksichtigen.",
     },
     {
       target: "staff-tour-absence-calendar",
       title: "Kalender lesen",
       description: "Pfeile wechseln den Monat. Die Tagesfelder zeigen, wie viele Personen abwesend sind; wähle einen Tag, um Namen und Hinweise darunter zu sehen.",
+      purpose: "Du findest Überschneidungen und freie Tage, bevor du einen Termin oder eine Aufgabe planst.",
     },
     {
       target: "staff-tour-absence-list",
       title: "Einträge prüfen",
       description: "Hier stehen aktuelle und geplante Abwesenheiten zuerst. Vergangene bleiben zum Nachschauen erhalten; eigene Einträge oder als Owner auch Team-Einträge lassen sich entfernen.",
+      purpose: "Die Liste ist der schnelle Überblick; der Kalender zeigt dieselben Zeiträume im Zusammenhang.",
     },
   ];
 }
@@ -175,22 +282,42 @@ export function StaffOnboarding({
       target: "staff-tour-quick-access",
       title: "Schnellzugriff",
       description: `Bis zu ${MAX_STAFF_QUICK_TABS} angeheftete Bereiche stehen oben. Ein Klick öffnet den Bereich direkt.`,
+      purpose: "Häufig genutzte Aufgaben sind so mit weniger Klicks erreichbar.",
     },
     ...(hasMoreTabs ? [{
       target: "staff-tour-more",
       title: "Weitere Bereiche",
       description: "Hier öffnest du Bereiche, die nicht oben angeheftet sind. Im Rundgang gehen wir danach jeden freigegebenen Bereich einzeln durch.",
+      purpose: "Du findest hier alle weiteren Bereiche, die für deine Rolle freigeschaltet sind.",
     }] : []),
     ...tabs.flatMap((tab) => tourStepsForTab(tab, currentRole, onNavigate)),
+    ...(can(currentRole, "chat") || can(currentRole, "builderChat") ? [{
+      target: ["staff-chat-sidebar", "staff-tour-chat-launcher"],
+      title: can(currentRole, "builderChat") && can(currentRole, "chat")
+        ? "Team- und Builder-Chat"
+        : can(currentRole, "builderChat")
+          ? "Builder-Chat"
+          : "Teamchat",
+      description: currentRole === "owner"
+        ? "Nutze den Smiley für Emojis. Im Nachrichtenmenü blendest du Nachrichten auf diesem Gerät aus oder löschst sie nach Bestätigung für alle."
+        : can(currentRole, "builderChat") && can(currentRole, "chat")
+          ? "Nutze die Raumauswahl für Team- oder Builder-Absprachen. Mit dem Smiley fügst du Emojis ein; Nachrichten kannst du auf diesem Gerät ausblenden."
+          : can(currentRole, "builderChat")
+            ? "Schreibe Bauabsprachen im Builder-Raum. Mit dem Smiley fügst du Emojis ein; Nachrichten kannst du auf diesem Gerät ausblenden."
+            : "Schreibe kurze Teamabsprachen. Mit dem Smiley fügst du Emojis ein; Nachrichten kannst du auf diesem Gerät ausblenden.",
+      purpose: "Getrennte Räume halten allgemeine Teamabsprachen und Builder-Planung übersichtlich.",
+    }] : []),
     ...(currentRole === "owner" ? [{
       target: "staff-tour-owner-tools-content",
       title: "Owner-Werkzeuge",
       description: "Hier findest du Rollen-Vorschau, Datensicherung und den E-Mail-Vorlagentest. Im Alltag bleibt der Bereich zugeklappt.",
+      purpose: "Nutze diese Werkzeuge für Prüfung und Verwaltung; Änderungen in der Rollen-Vorschau können echte Live-Daten betreffen.",
     }] : []),
     {
       target: "staff-tour-customize",
       title: "Ansicht anpassen",
       description: `Hier sortierst du deine bis zu ${MAX_STAFF_QUICK_TABS} Schnellzugriffe. Das verändert keine Berechtigungen.`,
+      purpose: "Lege die Bereiche nach oben, die du im Alltag am häufigsten öffnest.",
     },
   ];
   function startTour() {

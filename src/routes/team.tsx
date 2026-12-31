@@ -2153,6 +2153,7 @@ function Desk({
       {showChat ? (
         <>
           <button
+            id="staff-tour-chat-launcher"
             type="button"
             className="btn-brand fixed bottom-24 right-3 z-40 xl:hidden"
             aria-expanded={chatOpen}
