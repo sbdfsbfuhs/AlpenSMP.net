@@ -107,7 +107,10 @@ import {
   type StaffSession,
 } from "@/lib/alpen/staff";
 import { staffMinecraftNameFromConsent } from "@/lib/alpen/staff-consent";
-import { shouldShowStaffDesignPreview } from "@/lib/alpen/staff-preview";
+import {
+  shouldShowStaffDesignPreview,
+  shouldShowStaffLiveDataPreview,
+} from "@/lib/alpen/staff-preview";
 
 export const Route = createFileRoute("/team")({
   head: () => ({
@@ -259,21 +262,19 @@ function clearStaffSetupReturnMarker() {
 }
 
 function StaffRoute() {
-  const [view, setView] = useState<"checking" | "login" | "preview">("checking");
+  const [view, setView] = useState<"checking" | "login" | "preview" | "live-preview">("checking");
 
   useEffect(() => {
-    setView(
-      shouldShowStaffDesignPreview(
-        window.location.hostname,
-        window.location.search,
-        import.meta.env.DEV,
-      )
-        ? "preview"
-        : "login",
-    );
+    const { hostname, search } = window.location;
+    if (shouldShowStaffLiveDataPreview(hostname, search)) {
+      setView("live-preview");
+      return;
+    }
+    setView(shouldShowStaffDesignPreview(hostname, search, import.meta.env.DEV) ? "preview" : "login");
   }, []);
 
   if (view === "preview") return <StaffDesignPreview />;
+  if (view === "live-preview") return <StaffPage readOnlyPreview />;
   if (view === "checking") {
     return (
       <Shell>
@@ -291,7 +292,7 @@ function StaffRoute() {
   return <StaffPage />;
 }
 
-function StaffPage() {
+function StaffPage({ readOnlyPreview = false }: { readOnlyPreview?: boolean }) {
   const [user, setUser] = useState<StaffSession | null>(null);
   const [ready, setReady] = useState(false);
   const [firstPasswordSetupRequested, setFirstPasswordSetupRequested] = useState(false);
@@ -454,11 +455,15 @@ function StaffPage() {
     const name = user?.username;
     writeSession(null);
     setUser(null);
-    if (name) {
+    if (name && !readOnlyPreview) {
       void fbRemove(`presence/${name}`).catch((error: unknown) => {
         console.error("[Staff Center] PRESENCE-STAFF-001: Präsenz konnte beim Abmelden nicht entfernt werden.", error);
       });
     }
+  }
+
+  if (readOnlyPreview && ready && user && !user.mustChangePw) {
+    return <StaffDesignPreview user={user} onLogout={logout} />;
   }
 
   return (
@@ -501,6 +506,7 @@ function StaffPage() {
                 key={setupLoginEmail || "team-login"}
                 initialName={setupLoginEmail}
                 note={note}
+                readOnlyPreview={readOnlyPreview}
                 onIn={(next) => {
                   setBootstrapError("");
                   setUser(next);
@@ -640,10 +646,12 @@ function Login({
   initialName,
   onIn,
   note,
+  readOnlyPreview,
 }: {
   initialName?: string;
   onIn: (user: StaffSession) => void;
   note: (text: string) => void;
+  readOnlyPreview?: boolean;
 }) {
   const [name, setName] = useState(initialName || "");
   const [password, setPassword] = useState("");
@@ -830,7 +838,14 @@ function Login({
       setDeviceCode("");
       setDeviceApprovalHelp(false);
       writeSession(session);
-      void fbSet(`presence/${session.username}`, { username: session.username, role: session.role, online: true, lastSeen: Date.now() }).catch(() => undefined);
+      if (!readOnlyPreview) {
+        void fbSet(`presence/${session.username}`, {
+          username: session.username,
+          role: session.role,
+          online: true,
+          lastSeen: Date.now(),
+        }).catch(() => undefined);
+      }
       onIn(session);
       if (session.loginWarning) note(session.loginWarning);
     } catch (err) {

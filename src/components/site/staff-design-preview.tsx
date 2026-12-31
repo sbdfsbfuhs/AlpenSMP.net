@@ -26,6 +26,8 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { Shell } from "@/components/site/shell";
+import { fbGet, type StaffSession } from "@/lib/alpen/staff";
+import { securityJson } from "@/lib/alpen/security";
 
 type DemoArea =
   | "overview"
@@ -918,7 +920,479 @@ function DemoMetric({
   );
 }
 
-export function StaffDesignPreview() {
+export function StaffDesignPreview({
+  user,
+  onLogout,
+}: {
+  user?: StaffSession;
+  onLogout?: () => void;
+} = {}) {
+  if (user && onLogout) return <StaffLiveDataPreview user={user} onLogout={onLogout} />;
+  return <StaffDesignDemoPreview />;
+}
+
+const LIVE_PREVIEW_SOURCES: Record<DemoArea, string[]> = {
+  overview: ["staffDirectory", "presence", "tasks", "absences", "bans", "warns", "helpRequests"],
+  team: ["staffDirectory", "presence"],
+  absence: ["absences"],
+  tasks: ["tasks", "staffDirectory"],
+  chat: ["chats/team"],
+  moderation: ["bans", "warns"],
+  support: ["helpRequests"],
+  community: ["community_reviews", "community_images"],
+  ban: ["banGuide"],
+  archive: ["bans", "warns", "helpRequests"],
+  commands: ["playerCommands/catalog", "playerCommands/java", "playerCommands/bedrock", "commands"],
+  rules: ["rulesPublic", "rulesStaff"],
+  guide: ["guideTopics"],
+  news: ["changelog"],
+  status: ["site_status/active"],
+  stream: ["live_streams"],
+  season: ["season"],
+  channels: ["site_settings"],
+  website: ["site_settings", "site_copy"],
+  accounts: ["staffDirectory", "presence"],
+  server: ["site_status/active", "site_settings"],
+  settings: ["staffDirectory"],
+};
+
+const LIVE_SOURCE_LABELS: Record<string, string> = {
+  staffDirectory: "Teamprofile",
+  presence: "Teamstatus",
+  tasks: "Aufgaben",
+  absences: "Abwesenheiten",
+  bans: "Banns",
+  warns: "Verwarnungen",
+  helpRequests: "Support-Anfragen",
+  "chats/team": "Teamchat",
+  community_reviews: "Community-Beiträge",
+  community_images: "Community-Bilder",
+  banGuide: "Ban-Leitfaden",
+  "playerCommands/catalog": "Befehle",
+  "playerCommands/java": "Java-Befehle",
+  "playerCommands/bedrock": "Bedrock-Befehle",
+  commands: "Team-Befehle",
+  rulesPublic: "Serverregeln",
+  rulesStaff: "Teamregeln",
+  guideTopics: "Guide-Themen",
+  changelog: "News",
+  "site_status/active": "Serverstatus",
+  live_streams: "Streams",
+  season: "Season & Events",
+  site_settings: "Website-Einstellungen",
+  site_copy: "Website-Texte",
+};
+
+type LivePreviewRecord = {
+  id: string;
+  title: string;
+  meta: string;
+  status: string;
+  detail: string;
+  source: string;
+};
+
+function StaffLiveDataPreview({ user, onLogout }: { user: StaffSession; onLogout: () => void }) {
+  const [activeArea, setActiveArea] = useState<DemoArea>("overview");
+  const [data, setData] = useState<Record<string, unknown>>({});
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [loading, setLoading] = useState(false);
+  const [updatedAt, setUpdatedAt] = useState<number | null>(null);
+  const [refresh, setRefresh] = useState(0);
+
+  useEffect(() => {
+    if (user.role !== "owner") return;
+    let active = true;
+    setLoading(true);
+    const resources = [...new Set(LIVE_PREVIEW_SOURCES[activeArea])];
+    void Promise.all(
+      resources.map(async (resource) => {
+        try {
+          const value =
+            resource === "chats/team"
+              ? ((await securityJson<{ messages?: unknown[] }>("/api/chat/team")).messages ?? [])
+              : await fbGet<unknown>(resource);
+          return { resource, value, error: "" };
+        } catch (error) {
+          return {
+            resource,
+            value: null,
+            error: error instanceof Error ? error.message : "Unbekannter Fehler",
+          };
+        }
+      }),
+    ).then((results) => {
+      if (!active) return;
+      const nextData: Record<string, unknown> = {};
+      const nextErrors: Record<string, string> = {};
+      for (const result of results) {
+        if (result.error) nextErrors[result.resource] = result.error;
+        else nextData[result.resource] = result.value;
+      }
+      setData(nextData);
+      setErrors(nextErrors);
+      setUpdatedAt(Date.now());
+      setLoading(false);
+    });
+    return () => {
+      active = false;
+    };
+  }, [activeArea, refresh, user.role]);
+
+  const info = AREA_INFO[activeArea];
+  const entries = livePreviewRecords(activeArea, data, user);
+  const openTasks = liveRecordCount(data.tasks, (item) => !item.done && item.status !== "erledigt");
+  const openCases =
+    liveRecordCount(data.bans, (item) => !item.archived) +
+    liveRecordCount(data.warns, (item) => !item.archived);
+  const openTickets = liveRecordCount(
+    data.helpRequests,
+    (item) => item.status !== "geschlossen" && item.status !== "erledigt",
+  );
+  const teamCount = liveRecordCount(data.staffDirectory);
+  const failedSources = Object.keys(errors);
+
+  if (user.role !== "owner") {
+    return (
+      <Shell>
+        <div className="staff-demo-shell shell-staff">
+          <section className="staff-demo-card">
+            <h1>Live-Datenvorschau nicht verfügbar</h1>
+            <p>Diese Nur-Lesen-Vorschau ist auf Owner-Konten beschränkt.</p>
+            <button className="staff-demo-button" type="button" onClick={onLogout}>
+              Abmelden
+            </button>
+          </section>
+        </div>
+      </Shell>
+    );
+  }
+
+  return (
+    <Shell>
+      <div className="staff-center staff-demo">
+        <div className="staff-demo-shell shell-staff">
+          <header className="staff-demo-topbar">
+            <div>
+              <p className="staff-demo-overline">AlpenSMP · Team-Center</p>
+              <h1>{info.title}</h1>
+            </div>
+            <div className="staff-demo-top-actions">
+              <span className="staff-demo-account">
+                <span className="staff-demo-avatar">
+                  {initialsFor(user.displayName || user.username)}
+                </span>
+                <span>
+                  <strong>{user.displayName || user.username}</strong>
+                  <small>Owner · Live-Daten</small>
+                </span>
+              </span>
+              <a className="staff-demo-button" href="/team?login=1">
+                Normale Ansicht
+              </a>
+              <button className="staff-demo-button" type="button" onClick={onLogout}>
+                Abmelden
+              </button>
+            </div>
+          </header>
+
+          <div className="staff-demo-notice" role="note">
+            <span className="staff-demo-notice-dot" aria-hidden="true" />
+            <p>
+              <strong>Nur-Lesen-Vorschau</strong> · Echte Backend-Daten. Aktionen und Änderungen
+              sind deaktiviert.
+            </p>
+            <button
+              className="staff-demo-text-button"
+              type="button"
+              disabled={loading}
+              onClick={() => setRefresh((value) => value + 1)}
+            >
+              {loading ? "Lädt …" : "Aktualisieren"}
+            </button>
+          </div>
+
+          <div className="staff-demo-layout">
+            <nav className="staff-demo-nav" aria-label="Team-Center Bereiche">
+              {NAV_GROUPS.map((group) => (
+                <section className="staff-demo-nav-group" key={group.label}>
+                  <h2>{group.label}</h2>
+                  <div className="staff-demo-nav-items">
+                    {group.items.map(({ id, label, icon: Icon }) => {
+                      const selected = id === activeArea;
+                      return (
+                        <button
+                          key={id}
+                          type="button"
+                          className={`staff-demo-nav-item${selected ? " is-active" : ""}`}
+                          aria-current={selected ? "page" : undefined}
+                          onClick={() => setActiveArea(id)}
+                        >
+                          <Icon size={17} strokeWidth={1.7} aria-hidden="true" />
+                          <span>{label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </section>
+              ))}
+            </nav>
+
+            <section className="staff-demo-content" aria-label={info.title}>
+              <header className="staff-demo-page-heading">
+                <div>
+                  <p>
+                    {updatedAt
+                      ? `Zuletzt geladen ${new Date(updatedAt).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })}`
+                      : "Wird geladen"}
+                  </p>
+                  <span>{info.description}</span>
+                </div>
+                <DemoPill kind="online">Live · Nur lesen</DemoPill>
+              </header>
+
+              {activeArea === "overview" ? (
+                <div className="staff-demo-metrics">
+                  <DemoMetric
+                    icon={Users}
+                    label="Teamprofile"
+                    value={loading && !teamCount ? "…" : teamCount}
+                    detail="Aus dem Staff-Verzeichnis"
+                  />
+                  <DemoMetric
+                    icon={ListChecks}
+                    label="Offene Aufgaben"
+                    value={loading && !data.tasks ? "…" : openTasks}
+                    detail="Direkt aus dem Aufgaben-Backend"
+                  />
+                  <DemoMetric
+                    icon={ShieldAlert}
+                    label="Offene Moderation"
+                    value={loading && !data.bans ? "…" : openCases}
+                    detail="Banns und Verwarnungen"
+                  />
+                  <DemoMetric
+                    icon={MessageSquare}
+                    label="Support-Anfragen"
+                    value={loading && !data.helpRequests ? "…" : openTickets}
+                    detail="Direkt aus dem Support-Backend"
+                  />
+                </div>
+              ) : null}
+
+              {failedSources.length ? (
+                <div className="staff-demo-live-errors" role="alert">
+                  <strong>Nicht alle Backend-Daten konnten geladen werden</strong>
+                  <ul>
+                    {failedSources.map((source) => (
+                      <li key={source}>
+                        {LIVE_SOURCE_LABELS[source] ?? source}: {errors[source]}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ) : null}
+
+              <div className="staff-demo-stack">
+                <DemoCard
+                  title={
+                    activeArea === "overview"
+                      ? "Aktuelle Einträge"
+                      : (LIVE_SOURCE_LABELS[LIVE_PREVIEW_SOURCES[activeArea][0]] ?? info.title)
+                  }
+                  detail={`${entries.length} echte Einträge${loading ? " · wird aktualisiert" : ""}`}
+                >
+                  {entries.length ? (
+                    <ul className="staff-demo-feature-list">
+                      {entries.map((entry) => (
+                        <li className="staff-demo-live-row" key={entry.id}>
+                          <span className="staff-demo-live-row-heading">
+                            <strong>{entry.title}</strong>
+                            <DemoPill kind={featureStatusKind(entry.status)}>
+                              {entry.status}
+                            </DemoPill>
+                          </span>
+                          <small>
+                            {entry.meta || LIVE_SOURCE_LABELS[entry.source] || entry.source}
+                          </small>
+                          {entry.detail ? <p>{entry.detail}</p> : null}
+                        </li>
+                      ))}
+                    </ul>
+                  ) : loading ? (
+                    <p className="staff-demo-feature-empty">Backend-Daten werden geladen</p>
+                  ) : failedSources.length ? (
+                    <p className="staff-demo-feature-empty">
+                      Für diesen Bereich liegen keine lesbaren Daten vor. Prüfe die Fehlermeldung
+                      oben.
+                    </p>
+                  ) : (
+                    <p className="staff-demo-feature-empty">
+                      Im Backend sind für diesen Bereich aktuell keine Einträge vorhanden.
+                    </p>
+                  )}
+                </DemoCard>
+                <p className="staff-demo-live-footnote">
+                  {updatedAt
+                    ? `Datenabruf: ${new Date(updatedAt).toLocaleString("de-DE")}`
+                    : "Noch kein Datenabruf"}
+                  {" · "}
+                  Diese Ansicht liest Daten nur aus und schreibt nichts zurück.
+                </p>
+              </div>
+            </section>
+          </div>
+        </div>
+      </div>
+    </Shell>
+  );
+}
+
+function liveRecordCount(
+  value: unknown,
+  include: (record: Record<string, unknown>) => boolean = () => true,
+) {
+  return previewObjectEntries(value).filter(([, record]) => include(record)).length;
+}
+
+function livePreviewRecords(
+  area: DemoArea,
+  data: Record<string, unknown>,
+  user: StaffSession,
+): LivePreviewRecord[] {
+  const sources = LIVE_PREVIEW_SOURCES[area];
+  const rows: LivePreviewRecord[] = [];
+  for (const source of sources) {
+    if (source === "staffDirectory" || source === "presence") continue;
+    const sourceData = data[source];
+    for (const [key, record] of previewObjectEntries(sourceData)) {
+      if (area === "archive" && !record.archived && !record.archivedAt) continue;
+      if (area === "moderation" && (record.archived || record.archivedAt)) continue;
+      const title =
+        previewText(record, ["title", "topic", "offense", "name", "command", "label", "by"]) || key;
+      const detail = previewText(record, [
+        "reason",
+        "msg",
+        "body",
+        "description",
+        "desc",
+        "message",
+        "text",
+        "steps",
+      ]);
+      const status =
+        record.archived || record.archivedAt
+          ? "Archiviert"
+          : previewText(record, ["status", "state", "type"]) || "Eintrag";
+      const meta = [
+        previewText(record, ["category", "by", "assignee", "doneBy"]),
+        previewTimestamp(record.ts ?? record.updatedAt ?? record.createdAt),
+      ]
+        .filter(Boolean)
+        .join(" · ");
+      rows.push({ id: `${source}:${key}`, title, meta, status, detail, source });
+    }
+  }
+
+  if (area === "team" || area === "accounts" || area === "overview") {
+    const profiles = data.staffDirectory;
+    const presence = data.presence;
+    for (const [username, profile] of previewObjectEntries(profiles)) {
+      const currentPresence = previewObjectEntries(presence).find(
+        ([name]) => name === username,
+      )?.[1];
+      const online = currentPresence?.online === true;
+      rows.push({
+        id: `staff:${username}`,
+        title: previewText(profile, ["displayName"]) || username,
+        meta: [
+          previewText(currentPresence ?? {}, ["role"]),
+          previewText(profile, ["minecraftName"]),
+        ]
+          .filter(Boolean)
+          .join(" · "),
+        status: online ? "Online" : currentPresence ? "Offline" : "Profil",
+        detail: previewTimestamp(currentPresence?.lastSeen),
+        source: "staffDirectory",
+      });
+    }
+  }
+  if (area === "settings") {
+    const profile = previewObjectEntries(data.staffDirectory).find(
+      ([username]) => username === user.username,
+    )?.[1];
+    if (profile) {
+      rows.push({
+        id: `staff:${user.username}`,
+        title: previewText(profile, ["displayName"]) || user.username,
+        meta: `${user.role} · eigenes Teamprofil`,
+        status: "Aktiv",
+        detail: previewText(profile, ["minecraftName"]),
+        source: "staffDirectory",
+      });
+    }
+  }
+  return rows.slice(0, area === "overview" ? 8 : 100);
+}
+
+function previewObjectEntries(value: unknown): Array<[string, Record<string, unknown>]> {
+  if (Array.isArray(value)) {
+    return value.flatMap((item, index) => {
+      const record = previewRecord(item);
+      return record ? [[String(index), record] as [string, Record<string, unknown>]] : [];
+    });
+  }
+  const root = previewRecord(value);
+  if (!root) return [];
+  if (
+    [
+      "title",
+      "topic",
+      "offense",
+      "name",
+      "command",
+      "displayName",
+      "status",
+      "message",
+      "text",
+    ].some((key) => key in root)
+  ) {
+    return [["current", root]];
+  }
+  return Object.entries(root).flatMap(([key, item]) => {
+    const record = previewRecord(item);
+    if (record) return [[key, record] as [string, Record<string, unknown>]];
+    if (typeof item === "string" || typeof item === "number" || typeof item === "boolean") {
+      return [[key, { value: item }] as [string, Record<string, unknown>]];
+    }
+    return [];
+  });
+}
+
+function previewRecord(value: unknown): Record<string, unknown> | null {
+  return value !== null && typeof value === "object" && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : null;
+}
+
+function previewText(record: Record<string, unknown>, keys: string[]): string {
+  for (const key of keys) {
+    const value = record[key];
+    if (typeof value === "string" && value.trim()) return value.trim();
+    if (typeof value === "number" || typeof value === "boolean") return String(value);
+  }
+  return "";
+}
+
+function previewTimestamp(value: unknown): string {
+  if (typeof value !== "number" || !Number.isFinite(value) || value <= 0) return "";
+  return new Intl.DateTimeFormat("de-DE", {
+    dateStyle: "medium",
+    timeStyle: "short",
+  }).format(value);
+}
+
+function StaffDesignDemoPreview() {
   const [activeArea, setActiveArea] = useState<DemoArea>("overview");
   const [members, setMembers] = useState(INITIAL_MEMBERS);
   const [tasks, setTasks] = useState(INITIAL_TASKS);
