@@ -6238,6 +6238,42 @@ html[data-season="halloween"] {
   padding: 0.5rem;
 }
 
+.staff-center .staff-customize-panel {
+  container-type: inline-size;
+}
+
+@container (max-width: 42rem) {
+  .staff-center .staff-layout-columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .staff-center .staff-layout-columns > section {
+    min-width: 0;
+  }
+
+  .staff-center .staff-layout-item {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .staff-center .staff-layout-actions {
+    display: grid;
+    width: 100%;
+    grid-template-columns: repeat(2, 2.5rem) minmax(0, 1fr);
+    gap: 0.25rem;
+  }
+
+  .staff-center .staff-layout-move {
+    width: 100%;
+    min-width: 0;
+    padding-inline: 0.35rem;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    line-height: 1.25;
+    text-align: center;
+  }
+}
+
 @media (min-width: 60rem) {
   .staff-center .staff-login {
     display: grid;
