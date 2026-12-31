@@ -6225,6 +6225,40 @@ html[data-season="halloween"] {
   border-color: #52636d;
 }
 
+.staff-chat-shell {
+  --color-bg: #0f0f10;
+  --color-bg-raised: #19191b;
+  --color-surface: #232325;
+  --color-surface-2: #2c2c2f;
+  --color-fg: #ededed;
+  --color-muted: #a1a1a6;
+  --color-faint: #85858b;
+  --color-line: rgb(237 237 237 / 8%);
+}
+
+.staff-chat-shell .btn-brand.staff-chat-send {
+  background: var(--color-brand);
+  color: #fff;
+  box-shadow: none;
+  transition: background-color 160ms ease, color 160ms ease;
+}
+
+.staff-chat-shell .btn-brand.staff-chat-send::after {
+  content: none;
+  display: none;
+  animation: none;
+}
+
+.staff-chat-shell .btn-brand.staff-chat-send:hover {
+  background: #c8102e;
+  box-shadow: none;
+  transform: none;
+}
+
+.staff-chat-shell .btn-brand.staff-chat-send:hover svg {
+  transform: none;
+}
+
 .staff-center .staff-console-link {
   border-color: var(--color-line);
   background: var(--color-surface);

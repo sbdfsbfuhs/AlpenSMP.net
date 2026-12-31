@@ -1,4 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import * as AlertDialog from "@radix-ui/react-alert-dialog";
+import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
+import { MessageSquareText, MoreHorizontal, Pin, Send, Smile } from "lucide-react";
 import { StaffProfileAvatar } from "@/components/site/staff-profile-avatar";
 import {
   fbGet,
@@ -12,11 +15,13 @@ import {
 } from "@/lib/alpen/staff";
 import { SecurityDenied, SecurityDown, securityJson } from "@/lib/alpen/security";
 import { staffMinecraftNameFromConsent } from "@/lib/alpen/staff-consent";
+import { addHiddenMessageId, insertChatEmoji, parseHiddenMessageIds } from "@/lib/alpen/staff-chat-state";
 
 const TWO_WEEKS = 14 * 24 * 60 * 60 * 1000;
 
 type Msg = { by?: string; text?: string; ts?: number };
 type Wire = Msg & { id?: string };
+const EMOJI_CHOICES = ["😀", "😅", "😂", "😍", "❤️", "👍", "👀", "🙌", "🎉", "🔥"];
 
 export function StaffChat({ user, team = true, builder = false, dock = false }: { user: StaffSession; team?: boolean; builder?: boolean; dock?: boolean }) {
   const rooms = [
@@ -27,26 +32,29 @@ export function StaffChat({ user, team = true, builder = false, dock = false }: 
   const active = rooms.find((room) => room.path === path) || rooms[0];
   if (!active) return null;
   return (
-    <div className={`flex min-w-0 flex-col overflow-hidden rounded-2xl border border-line bg-bg shadow-lg ${dock ? "h-full" : "h-[min(72vh,740px)]"}`}>
-      <header className="flex items-center gap-2 border-b border-line px-3 py-2">
+    <div className={`staff-chat-shell flex min-w-0 flex-col overflow-hidden rounded-2xl border border-line bg-bg ${dock ? "h-full" : "h-[min(72vh,740px)]"}`}>
+      <header className="flex min-h-16 items-center justify-between gap-3 border-b border-line px-4 py-3">
+        <div className="min-w-0">
+          <h2 className="truncate text-sm font-semibold text-fg">{active.title}</h2>
+          <p className="text-xs text-muted">AlpenSMP-Teamchat</p>
+        </div>
         {rooms.length > 1 ? (
-          <div className="flex gap-1">
+          <div className="flex shrink-0 gap-1 rounded-xl border border-line bg-bg-raised p-1" role="group" aria-label="Chat auswählen">
             {rooms.map((room) => (
               <button
                 key={room.path}
                 type="button"
-                className={`rounded-full px-3 py-1 text-sm ${room.path === active.path ? "bg-brand text-white" : "border border-line"}`}
+                aria-pressed={room.path === active.path}
+                className={`min-h-9 rounded-lg px-3 text-sm transition-colors ${room.path === active.path ? "bg-brand/15 text-fg" : "text-muted hover:bg-bg hover:text-fg"}`}
                 onClick={() => setPath(room.path)}
               >
                 {room.title}
               </button>
             ))}
           </div>
-        ) : (
-          <h2 className="font-semibold">{active.title}</h2>
-        )}
+        ) : null}
       </header>
-      <ChatThread path={active.path} user={user} />
+      <ChatThread key={active.path} path={active.path} user={user} />
     </div>
   );
 }
@@ -63,10 +71,20 @@ function ChatThread({ path, user }: { path: string; user: StaffSession }) {
   const [remotePin, setRemotePin] = useState<Msg | null>(null);
   const [chatProfiles, setChatProfiles] = useState<Record<string, StaffProfile>>({});
   const [hint, setHint] = useState("Verbinden…");
+  const [hiddenIds, setHiddenIds] = useState<string[]>([]);
+  const [localError, setLocalError] = useState("");
+  const [actionNotice, setActionNotice] = useState("");
+  const [deleteTarget, setDeleteTarget] = useState<Wire | null>(null);
+  const [deletePending, setDeletePending] = useState(false);
+  const [deleteError, setDeleteError] = useState("");
+  const [emojiOpen, setEmojiOpen] = useState(false);
+  const [sending, setSending] = useState(false);
   const box = useRef<HTMLDivElement>(null);
+  const composer = useRef<HTMLTextAreaElement>(null);
   const stick = useRef(true);
   const [away, setAway] = useState(0);
   const room = roomOf(path);
+  const storageKey = `alpen-staff-chat-hidden-v1:${encodeURIComponent(user.username)}:${room}`;
   const profileFetchedAt = useRef(new Map<string, number>());
   const recentAuthors = [
     user.username,
@@ -77,6 +95,17 @@ function ChatThread({ path, user }: { path: string; user: StaffSession }) {
       .filter((name): name is string => typeof name === "string" && /^[A-Za-z0-9_]{3,16}$/.test(name)),
   ];
   const profileLookupKey = Array.from(new Set(recentAuthors)).slice(0, 20).sort().join("\u001f");
+
+  useEffect(() => {
+    setHiddenIds([]);
+    setLocalError("");
+    try {
+      setHiddenIds(parseHiddenMessageIds(window.localStorage.getItem(storageKey)));
+    } catch (error) {
+      console.error("[Staff Chat] CHAT-LOCAL-001: Ausblendungen konnten nicht geladen werden.", error);
+      setLocalError("Ausgeblendete Nachrichten konnten nicht geladen werden.");
+    }
+  }, [storageKey]);
 
   useEffect(() => {
     let stop = false;
@@ -184,7 +213,8 @@ function ChatThread({ path, user }: { path: string; user: StaffSession }) {
   const list = remote
     .filter((item) => (item.ts || 0) >= Date.now() - TWO_WEEKS)
     .map((item, index) => [item.id || `oracle-${item.ts || index}`, item] as [string, Wire])
-    .sort((a, b) => (a[1].ts || 0) - (b[1].ts || 0));
+    .sort((a, b) => (a[1].ts || 0) - (b[1].ts || 0))
+    .filter(([id]) => !hiddenIds.includes(id));
   const pinned = remotePin?.text ? remotePin : null;
 
   useEffect(() => {
@@ -202,6 +232,7 @@ function ChatThread({ path, user }: { path: string; user: StaffSession }) {
     const msg = text.trim();
     if (!msg) return;
     stick.current = true;
+    setSending(true);
     setHint("Sende…");
     try {
       const saved = room === "builder"
@@ -215,21 +246,60 @@ function ChatThread({ path, user }: { path: string; user: StaffSession }) {
       setHint("Verbunden");
     } catch (err) {
       setHint(chatError(err));
+    } finally {
+      setSending(false);
     }
   }
 
-  async function removeMessage(id: string) {
+  async function removeMessage(message: Wire) {
+    if (!message.id) return;
     try {
       if (room === "builder") {
-        await fbRemove(`chats/builder/${encodeURIComponent(id)}`);
+        await fbRemove(`chats/builder/${encodeURIComponent(message.id)}`);
       } else {
-        await securityJson(`/api/chat/${room}/${encodeURIComponent(id)}`, { method: "DELETE" });
+        await securityJson(`/api/chat/${room}/${encodeURIComponent(message.id)}`, { method: "DELETE" });
       }
-      setRemote((current) => current.filter((item) => item.id !== id));
+      setRemote((current) => current.filter((item) => item.id !== message.id));
       setHint("Verbunden");
+      setDeleteTarget(null);
+      setDeleteError("");
     } catch (err) {
-      setHint(chatError(err));
+      const message = chatError(err);
+      setHint(message);
+      setDeleteError(message);
+    } finally {
+      setDeletePending(false);
     }
+  }
+
+  function hideForMe(id: string) {
+    try {
+      const next = addHiddenMessageId(hiddenIds, id);
+      window.localStorage.setItem(storageKey, JSON.stringify(next));
+      setHiddenIds(next);
+      setActionNotice("Nachricht auf diesem Gerät ausgeblendet");
+      setLocalError("");
+    } catch (error) {
+      console.error("[Staff Chat] CHAT-LOCAL-002: Nachricht konnte nicht ausgeblendet werden.", error);
+      setLocalError("Nachricht konnte auf diesem Gerät nicht ausgeblendet werden.");
+    }
+  }
+
+  function insertEmoji(emoji: string) {
+    const input = composer.current;
+    const start = input?.selectionStart ?? text.length;
+    const end = input?.selectionEnd ?? text.length;
+    const insertion = insertChatEmoji(text, emoji, start, end);
+    if (!insertion) {
+      setHint("Die Nachricht ist auf 800 Zeichen begrenzt.");
+      return;
+    }
+    setText(insertion.text);
+    setEmojiOpen(false);
+    window.requestAnimationFrame(() => {
+      input?.focus();
+      input?.setSelectionRange(insertion.cursor, insertion.cursor);
+    });
   }
 
   async function removePin() {
@@ -265,136 +335,264 @@ function ChatThread({ path, user }: { path: string; user: StaffSession }) {
       <p className={`border-b border-line px-3 py-1 text-xs ${hint === "Verbunden" ? "text-muted" : "text-ember"}`} role="status">
         {hint}
       </p>
+      {localError ? <p className="border-b border-line px-3 py-1 text-xs text-ember" role="status">{localError}</p> : null}
+      <p className="sr-only" role="status" aria-live="polite">{actionNotice}</p>
       {pinned?.text ? (
-        <p className="border-b border-brand/40 bg-brand/10 px-3 py-2 text-sm">
-          <span className="text-xs font-semibold text-brand">Angepinnt</span>
-          <span className="mt-0.5 block whitespace-pre-wrap">{pinned.text}</span>
+        <div className="flex gap-3 border-b border-line bg-bg-raised px-4 py-3 text-sm">
+          <Pin size={16} className="mt-0.5 shrink-0 text-brand" aria-hidden="true" />
+          <div className="min-w-0 flex-1">
+            <p className="text-xs font-medium text-muted">Angepinnt</p>
+            <p className="mt-1 whitespace-pre-wrap break-words text-fg">{pinned.text}</p>
           {user.role === "owner" ? (
             <button
               type="button"
-              className="mt-1 text-xs text-muted underline"
+              className="mt-2 min-h-8 text-xs text-muted underline underline-offset-4 hover:text-fg"
               onClick={() => void removePin()}
             >
               Lösen
             </button>
           ) : null}
-        </p>
+          </div>
+        </div>
       ) : null}
-      <div
-        ref={box}
-        className="relative min-h-0 flex-1 space-y-1 overflow-y-auto bg-[radial-gradient(circle_at_20%_10%,rgb(227_27_50/0.05),transparent_28%)] px-3 py-3"
-        onScroll={(event) => {
-          const el = event.currentTarget;
-          const near = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
-          stick.current = near;
-          if (near) setAway(0);
-        }}
-      >
-        {list.map(([key, item], index) => {
-          const prev = list[index - 1]?.[1];
-          const mine = item.by === user.username;
-          const showDay = !prev || dayKey(prev.ts) !== dayKey(item.ts);
-          const grouped = Boolean(prev && !showDay && prev.by === item.by);
-          const messageId = item.id;
-          const author = item.by || "?";
-          const profile = author === user.username ? { ...chatProfiles[author], ...user } : chatProfiles[author];
-          const accent = isStaffProfileColor(profile?.profileColor) ? profile.profileColor : "#e1062c";
-          return (
-            <div key={key}>
-              {showDay ? (
-                <p className="mx-auto my-3 w-fit rounded-full bg-bg-raised px-3 py-1 text-xs text-muted">{dayLabel(item.ts)}</p>
-              ) : null}
-              <div className={`flex ${mine ? "justify-end" : "justify-start"} ${grouped ? "mt-0.5" : "mt-2"}`}>
-                <div className={`flex max-w-[85%] items-end gap-2 ${mine ? "flex-row-reverse" : ""}`}>
-                {!grouped ? (
-                  <StaffProfileAvatar
-                    username={author}
-                    minecraftName={profile?.minecraftName}
-                    avatarData={profile?.avatarData}
-                    color={accent}
-                    className="size-10 text-xs"
-                  />
-                ) : (
-                  <span className="size-7 shrink-0" />
-                )}
-                <div
-                  className={`min-w-0 rounded-2xl px-3 py-1.5 text-sm ${mine ? "rounded-br-md border text-white" : "rounded-bl-md border border-line bg-bg-raised"}`}
-                  style={{
-                    borderColor: `${accent}${mine ? "a0" : "80"}`,
-                    ...(mine ? { backgroundColor: `${accent}30` } : {}),
-                  }}
-                >
-                  {!mine && !grouped ? (
-                    <p className="text-xs font-semibold" style={{ color: accent }}>
-                      {profile?.displayName || author}
-                    </p>
-                  ) : null}
-                  <p className="whitespace-pre-wrap break-words">{item.text}</p>
-                  <p className={`mt-0.5 text-right text-[10px] ${mine ? "text-white/70" : "text-muted"}`}>
-                    {clock(item.ts)}
-                    {user.role === "owner" && messageId ? (
-                      <button type="button" className="ml-2 underline" onClick={() => void removeMessage(messageId)}>
-                        Löschen
-                      </button>
-                    ) : null}
-                  </p>
-                </div>
-              </div>
-              </div>
-            </div>
-          );
-        })}
-        {!list.length ? <p className="py-8 text-center text-sm text-muted">Noch keine Nachrichten</p> : null}
-      </div>
-      {away > 0 ? (
-        <button
-          type="button"
-          className="mx-auto -mt-8 mb-1 rounded-full bg-brand px-3 py-1 text-xs font-semibold text-white"
-          onClick={() => {
-            stick.current = true;
-            if (box.current) box.current.scrollTop = box.current.scrollHeight;
-            setAway(0);
+      <div className="relative min-h-0 flex-1">
+        <div
+          ref={box}
+          role="log"
+          aria-label="Nachrichtenverlauf"
+          aria-live="polite"
+          className="absolute inset-0 space-y-1 overflow-y-auto bg-bg px-3 py-3 sm:px-4"
+          onScroll={(event) => {
+            const el = event.currentTarget;
+            const near = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
+            stick.current = near;
+            if (near) setAway(0);
           }}
         >
-          {away} neu
-        </button>
-      ) : null}
+          {list.map(([key, item], index) => {
+            const prev = list[index - 1]?.[1];
+            const mine = item.by === user.username;
+            const showDay = !prev || dayKey(prev.ts) !== dayKey(item.ts);
+            const grouped = Boolean(prev && !showDay && prev.by === item.by);
+            const messageId = item.id;
+            const author = item.by || "?";
+            const profile = author === user.username ? { ...chatProfiles[author], ...user } : chatProfiles[author];
+            const accent = isStaffProfileColor(profile?.profileColor) ? profile.profileColor : "#e1062c";
+            const timestamp = typeof item.ts === "number" && Number.isFinite(item.ts) ? item.ts : undefined;
+            return (
+              <div key={key}>
+                {showDay ? (
+                  <div className="mx-auto flex w-full max-w-2xl items-center gap-3 py-3">
+                    <span className="h-px flex-1 bg-line" />
+                    <span className="rounded-full border border-line bg-bg-raised px-3 py-1 text-xs text-muted">{dayLabel(item.ts)}</span>
+                    <span className="h-px flex-1 bg-line" />
+                  </div>
+                ) : null}
+                <div className={`group flex min-w-0 ${mine ? "justify-end" : "justify-start"} ${grouped ? "mt-1" : "mt-3"}`}>
+                  <div className={`flex max-w-[88%] items-end gap-2 ${mine ? "flex-row-reverse" : ""}`}>
+                    {!grouped ? (
+                      <StaffProfileAvatar
+                        username={author}
+                        minecraftName={profile?.minecraftName}
+                        avatarData={profile?.avatarData}
+                        color={accent}
+                        className="size-8 text-[10px]"
+                      />
+                    ) : (
+                      <span className="size-8 shrink-0" />
+                    )}
+                    <div className={`min-w-0 rounded-2xl border px-3 py-2 text-sm ${mine ? "rounded-br-md border-brand/20 bg-brand/10" : "rounded-bl-md border-line bg-bg-raised"}`}>
+                      {!mine && !grouped ? (
+                        <p className="mb-1 text-xs font-medium text-muted">
+                          {profile?.displayName || author}
+                        </p>
+                      ) : null}
+                      <p className="whitespace-pre-wrap break-words text-fg">{item.text}</p>
+                      <div className="mt-1 flex items-center justify-end gap-1 text-[11px] tabular-nums text-muted">
+                        <time dateTime={timestamp ? new Date(timestamp).toISOString() : undefined}>{clock(timestamp)}</time>
+                        {messageId ? (
+                          <DropdownMenu.Root>
+                            <DropdownMenu.Trigger asChild>
+                              <button
+                                type="button"
+                                className="rounded-md p-1 text-muted opacity-100 transition-opacity hover:bg-bg hover:text-fg focus-visible:opacity-100 sm:opacity-0 group-hover:opacity-100 group-focus-within:opacity-100"
+                                aria-label="Nachrichtaktionen öffnen"
+                              >
+                                <MoreHorizontal size={16} aria-hidden="true" />
+                              </button>
+                            </DropdownMenu.Trigger>
+                            <DropdownMenu.Portal>
+                              <DropdownMenu.Content
+                                align={mine ? "end" : "start"}
+                                sideOffset={4}
+                                className="z-[80] min-w-48 rounded-lg border border-line bg-bg-raised p-1 text-sm"
+                              >
+                                <DropdownMenu.Item
+                                  className="flex min-h-10 cursor-pointer items-center rounded-md px-3 text-fg outline-none hover:bg-bg focus:bg-bg"
+                                  onSelect={() => hideForMe(messageId)}
+                                >
+                                  Auf diesem Gerät ausblenden
+                                </DropdownMenu.Item>
+                                {user.role === "owner" ? (
+                                  <>
+                                    <DropdownMenu.Separator className="my-1 h-px bg-line" />
+                                    <DropdownMenu.Item
+                                      className="flex min-h-10 cursor-pointer items-center rounded-md px-3 text-ember outline-none hover:bg-bg focus:bg-bg"
+                                      onSelect={() => {
+                                        setDeleteError("");
+                                        setDeleteTarget(item);
+                                      }}
+                                    >
+                                      Für alle löschen
+                                    </DropdownMenu.Item>
+                                  </>
+                                ) : null}
+                              </DropdownMenu.Content>
+                            </DropdownMenu.Portal>
+                          </DropdownMenu.Root>
+                        ) : null}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+          {!list.length ? (
+            <div className="flex h-full min-h-48 flex-col items-center justify-center gap-3 px-6 text-center">
+              <MessageSquareText size={18} strokeWidth={1.5} className="text-muted" aria-hidden="true" />
+              <div>
+                <p className="text-sm font-medium text-fg">Hier ist es noch ruhig</p>
+                <p className="mt-1 text-sm text-muted">Schreib die erste Nachricht in {activeRoomLabel(path)}.</p>
+              </div>
+            </div>
+          ) : null}
+        </div>
+        {away > 0 ? (
+          <button
+            type="button"
+            className="absolute bottom-3 left-1/2 z-10 -translate-x-1/2 rounded-lg border border-line bg-bg-raised px-3 py-2 text-sm text-fg hover:bg-bg"
+            onClick={() => {
+              stick.current = true;
+              if (box.current) box.current.scrollTop = box.current.scrollHeight;
+              setAway(0);
+            }}
+          >
+            {away} neue {away === 1 ? "Nachricht" : "Nachrichten"}
+          </button>
+        ) : null}
+      </div>
       {path === "chats/team" && user.role === "owner" ? (
         pinOpen ? (
           <form className="flex gap-2 border-t border-line px-3 py-2" onSubmit={(event) => void savePin(event)}>
-            <input className="field" placeholder="Oben anpinnen" value={draft} onChange={(e) => setDraft(e.target.value)} />
-            <button className="btn-ghost" type="submit">
+            <input className="field min-w-0" aria-label="Angeheftete Nachricht" placeholder="Hinweis zum Anpinnen" value={draft} maxLength={160} onChange={(e) => setDraft(e.target.value)} />
+            <button className="btn-ghost shrink-0" type="submit">
               Anpinnen
+            </button>
+            <button className="btn-ghost shrink-0" type="button" onClick={() => setPinOpen(false)}>
+              Abbrechen
             </button>
           </form>
         ) : (
           <div className="border-t border-line px-3 py-1">
-            <button type="button" className="text-xs text-muted underline" onClick={() => setPinOpen(true)}>
-              Nachricht anpinnen
+            <button type="button" className="min-h-9 text-xs text-muted underline underline-offset-4 hover:text-fg" onClick={() => setPinOpen(true)}>
+              Hinweis anpinnen
             </button>
           </div>
         )
       ) : null}
-      <form className="flex items-end gap-2 border-t border-line p-2" onSubmit={send}>
-        <textarea
-          className="field max-h-28 min-h-11 resize-none"
-          rows={1}
-          placeholder="Nachricht"
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          onKeyDown={(event) => {
-            if (event.key === "Enter" && !event.shiftKey) {
-              event.preventDefault();
-              event.currentTarget.form?.requestSubmit();
-            }
-          }}
-        />
-        <button className="btn-brand shrink-0" type="submit">
-          Senden
-        </button>
-      </form>
+      <div className="border-t border-line p-3">
+        {emojiOpen ? (
+          <div className="mb-2 flex flex-wrap gap-1 rounded-lg border border-line bg-bg-raised p-2" role="group" aria-label="Emoji in Nachricht einfügen">
+            {EMOJI_CHOICES.map((emoji) => (
+              <button
+                key={emoji}
+                type="button"
+                className="flex size-10 items-center justify-center rounded-md text-xl hover:bg-bg focus-visible:bg-bg"
+                aria-label={`${emoji} einfügen`}
+                onClick={() => insertEmoji(emoji)}
+              >
+                {emoji}
+              </button>
+            ))}
+          </div>
+        ) : null}
+        <form className="flex items-end gap-2" onSubmit={(event) => void send(event)}>
+          <button
+            type="button"
+            className="flex size-10 shrink-0 items-center justify-center rounded-lg border border-line text-muted transition-colors hover:bg-bg-raised hover:text-fg"
+            aria-label="Emoji auswählen"
+            aria-expanded={emojiOpen}
+            onClick={() => setEmojiOpen((open) => !open)}
+          >
+            <Smile size={18} strokeWidth={1.5} aria-hidden="true" />
+          </button>
+          <textarea
+            ref={composer}
+            className="field min-h-10 max-h-28 min-w-0 flex-1 resize-none py-2"
+            rows={1}
+            maxLength={800}
+            aria-label="Nachricht"
+            placeholder="Nachricht schreiben"
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === "Escape" && emojiOpen) {
+                setEmojiOpen(false);
+                return;
+              }
+              if (event.key === "Enter" && !event.shiftKey) {
+                event.preventDefault();
+                event.currentTarget.form?.requestSubmit();
+              }
+            }}
+          />
+          <button className="btn-brand staff-chat-send flex h-10 shrink-0 items-center gap-2 px-3" type="submit" disabled={sending || !text.trim()}>
+            <Send size={16} strokeWidth={1.5} aria-hidden="true" />
+            <span>Senden</span>
+          </button>
+        </form>
+      </div>
+      <AlertDialog.Root
+        open={Boolean(deleteTarget)}
+        onOpenChange={(open) => {
+          if (!open && !deletePending) setDeleteTarget(null);
+        }}
+      >
+        <AlertDialog.Portal>
+          <AlertDialog.Overlay className="fixed inset-0 z-[90] bg-black/70" />
+          <AlertDialog.Content className="fixed left-1/2 top-1/2 z-[91] w-[min(92vw,28rem)] -translate-x-1/2 -translate-y-1/2 rounded-xl border border-line bg-bg-raised p-5">
+            <AlertDialog.Title className="text-base font-semibold text-fg">Nachricht für alle löschen?</AlertDialog.Title>
+            <AlertDialog.Description className="mt-2 text-sm text-muted">
+              Die Nachricht wird aus dem {activeRoomLabel(path)} entfernt und ist danach für niemanden mehr sichtbar.
+            </AlertDialog.Description>
+            {deleteError ? <p className="mt-3 text-sm text-ember" role="status">{deleteError}</p> : null}
+            <div className="mt-5 flex justify-end gap-2">
+              <AlertDialog.Cancel asChild>
+                <button type="button" className="btn-ghost" disabled={deletePending}>Abbrechen</button>
+              </AlertDialog.Cancel>
+              <button
+                type="button"
+                className="btn-brand"
+                disabled={deletePending}
+                onClick={() => {
+                  if (!deleteTarget || deletePending) return;
+                  setDeletePending(true);
+                  void removeMessage(deleteTarget);
+                }}
+              >
+                {deletePending ? "Wird gelöscht…" : "Für alle löschen"}
+              </button>
+            </div>
+          </AlertDialog.Content>
+        </AlertDialog.Portal>
+      </AlertDialog.Root>
     </>
   );
+}
+
+function activeRoomLabel(path: string) {
+  return roomOf(path) === "builder" ? "Builder-Chat" : "Teamchat";
 }
 
 function firebaseMessages(value: Record<string, Wire> | null): Wire[] {
