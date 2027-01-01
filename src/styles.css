@@ -2359,6 +2359,7 @@
   margin: 0 auto;
 }
 .join-game-menu-option,
+.join-game-menu-footer > *,
 .join-game-action-row > *,
 .join-game-toolbar > *,
 .join-game-form-actions > *,
@@ -2414,6 +2415,10 @@ button.join-game-menu-option,
   gap: 0.45rem;
   margin: 0 auto;
   font-size: 0.76rem;
+}
+.join-game-menu-footer > * {
+  min-height: 2.25rem;
+  padding: 0.25rem 0.35rem;
 }
 .join-game-titlebar {
   display: grid;
