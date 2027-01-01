@@ -32,5 +32,11 @@
   "include": [
     "src",
     "server"
+  ],
+  // Consumers type-check against the contract for the supplied JavaScript renderer.
+  "exclude": [
+    "src/lib/alpen/mascot-peek/mascot.js",
+    "src/lib/alpen/mascot-peek/paint.js",
+    "src/lib/alpen/mascot-peek/skin.js"
   ]
 }

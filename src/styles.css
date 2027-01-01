@@ -7349,7 +7349,7 @@ html[data-season="halloween"] {
   }
 }
 
-html:has(.shell-team) .mascot-dock,
+html:has(.shell-team) .mascot-peek-mount,
 html:has(.shell-team) .mascot-restore {
   display: none;
 }

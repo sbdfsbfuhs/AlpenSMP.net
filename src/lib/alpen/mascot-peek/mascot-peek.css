@@ -1,0 +1,21 @@
+.mascot-peek { --size: 1; position: fixed; z-index: 40; right: 0; bottom: 0; width: min(100vw, 400px); height: calc(360px * var(--size)); overflow: hidden; pointer-events: none; }
+.mascot-peek-mount { position: fixed; z-index: 40; right: 0; bottom: 0; width: min(100vw, 400px); height: 360px; pointer-events: none; }
+.mascot-peek-mount > .mascot-peek { position: absolute; inset: 0; width: 100%; height: 100%; }
+.mascot-peek-figure { position: absolute; right: calc(-8px * var(--size)); bottom: calc(-34px * var(--size)); width: calc(210px * var(--size)); height: calc(280px * var(--size)); padding: 0; border: 0; background: none; cursor: pointer; transform-origin: 50% 88%; transform: translate(54%, 8%) rotate(-12deg); transition: transform 0.75s cubic-bezier(0.23, 1, 0.32, 1); }
+.mascot-peek-figure canvas { display: block; }
+.mascot-peek.is-out .mascot-peek-figure { transform: translate(27%, 9%) rotate(-25deg); }
+.mascot-peek.is-away .mascot-peek-figure { transform: translate(125%, 6%) rotate(8deg); }
+.mascot-peek-bubble { position: absolute; right: calc(74px * var(--size)); bottom: calc(226px * var(--size)); width: max-content; max-width: 232px; border: 0; text-align: left; font-family: inherit; text-wrap: balance; padding: 11px 15px 12px; border-radius: 14px 14px 4px 14px; background: #fff6f6; color: #1c0c10; font-weight: 700; font-size: 15px; line-height: 1.35; cursor: pointer; opacity: 0; visibility: hidden; transform: translateY(8px) scale(0.95); transform-origin: 100% 100%; transition: opacity 0.18s cubic-bezier(0.23, 1, 0.32, 1), transform 0.18s cubic-bezier(0.23, 1, 0.32, 1), visibility 0s 0.18s; }
+.mascot-peek-bubble::after { content: ""; position: absolute; right: 0; top: calc(100% - 1px); border: solid transparent; border-width: 0 0 15px 17px; border-right: 0 solid; border-top: 13px solid #fff6f6; border-bottom: 0; }
+.mascot-peek.is-out .mascot-peek-bubble { opacity: 1; visibility: visible; transform: none; transition: opacity 0.18s 0.45s cubic-bezier(0.23, 1, 0.32, 1), transform 0.2s 0.45s cubic-bezier(0.23, 1, 0.32, 1), visibility 0s 0.45s; }
+.mascot-peek-hide { position: absolute; right: calc(150px * var(--size)); bottom: 14px; min-height: 32px; padding: 4px 12px; border: 1px solid #4a1f29; border-radius: 99px; background: #14080b; color: #fff6f6; font: inherit; font-weight: 700; font-size: 13px; cursor: pointer; opacity: 0; transition: opacity 0.18s cubic-bezier(0.23, 1, 0.32, 1); }
+.mascot-peek-figure, .mascot-peek.is-out .mascot-peek-bubble, .mascot-peek-hide { pointer-events: auto; }
+.mascot-peek-mount.is-drag .mascot-peek-figure { cursor: grabbing; }
+.mascot-peek:hover .mascot-peek-hide, .mascot-peek:focus-within .mascot-peek-hide { opacity: 1; }
+.mascot-peek button:focus-visible { outline: 2px solid #ffc1c7; outline-offset: 3px; }
+.mascot-peek-fallback { position: absolute; z-index: 1; right: 12px; bottom: 12px; display: flex; gap: 8px; pointer-events: auto; }
+.mascot-peek-fallback button { min-height: 40px; padding: 8px 12px; border: 1px solid #4a1f29; border-radius: 999px; background: #14080b; color: #fff6f6; font: inherit; font-weight: 700; cursor: pointer; }
+.mascot-peek-fallback button:focus-visible { outline: 2px solid #ffc1c7; outline-offset: 3px; }
+@media (hover: none) { .mascot-peek-hide { visibility: hidden; } .mascot-peek.is-out .mascot-peek-hide { opacity: 1; visibility: visible; } }
+@media (max-width: 760px) { .mascot-peek { --size: 0.78; } }
+@media (prefers-reduced-motion: reduce) { .mascot-peek *, .mascot-peek.is-out * { transition: none !important; } }
