@@ -61,7 +61,7 @@ export function createMascotPeek(options: MascotPeekOptions): MascotPeek {
 
   let mascot: Mascot;
   try {
-    mascot = createMascot({ host: figure, waveEvery: 0, base: false });
+    mascot = createMascot({ host: figure, waveEvery: 8, base: false });
   } catch (error) {
     root.remove();
     throw error;
