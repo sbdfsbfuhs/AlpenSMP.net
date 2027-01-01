@@ -26,7 +26,31 @@ import {
 
 type Filter = "active" | "expired" | "archived" | "all";
 
-export function Moderation({ user, note, ban, writeNotes, players, minecraftBans }: { user: StaffSession; note: (text: string) => void; ban: boolean; writeNotes: boolean; players: string[]; minecraftBans: MinecraftBan[] }) {
+const durationPresetLabels: Record<string, string> = {
+  "1h": "1 Stunde",
+  "1d": "1 Tag",
+  "7d": "7 Tage",
+  "30d": "30 Tage",
+  Permanent: "Permanent",
+};
+
+export function Moderation({
+  user,
+  note,
+  ban,
+  writeNotes,
+  players,
+  minecraftBans,
+  onOpenBanGuide,
+}: {
+  user: StaffSession;
+  note: (text: string) => void;
+  ban: boolean;
+  writeNotes: boolean;
+  players: string[];
+  minecraftBans: MinecraftBan[];
+  onOpenBanGuide?: () => void;
+}) {
   const bans = useLive<ModItem>("bans");
   const warns = useLive<ModItem>("warns");
   const notes = useLive<ModItem>("notes");
@@ -62,6 +86,7 @@ export function Moderation({ user, note, ban, writeNotes, players, minecraftBans
           presets={active === "bans" ? ["1h", "1d", "7d", "30d", "Permanent"] : ["1d", "7d", "30d"]}
           players={players}
           minecraftBans={minecraftBans}
+          onOpenBanGuide={onOpenBanGuide}
         />
       ) : null}
       <List
@@ -87,6 +112,7 @@ function ModForm({
   presets,
   players,
   minecraftBans,
+  onOpenBanGuide,
 }: {
   title: string;
   path: string;
@@ -96,6 +122,7 @@ function ModForm({
   presets?: string[];
   players: string[];
   minecraftBans: MinecraftBan[];
+  onOpenBanGuide?: () => void;
 }) {
   const [name, setName] = useState("");
   const [reason, setReason] = useState("");
@@ -302,12 +329,15 @@ function ModForm({
     <form className="card card-still p-5" onSubmit={save}>
       <h2 className="text-lg font-semibold">{title}</h2>
       <div className="relative mt-3">
-        <label htmlFor="moderation-player-name" className="mb-1 block text-sm font-medium">Spielername</label>
+        <label htmlFor="moderation-player-name" className="mb-1 block text-sm font-medium">
+          {path === "bans" ? "Minecraft-Spielername" : "Spielername"}
+        </label>
         <input
           id="moderation-player-name"
           className="field"
-          placeholder={path === "bans" ? "Minecraft-Spieler suchen" : "Spieler für die Verwarnung suchen"}
+          placeholder={path === "bans" ? "Exakten Minecraft-Namen suchen" : "Spieler für die Verwarnung suchen"}
           value={name}
+          aria-describedby={path === "bans" ? "moderation-player-help" : undefined}
           autoComplete={path === "bans" ? "off" : undefined}
           role="combobox"
           aria-autocomplete="list"
@@ -346,6 +376,11 @@ function ModForm({
           </ul>
         ) : null}
       </div>
+      {path === "bans" ? (
+        <p id="moderation-player-help" className="mt-1 text-xs text-muted">
+          Wähle den Treffer mit genau diesem Ingame-Namen; so landet der Eintrag beim richtigen Spieler.
+        </p>
+      ) : null}
       {bansNeedingReason.length ? (
         <section className="mt-4 rounded-lg border border-amber-500/30 bg-amber-950/15 p-3" aria-labelledby="bans-needing-reason-title">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -376,34 +411,74 @@ function ModForm({
         </p>
       ) : null}
       <label className="mt-3 block text-sm font-medium">
-        {path === "bans" ? "Konkreter Grund" : "Grund der Verwarnung"}
-        <input className="field mt-1" placeholder={path === "bans" ? "z. B. X-Ray beim Mining" : "Was ist vorgefallen?"} value={displayedReason} onChange={(e) => setReason(e.target.value)} required />
+        {path === "bans" ? "Konkreter Bann-Grund" : "Grund der Verwarnung"}
+        <input
+          id="moderation-reason"
+          className="field mt-1"
+          placeholder={path === "bans" ? "z. B. X-Ray beim Mining" : "Was ist vorgefallen?"}
+          value={displayedReason}
+          onChange={(e) => setReason(e.target.value)}
+          aria-describedby={path === "bans" ? "moderation-ban-reason-help" : undefined}
+          required
+        />
       </label>
+      {path === "bans" ? (
+        <p id="moderation-ban-reason-help" className="mt-1 text-xs text-muted">
+          Beschreibe das beobachtete Verhalten und vorhandene Hinweise. Schwere, Wiederholung, Auswirkungen und Vorgeschichte helfen bei der Einordnung.
+        </p>
+      ) : null}
       {presets && (!selectedBan || !selectedBanPermanent) ? (
-        <div className="mt-3 flex flex-wrap gap-2">
-          {presets.filter((item) => !selectedBan || item.toLowerCase() !== "permanent").map((item) => (
-            <button key={item} type="button" className={duration === item ? "btn-brand px-3" : "btn-ghost px-3"} onClick={() => setDuration(item)}>
-              {item}
-            </button>
-          ))}
+        <div className="mt-3">
+          <p id="moderation-duration-label" className="text-sm font-medium">Dauer-Schnellwahl</p>
+          <div className="mt-2 flex flex-wrap gap-2" role="group" aria-labelledby="moderation-duration-label">
+            {presets.filter((item) => !selectedBan || item.toLowerCase() !== "permanent").map((item) => (
+              <button
+                key={item}
+                type="button"
+                className={duration === item ? "btn-brand px-3" : "btn-ghost px-3"}
+                aria-pressed={duration === item}
+                aria-label={`${durationPresetLabels[item] || item} auswählen`}
+                onClick={() => setDuration(item)}
+              >
+                {durationPresetLabels[item] || item}
+              </button>
+            ))}
+          </div>
         </div>
       ) : null}
-      {guideRows.length && path === "bans" ? (
-        <div className="mt-3 flex flex-wrap gap-2">
-          {guideRows.map(([key, item]) => (
-            <button
-              key={key}
-              type="button"
-              className="btn-ghost px-3"
-              onClick={() => {
-                setReason(item.offense || "");
-                if (item.duration) setDuration(item.duration);
-              }}
-            >
-              {item.offense} · {item.duration}
-            </button>
-          ))}
-        </div>
+      {path === "bans" ? (
+        <details className="mt-3 rounded-lg border border-line bg-bg/30 p-3">
+          <summary className="cursor-pointer text-sm font-semibold">Bann-Leitfaden</summary>
+          <div className="mt-3 space-y-3">
+            <p className="text-sm text-muted">
+              Richte die Dauer nach Schwere, Wiederholung, Auswirkungen und Vorgeschichte. Die Beispiele des Teams kannst du direkt in Grund und Dauer übernehmen.
+            </p>
+            {guideRows.length ? (
+              <div className="flex flex-wrap gap-2">
+                {guideRows.map(([key, item]) => (
+                  <button
+                    key={key}
+                    type="button"
+                    className="btn-ghost px-3"
+                    onClick={() => {
+                      setReason(item.offense || "");
+                      if (item.duration) setDuration(item.duration);
+                    }}
+                  >
+                    {item.offense} · {item.duration}
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <p className="text-xs text-muted">Im Leitfaden sind noch keine Beispiele hinterlegt.</p>
+            )}
+            {onOpenBanGuide ? (
+              <button type="button" className="btn-ghost px-3" onClick={onOpenBanGuide}>
+                Bann-Leitfaden im Staff-Center öffnen
+              </button>
+            ) : null}
+          </div>
+        </details>
       ) : null}
       {withDuration && (!selectedBan || !selectedBanPermanent) ? (
         <label className="mt-3 block text-sm font-medium">
