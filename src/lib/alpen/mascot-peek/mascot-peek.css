@@ -1,7 +1,7 @@
 .mascot-peek { --size: 1; position: fixed; z-index: 40; right: 0; bottom: 0; width: min(100vw, 400px); height: calc(360px * var(--size)); overflow: hidden; pointer-events: none; }
 .mascot-peek-mount { position: fixed; z-index: 40; right: 0; bottom: 0; width: min(100vw, 400px); height: 360px; pointer-events: none; }
 .mascot-peek-mount > .mascot-peek { position: absolute; inset: 0; width: 100%; height: 100%; }
-.mascot-peek-figure { position: absolute; right: calc(-8px * var(--size)); bottom: calc(-34px * var(--size)); width: calc(210px * var(--size)); height: calc(280px * var(--size)); padding: 0; border: 0; background: none; cursor: pointer; transform-origin: 50% 88%; transform: translate(58%, 10%) rotate(8deg); transition: transform 0.26s cubic-bezier(0.23, 1, 0.32, 1); }
+.mascot-peek-figure { position: absolute; right: calc(-8px * var(--size)); bottom: calc(-34px * var(--size)); width: calc(210px * var(--size)); height: calc(280px * var(--size)); padding: 0; border: 0; background: none; cursor: pointer; transform-origin: 50% 88%; transform: translate(38%, 10%) rotate(8deg); transition: transform 0.26s cubic-bezier(0.23, 1, 0.32, 1); }
 .mascot-peek-figure canvas { display: block; }
 .mascot-peek.is-out .mascot-peek-figure { transform: translate(0, 0) rotate(-2deg); }
 .mascot-peek.is-away .mascot-peek-figure { transform: translate(125%, 6%) rotate(8deg); }
