@@ -32,6 +32,20 @@ export function GlobalNewYearFireworks() {
   );
 }
 
+export function YearRecapFireworks() {
+  const season = useSeason();
+  const fireworksActive = useFireworksActive(season === "newyear");
+  if (!fireworksActive) return null;
+
+  return (
+    <div className="year-recap-fireworks" aria-hidden="true">
+      {Array.from({ length: 6 }, (_, index) => (
+        <span key={index} className={`firework recap-firework-${index + 1}`} />
+      ))}
+    </div>
+  );
+}
+
 function useFireworksActive(enabled: boolean) {
   const [active, setActive] = useState(false);
 

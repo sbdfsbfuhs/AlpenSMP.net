@@ -20,7 +20,8 @@ import { ModrinthLink } from "@/components/site/guide/mods";
 import { SiteMascot } from "@/components/site/assistant";
 import { HomeLiveCard } from "@/components/site/broadcast";
 import { CopyIp, MotdNotice, PlayerChart, PlayerLeaderboards, StatStrip, StatusCard } from "@/components/site/live";
-import { SeasonalDecorations } from "@/components/site/season-decor";
+import { SeasonalDecorations, YearRecapFireworks } from "@/components/site/season-decor";
+import { HomeTeamShowcase } from "@/components/site/home-team";
 import { FEATURES, PILLARS } from "@/lib/alpen/content";
 import { newYearBadgeLabel } from "@/lib/alpen/seasons";
 import { SITE } from "@/lib/alpen/site";
@@ -430,6 +431,7 @@ function YearRecapSection({ onSelect }: { onSelect: (memory: YearMemory) => void
       id="year-recap"
       className={`year-recap-section${hasEntered ? " is-entered" : ""}`}
     >
+      <YearRecapFireworks />
       <div className="shell">
         <div className="year-recap-intro">
           <p className="kicker">Rückblick 2026</p>
@@ -560,6 +562,8 @@ function Home() {
         </div>
       </section>
 
+      <HomeTeamShowcase />
+
       <SiteMascot home="index" line="Frag mich nach der IP oder den Regeln." />
 
       <section className="border-y border-line bg-bg-raised py-14 md:py-16">
@@ -687,6 +691,9 @@ function Home() {
                 <CopyIp value={SITE.play} label="Bedrock" />
                 <CopyIp value={SITE.bedrockPort} label="Port" />
               </div>
+              <Link to="/server" hash="bedrock-guide" className="btn-ghost mt-3">
+                Bedrock Schritt für Schritt <ArrowRight className="size-4" />
+              </Link>
             </div>
           </div>
         </article>

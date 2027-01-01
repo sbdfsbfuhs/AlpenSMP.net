@@ -64,8 +64,8 @@ export function Shell({ children }: { children: ReactNode }) {
       <div className="embers" aria-hidden="true">
         <span /><span /><span /><span /><span /><span /><span /><span />
       </div>
-      <GlobalNewYearFireworks />
       <div className="relative z-10">
+        <GlobalNewYearFireworks />
       {customBanner ? null : <CautionTape notice={notice} />}
       <a
         href="#main"
