@@ -2184,6 +2184,11 @@ function Desk({
                   writeNotes={can(shown, "notes") && can(real, "notes")}
                   players={minecraftPlayers}
                   minecraftBans={minecraftBans}
+                  onOpenBanGuide={
+                    can(shown, "banGuide") && can(real, "banGuide")
+                      ? () => navigateStaffArea("ban")
+                      : undefined
+                  }
                 />
                 {shown !== "streamer" ? (
                   <details className="staff-utility-search mt-4">

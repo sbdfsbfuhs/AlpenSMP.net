@@ -45,7 +45,7 @@ function describeTab(id: string, role: Role) {
     case "moderation":
       return can(role, "moderation")
         ? {
-            description: "Suche den Spielernamen und wähle den richtigen Treffer. Halte im Grund fest, was vorgefallen ist; bei einem befristeten Bann kommt die Dauer dazu.",
+            description: "Suche den exakten Minecraft-Namen und wähle den passenden Treffer. Beschreibe im Grund das konkrete Verhalten und vorhandene Hinweise. Wähle 1h, 1d, 7d, 30d oder Permanent; der Bann-Leitfaden zeigt die Beispiele des Teams.",
             purpose: "Ein konkreter Eintrag hilft dem Team, Entscheidungen einheitlich zu treffen und später nachzuvollziehen.",
           }
         : {
