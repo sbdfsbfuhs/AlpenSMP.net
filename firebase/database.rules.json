@@ -126,6 +126,9 @@
           "$other": {
             ".validate": false
           }
+        },
+        "publicTeamId": {
+          ".validate": "newData.isString() && newData.val().matches(/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i) && (!data.exists() || newData.val() == data.val()) && (auth.uid == root.child('staffUsers').child($name).child('uid').val() || root.child('staffByUid').child(auth.uid).child('role').val() == 'owner')"
         }
       }
     },
@@ -174,6 +177,27 @@
         },
         "minecraftName": {
           ".validate": "newData.isString() && newData.val().matches(/^[A-Za-z0-9_]{3,16}$/) && newData.val() == root.child('staffUsers').child($name).child('activityConsent').child('minecraftName').val()"
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
+    },
+    "publicTeamRoster": {
+      ".read": true,
+      ".write": "auth != null && auth.token.staffDeviceId != null && root.child('staffSecurityDevices').child(auth.uid).child(auth.token.staffDeviceId).child('revokedAt').val() == null && (root.child('staffSecurityDevices').child(auth.uid).child(auth.token.staffDeviceId).child('expiresAt').val() == null || root.child('staffSecurityDevices').child(auth.uid).child(auth.token.staffDeviceId).child('expiresAt').val() > now) && auth.token.email_verified == true && !auth.token.email.matches(/.*@staff\\.alpensmp\\.net$/) && root.child('staffUsers').child(root.child('staffByUid').child(auth.uid).child('username').val()).child('activityConsent').child('version').val() == 'staff-activity-v3' && root.child('staffByUid').child(auth.uid).child('disabled').val() != true && root.child('staffByUid').child(auth.uid).child('role').val() == 'owner' && root.child('staffByUid').child(auth.uid).child('username').val() == 'owner' && root.child('staffUsers/owner/uid').val() == auth.uid && root.child('staffUsers/owner/role').val() == 'owner' && root.child('staffUsers/owner/disabled').val() != true",
+      ".validate": "newData.hasChild('~synced') && newData.child('~synced').val() == true",
+      "~synced": {
+        ".validate": "newData.isBoolean() && newData.val() == true"
+      },
+      "$id": {
+        ".write": "auth != null && root.child('publicTeamRoster/~synced').val() == true && auth.token.staffDeviceId != null && root.child('staffSecurityDevices').child(auth.uid).child(auth.token.staffDeviceId).child('revokedAt').val() == null && (root.child('staffSecurityDevices').child(auth.uid).child(auth.token.staffDeviceId).child('expiresAt').val() == null || root.child('staffSecurityDevices').child(auth.uid).child(auth.token.staffDeviceId).child('expiresAt').val() > now) && auth.token.email_verified == true && !auth.token.email.matches(/.*@staff\\.alpensmp\\.net$/) && root.child('staffUsers').child(root.child('staffByUid').child(auth.uid).child('username').val()).child('activityConsent').child('version').val() == 'staff-activity-v3' && root.child('staffByUid').child(auth.uid).child('disabled').val() != true && ((root.child('staffByUid').child(auth.uid).child('role').val() == 'owner' && root.child('staffByUid').child(auth.uid).child('username').val() == 'owner' && root.child('staffUsers/owner/uid').val() == auth.uid && root.child('staffUsers/owner/role').val() == 'owner' && root.child('staffUsers/owner/disabled').val() != true) || (root.child('staffUsers').child(root.child('staffByUid').child(auth.uid).child('username').val()).child('uid').val() == auth.uid && root.child('staffUsers').child(root.child('staffByUid').child(auth.uid).child('username').val()).child('publicTeamId').val() == $id && root.child('staffUsers').child(root.child('staffByUid').child(auth.uid).child('username').val()).child('disabled').val() == false && root.child('staffDirectory').child(root.child('staffByUid').child(auth.uid).child('username').val()).child('disabled').val() == false && (!newData.exists() || (root.child('staffDirectory').child(root.child('staffByUid').child(auth.uid).child('username').val()).child('role').val() == newData.child('role').val() && root.child('staffChatProfiles').child(root.child('staffByUid').child(auth.uid).child('username').val()).child('minecraftName').val() == newData.child('minecraftName').val()))))",
+        ".validate": "$id.matches(/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i) && newData.hasChildren(['minecraftName', 'role']) && newData.child('minecraftName').isString() && newData.child('minecraftName').val().matches(/^[A-Za-z0-9_]{3,16}$/) && newData.child('role').isString() && (newData.child('role').val() == 'owner' || newData.child('role').val() == 'admin' || newData.child('role').val() == 'helper' || newData.child('role').val() == 'supporter' || newData.child('role').val() == 'streamer')",
+        "minecraftName": {
+          ".validate": "newData.isString() && newData.val().matches(/^[A-Za-z0-9_]{3,16}$/)"
+        },
+        "role": {
+          ".validate": "newData.isString() && (newData.val() == 'owner' || newData.val() == 'admin' || newData.val() == 'helper' || newData.val() == 'supporter' || newData.val() == 'streamer')"
         },
         "$other": {
           ".validate": false

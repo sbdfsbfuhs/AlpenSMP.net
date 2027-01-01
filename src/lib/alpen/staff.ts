@@ -34,6 +34,11 @@ import {
 } from "@/lib/alpen/minecraft";
 import { isPermanentBan, shouldArchivePermanentBan } from "./moderation.ts";
 import {
+  buildPublicTeamRoster,
+  isValidPublicTeamId,
+  publicTeamMemberFromProfile,
+} from "./public-team.ts";
+import {
   canCompleteFirstStaffPasswordSetup,
   internalStaffEmail,
   isInternalStaffEmail,
@@ -676,7 +681,72 @@ export async function syncStaffDirectory(actor: Pick<StaffSession, "role">) {
       fbRemove(`staffChatProfiles/${username}`),
     ]),
   ]);
-  return { synced: rows.length, removed: orphanedNames.length };
+  const publicTeamSynced = await syncPublicTeamRoster(actor);
+  return { synced: rows.length, removed: orphanedNames.length, publicTeamSynced };
+}
+
+export async function syncPublicTeamRoster(actor: Pick<StaffSession, "role">) {
+  if (actor.role !== "owner") throw new Error("Nur der Owner darf die öffentliche Teamliste synchronisieren.");
+  const [accounts, directory] = await Promise.all([
+    fbGet<Record<string, { uid?: string; disabled?: boolean; publicTeamId?: string }>>("staffUsers"),
+    fbGet<Record<string, { role?: string; disabled?: boolean }>>("staffDirectory"),
+  ]);
+  const activeNames = entries(accounts)
+    .filter(([, account]) => Boolean(account.uid) && account.disabled !== true)
+    .map(([username]) => staffName(username));
+  const profiles: Record<string, StaffProfile | null> = {};
+  await Promise.all(
+    activeNames.map(async (name) => {
+      profiles[name] = await fbGet<StaffProfile>(`staffChatProfiles/${encodeURIComponent(name)}`);
+    }),
+  );
+  await Promise.all(
+    activeNames.map(async (name) => {
+      const account = accounts?.[name];
+      if (
+        !account ||
+        !publicTeamMemberFromProfile(directory?.[name], profiles[name]) ||
+        isValidPublicTeamId(account.publicTeamId)
+      ) {
+        return;
+      }
+      account.publicTeamId = window.crypto.randomUUID();
+      await fbUpdate(`staffUsers/${encodeURIComponent(name)}`, {
+        publicTeamId: account.publicTeamId,
+      });
+    }),
+  );
+  const roster = buildPublicTeamRoster(accounts, directory, profiles);
+  await fbSet("publicTeamRoster", { "~synced": true, ...roster });
+  return Object.keys(roster).length;
+}
+
+async function syncPublicTeamMember(name: string) {
+  const [directory, profile, rosterState, account] = await Promise.all([
+    fbGet<{ role?: string; disabled?: boolean }>(`staffDirectory/${encodeURIComponent(name)}`),
+    fbGet<StaffProfile>(`staffChatProfiles/${encodeURIComponent(name)}`),
+    fbGet<Record<string, unknown>>("publicTeamRoster"),
+    fbGet<{ uid?: string; publicTeamId?: string }>(`staffUsers/${encodeURIComponent(name)}`),
+  ]);
+  const member = publicTeamMemberFromProfile(directory, profile);
+  if (rosterState?.["~synced"] !== true) {
+    if (member) throw new Error("Der Owner muss die Teamliste einmal im Staff-Center initialisieren.");
+    return;
+  }
+  if (!account?.uid) throw new Error("Das Staff-Konto ist nicht mehr verknüpft.");
+  if (!isValidPublicTeamId(account.publicTeamId) && member) {
+    account.publicTeamId = window.crypto.randomUUID();
+    await fbUpdate(`staffUsers/${encodeURIComponent(name)}`, {
+      publicTeamId: account.publicTeamId,
+    });
+  }
+  if (!isValidPublicTeamId(account.publicTeamId)) return;
+  const rosterPath = `publicTeamRoster/${encodeURIComponent(account.publicTeamId)}`;
+  if (member) {
+    await fbSet(rosterPath, member);
+  } else {
+    await fbRemove(rosterPath);
+  }
 }
 
 export async function saveStaffProfile(
@@ -742,6 +812,17 @@ export async function saveStaffProfile(
       );
     }
     throw error;
+  }
+  try {
+    const directory = await fbGet<{ role?: string }>(`staffDirectory/${encodeURIComponent(name)}`);
+    if (directory?.role === "owner") {
+      await syncPublicTeamRoster({ role: "owner" });
+    } else {
+      await syncPublicTeamMember(name);
+    }
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : "unbekannter Fehler";
+    throw new Error(`Profil wurde gespeichert, aber die öffentliche Teamliste konnte nicht aktualisiert werden: ${detail}`);
   }
   return {
     displayName: cleanName || undefined,
@@ -883,7 +964,19 @@ export async function createStaffAccount(input: {
     const detail = error instanceof Error ? error.message : "unbekannter Fehler";
     auditWarning = `Account ist angelegt, aber der Audit-Eintrag konnte nicht gespeichert werden: ${detail}`;
   }
-  return { ...(auditWarning ? { auditWarning } : {}) };
+  let websiteSyncWarning: string | undefined;
+  if (input.actorRole === "owner") {
+    try {
+      await syncPublicTeamRoster({ role: input.actorRole });
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : "unbekannter Fehler";
+      websiteSyncWarning = `Account ist angelegt, aber die Teamliste der Website konnte nicht aktualisiert werden: ${detail}`;
+    }
+  }
+  return {
+    ...(auditWarning ? { auditWarning } : {}),
+    ...(websiteSyncWarning ? { websiteSyncWarning } : {}),
+  };
 }
 
 async function describeLogin(token: string) {
@@ -952,6 +1045,13 @@ export async function setStaffRole(username: string, role: string, actor: string
     disabled: row.disabled === true,
     lateDays: lateDays(row.lateDays, row.lateDaysVersion),
   });
+  let websiteSyncWarning: string | undefined;
+  try {
+    await syncPublicTeamRoster({ role: actorRole });
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : "unbekannter Fehler";
+    websiteSyncWarning = `Rolle wurde gespeichert, aber die Teamliste der Website konnte nicht aktualisiert werden: ${detail}`;
+  }
   let auditWarning: string | undefined;
   try {
     await logStaff(actor, "Rolle geändert", `${name} · ${safeRole}`, name);
@@ -966,7 +1066,10 @@ export async function setStaffRole(username: string, role: string, actor: string
     }
     auditWarning = `Rolle wurde gespeichert, aber der Audit-Eintrag konnte nicht gespeichert werden: ${detail}`;
   }
-  return { auditWarning };
+  return {
+    auditWarning,
+    ...(websiteSyncWarning ? { websiteSyncWarning } : {}),
+  };
 }
 
 export async function setStaffPaused(username: string, paused: boolean, actor: string, actorRole: string) {
@@ -996,6 +1099,16 @@ export async function setStaffPaused(username: string, paused: boolean, actor: s
     lateDays: lateDays(row.lateDays, row.lateDaysVersion),
   });
   await logStaff(actor, paused ? "Account pausiert" : "Account freigegeben", name, name);
+  let websiteSyncWarning: string | undefined;
+  if (actorRole === "owner") {
+    try {
+      await syncPublicTeamRoster({ role: actorRole });
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : "unbekannter Fehler";
+      websiteSyncWarning = `Accountstatus ist gespeichert, aber die Teamliste der Website konnte nicht aktualisiert werden: ${detail}`;
+    }
+  }
+  return { ...(websiteSyncWarning ? { websiteSyncWarning } : {}) };
 }
 
 export async function syncMinecraftStaffActivity() {
@@ -1128,17 +1241,28 @@ export async function removeStaffAccount(username: string, actor: string, actorR
       fbRemove(`staffChatProfiles/${name}`),
     ]);
   }
+  let websiteSyncWarning: string | undefined;
+  if (actorRole === "owner") {
+    try {
+      await syncPublicTeamRoster({ role: actorRole });
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : "unbekannter Fehler";
+      websiteSyncWarning = `Account wurde entfernt, aber die Teamliste der Website konnte nicht aktualisiert werden: ${detail}`;
+    }
+  }
   const authWarning = `Das Firebase-Login ${internalStaffEmail(name)} bleibt bestehen. Wenn du denselben Namen erneut anlegst, muss der Owner dieses Login vorher manuell in Firebase Authentication löschen.`;
+  let auditWarning: string | undefined;
   try {
     await logStaff(actor, "Account gelöscht", name, name);
-    return { authWarning };
   } catch (error) {
     const detail = error instanceof Error ? error.message : "unbekannter Fehler";
-    return {
-      authWarning,
-      auditWarning: `Das Sicherheitsprotokoll konnte nicht aktualisiert werden (${detail}).`,
-    };
+    auditWarning = `Das Sicherheitsprotokoll konnte nicht aktualisiert werden (${detail}).`;
   }
+  return {
+    authWarning,
+    ...(auditWarning ? { auditWarning } : {}),
+    ...(websiteSyncWarning ? { websiteSyncWarning } : {}),
+  };
 }
 
 export async function loginStaff(

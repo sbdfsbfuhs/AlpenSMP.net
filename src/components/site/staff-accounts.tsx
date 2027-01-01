@@ -195,7 +195,7 @@ export function Accounts({ note, actor }: { note: (text: string) => void; actor:
                   actorRole: actor.role,
                   inviteEmail: normalizedInviteEmail,
                 })
-                  .then(async ({ auditWarning }) => {
+                  .then(async ({ auditWarning, websiteSyncWarning }) => {
                     const accountName = username.trim();
                     setUsername("");
                     setInviteEmail("");
@@ -213,6 +213,7 @@ export function Accounts({ note, actor }: { note: (text: string) => void; actor:
                     note([
                       `Account angelegt. Passwort-Link an ${normalizedInviteEmail} gesendet.`,
                       auditWarning,
+                      websiteSyncWarning,
                       notifyWarning,
                     ].filter(Boolean).join(" "));
                   })
@@ -327,8 +328,8 @@ export function Accounts({ note, actor }: { note: (text: string) => void; actor:
                   onClick={() => {
                     setSyncingDirectory(true);
                     void syncStaffDirectory(actor)
-                      .then(({ synced, removed }) => note(
-                        `Teamverzeichnis aktualisiert (${synced} Konten; ${removed} verwaiste Einträge entfernt).`,
+                      .then(({ synced, removed, publicTeamSynced }) => note(
+                        `Teamverzeichnis und Homepage-Team aktualisiert (${synced} Konten; ${removed} verwaiste Einträge entfernt; ${publicTeamSynced} öffentliche Profile).`,
                       ))
                       .catch((error) =>
                         note(error instanceof Error ? error.message : "Teamverzeichnis konnte nicht synchronisiert werden."),
@@ -468,17 +469,24 @@ function AccountCard({
   );
 
   async function changePausedState() {
+    let result: Awaited<ReturnType<typeof setStaffPaused>>;
     try {
-      await setStaffPaused(name, !item.disabled, actor.username, actor.role);
+      result = await setStaffPaused(name, !item.disabled, actor.username, actor.role);
     } catch (error) {
       note(error instanceof Error ? error.message : "Pausenstatus konnte nicht gespeichert werden.");
       return;
     }
     try {
       await syncMinecraftStaffActivity();
-      note(item.disabled ? "Account frei; Minecraft-Zuordnung synchronisiert." : "Account pausiert; Minecraft-Zuordnung entfernt.");
+      note([
+        item.disabled ? "Account frei; Minecraft-Zuordnung synchronisiert." : "Account pausiert; Minecraft-Zuordnung entfernt.",
+        result.websiteSyncWarning,
+      ].filter(Boolean).join(" "));
     } catch (error) {
-      note(`Accountstatus gespeichert, aber Minecraft-Zuordnung nicht synchronisiert: ${error instanceof Error ? error.message : "unbekannter Fehler"}`);
+      note([
+        `Accountstatus gespeichert, aber Minecraft-Zuordnung nicht synchronisiert: ${error instanceof Error ? error.message : "unbekannter Fehler"}`,
+        result.websiteSyncWarning,
+      ].filter(Boolean).join(" "));
     }
   }
 
@@ -493,13 +501,13 @@ function AccountCard({
     }
     try {
       await syncMinecraftStaffActivity();
-      const warnings = [result.authWarning, result.auditWarning].filter(Boolean).join(" ");
+      const warnings = [result.authWarning, result.auditWarning, result.websiteSyncWarning].filter(Boolean).join(" ");
       note(
         `${warnings} Minecraft-Zuordnung synchronisiert.`,
       );
     } catch (error) {
       const syncWarning = `Minecraft-Zuordnung nicht synchronisiert: ${error instanceof Error ? error.message : "unbekannter Fehler"}`;
-      note(`${[result.authWarning, result.auditWarning].filter(Boolean).join(" ")} ${syncWarning}`);
+      note(`${[result.authWarning, result.auditWarning, result.websiteSyncWarning].filter(Boolean).join(" ")} ${syncWarning}`);
     }
   }
 
@@ -557,13 +565,14 @@ function AccountCard({
                 </select>
                 <button type="button" className="btn-ghost" onClick={() => {
                   if (role === "owner" && !window.confirm("Diese Person wird Owner und darf alles.")) return;
-                  void setStaffRole(name, role, actor.username, actor.role).then(async ({ auditWarning }) => {
+                  void setStaffRole(name, role, actor.username, actor.role).then(async ({ auditWarning, websiteSyncWarning }) => {
                     try {
                       await syncMinecraftStaffActivity();
-                      note([auditWarning, "Rolle gespeichert; Minecraft-Zuordnung synchronisiert."].filter(Boolean).join(" "));
+                      note([auditWarning, websiteSyncWarning, "Rolle gespeichert; Minecraft-Zuordnung synchronisiert."].filter(Boolean).join(" "));
                     } catch (error) {
                       note([
                         auditWarning,
+                        websiteSyncWarning,
                         `Rolle gespeichert, aber Minecraft-Zuordnung nicht synchronisiert: ${error instanceof Error ? error.message : "unbekannter Fehler"}`,
                       ].filter(Boolean).join(" "));
                     }

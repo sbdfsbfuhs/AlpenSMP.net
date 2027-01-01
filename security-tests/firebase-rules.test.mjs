@@ -15,6 +15,8 @@ const activityConsent = {
   acceptedAt: 1_800_000_000_000,
   minecraftName: "TestPlayer",
 };
+const ownerPublicTeamId = "00000000-0000-4000-8000-000000000001";
+const helperPublicTeamId = "00000000-0000-4000-8000-000000000002";
 const staffUids = [
   "owner-uid",
   "admin-uid",
@@ -59,9 +61,9 @@ before(async () => {
         "expired-owner-uid": { username: "expiredowner", role: "owner", disabled: false, email: "expired-owner@example.test" },
       },
       staffUsers: {
-        owner: { uid: "owner-uid", role: "owner", disabled: false, email: "owner@example.test", activityConsent },
+        owner: { uid: "owner-uid", role: "owner", disabled: false, email: "owner@example.test", activityConsent, publicTeamId: ownerPublicTeamId },
         admin: { uid: "admin-uid", role: "admin", disabled: false, email: "admin@example.test", activityConsent },
-        helper: { uid: "helper-uid", role: "helper", disabled: false, email: "helper@example.test", activityConsent },
+        helper: { uid: "helper-uid", role: "helper", disabled: false, email: "helper@example.test", activityConsent, publicTeamId: helperPublicTeamId },
         supporter: { uid: "supporter-uid", role: "supporter", disabled: false, email: "supporter@example.test", activityConsent },
         builder: { uid: "builder-uid", role: "builder", disabled: false, email: "builder@example.test", activityConsent },
         buildmanager: { uid: "buildmanager-uid", role: "buildmanager", disabled: false, email: "buildmanager@example.test", activityConsent },
@@ -97,6 +99,14 @@ before(async () => {
         builder: { role: "builder", disabled: false, lateDays: 3 },
         buildertwo: { role: "builder", disabled: false, lateDays: 3 },
         buildmanager: { role: "buildmanager", disabled: false, lateDays: 3 },
+      },
+      staffChatProfiles: {
+        owner: { displayName: "Owner", profileColor: "#e1062c", minecraftName: "TestPlayer" },
+        helper: { displayName: "Helper", profileColor: "#14b8a6", minecraftName: "TestPlayer" },
+      },
+      publicTeamRoster: {
+        "~synced": true,
+        [ownerPublicTeamId]: { minecraftName: "TestPlayer", role: "owner" },
       },
       staffOpen: {
         owner: { open: true, role: "owner" },
@@ -220,6 +230,55 @@ test("chat profiles are visible to active staff and editable only by their owner
   ));
   await assertFails(get(ref(db("paused-helper-uid", false, "paused-helper@example.test"), "staffChatProfiles/owner")));
   await assertFails(get(ref(environment.unauthenticatedContext().database(), "staffChatProfiles/owner")));
+});
+
+test("public team roster reveals only approved fields and restricts writes to owners or the member", async () => {
+  const anonymous = environment.unauthenticatedContext().database();
+  const publicRoster = await assertSucceeds(get(ref(anonymous, "publicTeamRoster")));
+  assert.deepEqual(publicRoster.val(), {
+    "~synced": true,
+    [ownerPublicTeamId]: { minecraftName: "TestPlayer", role: "owner" },
+  });
+  await assertFails(get(ref(anonymous, "staffUsers")));
+
+  const helper = db("helper-uid");
+  await assertSucceeds(update(ref(helper, "staffUsers/helper"), {
+    publicTeamId: helperPublicTeamId,
+  }));
+  await assertFails(update(ref(helper, "staffUsers/helper"), {
+    publicTeamId: "00000000-0000-4000-8000-000000000003",
+  }));
+  await assertFails(update(ref(helper, "staffUsers/owner"), {
+    publicTeamId: helperPublicTeamId,
+  }));
+  await assertSucceeds(set(ref(helper, `publicTeamRoster/${helperPublicTeamId}`), {
+    minecraftName: "OtherPlayer",
+    role: "helper",
+  }));
+  await assertFails(set(ref(helper, `publicTeamRoster/${helperPublicTeamId}`), {
+    minecraftName: "OtherPlayer",
+    role: "owner",
+  }));
+  await assertFails(set(ref(helper, `publicTeamRoster/${helperPublicTeamId}`), {
+    minecraftName: "OtherPlayer",
+    role: "helper",
+    email: "private@example.test",
+  }));
+  await assertFails(set(ref(helper, `publicTeamRoster/${ownerPublicTeamId}`), {
+    minecraftName: "TestPlayer",
+    role: "owner",
+  }));
+
+  const owner = db("owner-uid");
+  await assertSucceeds(set(ref(owner, "publicTeamRoster"), {
+    "~synced": true,
+    [ownerPublicTeamId]: { minecraftName: "TestPlayer", role: "owner" },
+    [helperPublicTeamId]: { minecraftName: "OtherPlayer", role: "helper" },
+  }));
+  await assertFails(set(ref(owner, "publicTeamRoster"), {
+    "~synced": true,
+    [ownerPublicTeamId]: { minecraftName: "TestPlayer", role: "owner", email: "private@example.test" },
+  }));
 });
 
 test("unverified accounts can read only their own active setup records", async () => {
