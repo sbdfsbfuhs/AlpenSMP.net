@@ -28,8 +28,10 @@ export interface MascotPeekOptions {
 export interface MascotPeek {
   /** Sofort auftreten, wahlweise mit eigenem Satz. */
   show(line?: string): void;
-  /** true: ganz aus dem Bild, z. B. solange der KI-Chat offen ist. */
+  /** true: ganz aus dem Bild, wenn eine Bildschirmtastatur Platz braucht. */
   setAway(away: boolean): void;
+  /** Hält die Figur sichtbar, solange der Chat geöffnet ist. */
+  setChatOpen(open: boolean): void;
   play(name: MascotAction): void;
   dispose(): void;
 }
@@ -72,6 +74,7 @@ export function createMascotPeek(options: MascotPeekOptions): MascotPeek {
 
   let next = 0;
   let away = false;
+  let chatOpen = false;
   let held = false;
   let timers: number[] = [];
   const clear = () => {
@@ -88,6 +91,7 @@ export function createMascotPeek(options: MascotPeekOptions): MascotPeek {
     if (!away && !reduced.matches) later(() => show(), pause);
   };
   const leave = () => {
+    if (chatOpen) return;
     // Solange die Maus oder der Fokus darauf liegt, bleibt die Figur da
     if (held || root.querySelector(":focus-visible")) {
       clear();
@@ -130,7 +134,18 @@ export function createMascotPeek(options: MascotPeekOptions): MascotPeek {
       away = value;
       root.classList.toggle("is-away", away);
       root.inert = away;
-      rest();
+      if (away) rest();
+      else if (chatOpen) show();
+      else rest();
+    },
+    setChatOpen(value) {
+      if (value === chatOpen) return;
+      chatOpen = value;
+      if (chatOpen) {
+        if (!away && !root.classList.contains("is-out")) show();
+      } else {
+        rest();
+      }
     },
     play: (name) => mascot.play(name),
     dispose() {

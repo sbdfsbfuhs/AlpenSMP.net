@@ -130,6 +130,42 @@ export function SiteMascot(
   settingsRef.current = settings;
   chatRef.current = chat;
 
+  const place = useCallback(() => {
+    const node = spot.current;
+    if (!node) return;
+    const margin = 8;
+    const rect = node.getBoundingClientRect();
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const narrow = vw <= 760 || !window.matchMedia("(pointer: fine)").matches;
+    const width = Math.min(420, vw - margin * 2);
+    const left = Math.max(
+      margin,
+      Math.min(rect.left + rect.width / 2 - width / 2, vw - width - margin),
+    );
+    if (narrow) {
+      const isAway = awayRef.current;
+      const bottom = isAway ? margin : Math.max(margin, vh - rect.top + margin);
+      const maxHeight = isAway
+        ? vh - margin * 2
+        : Math.max(160, Math.min(vh - bottom - margin, rect.top - margin * 2));
+      setBox({
+        left: margin,
+        width: Math.max(160, vw - margin * 2),
+        bottom,
+        maxHeight,
+      });
+      return;
+    }
+    if (rect.top < vh / 2) {
+      const top = Math.max(margin, Math.min(rect.bottom + margin, vh - margin - 96));
+      setBox({ left, width, top, maxHeight: Math.max(96, vh - top - margin) });
+      return;
+    }
+    const bottom = Math.max(margin, Math.min(vh - rect.top + margin, vh - margin - 96));
+    setBox({ left, width, bottom, maxHeight: Math.max(96, vh - bottom - margin) });
+  }, []);
+
   useEffect(() => {
     setPortalReady(true);
   }, []);
@@ -228,7 +264,8 @@ export function SiteMascot(
             onHide: () => hideRef.current(),
           });
           peekRef.current = peek;
-          if (chatRef.current || awayRef.current) peek.setAway(true);
+          if (awayRef.current) peek.setAway(true);
+          if (chatRef.current) peek.setChatOpen(true);
           sendFigureAction(actRef.current);
 
           figure = parent.querySelector<HTMLButtonElement>(".mascot-peek-figure");
@@ -307,10 +344,11 @@ export function SiteMascot(
       peek?.dispose();
       if (peekRef.current === peek) peekRef.current = null;
     };
-  }, [hidden, portalReady, sendFigureAction]);
+  }, [hidden, place, portalReady, sendFigureAction]);
 
   useEffect(() => {
-    peekRef.current?.setAway(chat || away);
+    peekRef.current?.setAway(away);
+    peekRef.current?.setChatOpen(chat);
   }, [away, chat]);
 
   useEffect(() => {
@@ -384,37 +422,6 @@ export function SiteMascot(
     };
   }, []);
 
-  function place() {
-    const node = spot.current;
-    if (!node) return;
-    const margin = 8;
-    const rect = node.getBoundingClientRect();
-    const vw = window.innerWidth;
-    const vh = window.innerHeight;
-    const narrow = vw <= 760 || !window.matchMedia("(pointer: fine)").matches;
-    const width = Math.min(420, vw - margin * 2);
-    const left = Math.max(
-      margin,
-      Math.min(rect.left + rect.width / 2 - width / 2, vw - width - margin),
-    );
-    if (narrow) {
-      setBox({
-        left: margin,
-        width: Math.max(160, vw - margin * 2),
-        bottom: margin,
-        maxHeight: Math.max(160, vh - margin * 2),
-      });
-      return;
-    }
-    if (rect.top < vh / 2) {
-      const top = Math.max(margin, Math.min(rect.bottom + margin, vh - margin - 96));
-      setBox({ left, width, top, maxHeight: Math.max(96, vh - top - margin) });
-      return;
-    }
-    const bottom = Math.max(margin, Math.min(vh - rect.top + margin, vh - margin - 96));
-    setBox({ left, width, bottom, maxHeight: Math.max(96, vh - bottom - margin) });
-  }
-
   function openChat() {
     lastTouch.current = Date.now();
     setClosing(false);
@@ -473,7 +480,7 @@ export function SiteMascot(
   useEffect(() => {
     if (!chat) return;
     place();
-  }, [chat, spotPos]);
+  }, [chat, place, spotPos, away]);
 
   useEffect(() => {
     if (!chat) return;
@@ -484,7 +491,7 @@ export function SiteMascot(
       window.removeEventListener("scroll", onMove, true);
       window.removeEventListener("resize", onMove);
     };
-  }, [chat]);
+  }, [chat, place]);
 
   useEffect(() => {
     const node = logRef.current;

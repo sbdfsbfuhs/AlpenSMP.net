@@ -2016,9 +2016,7 @@
     left: 0 !important;
     right: 0;
     top: auto !important;
-    bottom: 0 !important;
     width: 100% !important;
-    max-height: min(78dvh, calc(100% - env(safe-area-inset-bottom))) !important;
     border-radius: 1.25rem 1.25rem 0 0;
     padding-bottom: env(safe-area-inset-bottom);
   }
