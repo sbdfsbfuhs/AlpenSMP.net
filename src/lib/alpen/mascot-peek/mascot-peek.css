@@ -18,5 +18,13 @@
 .mascot-peek-fallback button { min-height: 40px; padding: 8px 12px; border: 1px solid #4a1f29; border-radius: 999px; background: #14080b; color: #fff6f6; font: inherit; font-weight: 700; cursor: pointer; }
 .mascot-peek-fallback button:focus-visible { outline: 2px solid #ffc1c7; outline-offset: 3px; }
 @media (hover: none) { .mascot-peek-hide { visibility: hidden; pointer-events: none; } .mascot-peek.is-out .mascot-peek-hide { opacity: 1; visibility: visible; pointer-events: auto; } }
+@media (max-width: 600px) and (hover: none) {
+  .mascot-peek-figure {
+    transform: translate(12%, 4%) rotate(6deg);
+  }
+  .mascot-peek.is-out .mascot-peek-figure {
+    transform: translate(0, 0) rotate(-2deg);
+  }
+}
 @media (max-width: 760px) { .mascot-peek { --size: 0.78; } .mascot-peek-figure { transform: translate(65%, 12%) rotate(8deg); } }
 @media (prefers-reduced-motion: reduce) { .mascot-peek *, .mascot-peek.is-out * { transition: none !important; } }
