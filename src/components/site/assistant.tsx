@@ -1,5 +1,5 @@
 import { Send, X } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { replyTo, type KiAction } from "@/lib/alpen/assistant";
 import {
@@ -10,7 +10,6 @@ import {
   type Act,
   type MascotSettings,
 } from "@/lib/alpen/mascot";
-import { MascotView } from "@/components/site/mascot-art";
 import { DiscordLink, TikTokLink } from "@/components/site/shell";
 import { fbGet } from "@/lib/alpen/staff";
 
@@ -18,7 +17,10 @@ type Msg = { role: "bot" | "user"; text: string; actions?: KiAction[] };
 
 const PAGE_QUIPS: Record<string, string[]> = {
   index: ["Frag mich nach der IP oder den Regeln.", "Ich sitz hier, falls du was brauchst."],
-  server: ["Tipp: Die IP kannst du mit einem Klick kopieren.", "Java ohne Port, Bedrock mit 19132."],
+  server: [
+    "Tipp: Die IP kannst du mit einem Klick kopieren.",
+    "Java ohne Port, Bedrock mit 19132.",
+  ],
   features: ["Claims, Homes und Voice. Frag einfach."],
   regeln: ["Fair Play ist hier wichtig.", "Unsicher bei einem Mod? Frag mich."],
   guide: ["Die Befehle kann ich dir auch erklären."],
@@ -26,7 +28,10 @@ const PAGE_QUIPS: Record<string, string[]> = {
   community: ["Komm in den Discord.", "Discord ist freiwillig."],
   faq: ["Steht deine Frage nicht dabei? Ich kenn das Regelwerk."],
   kontakt: ["Kurze Frage? Ich antworte. Sonst das Ticket."],
-  prefix: ["Wähle erst deinen Teamnamen. Danach gestalten wir den Prefix zusammen.", "Der Team-Prefix. Nicht dein Spielername."],
+  prefix: [
+    "Wähle erst deinen Teamnamen. Danach gestalten wir den Prefix zusammen.",
+    "Der Team-Prefix. Nicht dein Spielername.",
+  ],
   team: ["Öffentliche Fragen beantworte ich auf den anderen Seiten."],
 };
 
@@ -104,6 +109,7 @@ export function SiteMascot({
   home?: string;
 }) {
   const spot = useRef<HTMLSpanElement>(null);
+  const figureRef = useRef<HTMLIFrameElement>(null);
   const [settings, setSettings] = useState<MascotSettings>(MASCOT_DEFAULT);
   const [act, setAct] = useState<Act>("sit");
   const [chat, setChat] = useState(false);
@@ -117,13 +123,24 @@ export function SiteMascot({
   } | null>(null);
   const [text, setText] = useState("");
   const [msgs, setMsgs] = useState<Msg[]>([{ role: "bot", text: STARTER }]);
-  const [gaze, setGaze] = useState({ x: 0, y: 0 });
   const [quip, setQuip] = useState<string | null>(null);
   const [hidden, setHidden] = useState(false);
   const [away, setAway] = useState(false);
   const [portalReady, setPortalReady] = useState(false);
   const [spotPos, setSpotPos] = useState<{ x: number; y: number } | null>(null);
   const [dragging, setDragging] = useState(false);
+  const sendFigureAction = useCallback((state: Act) => {
+    const action =
+      state === "wave"
+        ? "wave"
+        : state === "hop" || state === "pet"
+          ? "jump"
+          : state === "look" || state === "scratch" || state === "bored"
+            ? "think"
+            : null;
+    if (action)
+      figureRef.current?.contentWindow?.postMessage({ type: "alpenki-figur", action }, "*");
+  }, []);
   const dragRef = useRef(false);
   const chatRef = useRef(false);
   const awayRef = useRef(false);
@@ -197,6 +214,10 @@ export function SiteMascot({
   }, [settings.mode, settings.order]);
 
   useEffect(() => {
+    sendFigureAction(act);
+  }, [act, sendFigureAction]);
+
+  useEffect(() => {
     setHidden(window.localStorage.getItem("alpen-mascot-hidden") === "1");
   }, []);
 
@@ -204,7 +225,10 @@ export function SiteMascot({
     if (window.sessionStorage.getItem("alpen-waved") === "1") return;
     window.sessionStorage.setItem("alpen-waved", "1");
     setAct("wave");
-    const id = window.setTimeout(() => setAct((current) => (current === "wave" ? "sit" : current)), waveHold());
+    const id = window.setTimeout(
+      () => setAct((current) => (current === "wave" ? "sit" : current)),
+      waveHold(),
+    );
     return () => window.clearTimeout(id);
   }, []);
 
@@ -243,14 +267,26 @@ export function SiteMascot({
         const mode = settingsRef.current.mode;
         const ordered = readOrder(settingsRef.current.order);
         const current = actRef.current;
-        if (mode === "auto" && !ordered && !chatRef.current && !dragRef.current && !awayRef.current && Date.now() >= lockUntil.current) {
+        if (
+          mode === "auto" &&
+          !ordered &&
+          !chatRef.current &&
+          !dragRef.current &&
+          !awayRef.current &&
+          Date.now() >= lockUntil.current
+        ) {
           const idleFor = Date.now() - lastTouch.current;
           if (fine && idleFor > 40000 && idleFor < 80000 && current === "sit") {
             setAct("wave");
-            window.setTimeout(() => setAct((value) => (value === "wave" ? "sit" : value)), waveHold());
-          } else if (idleFor > (fine ? 80000 : 70000) && current !== "sleep" && current !== "wave") setAct("sleep");
+            window.setTimeout(
+              () => setAct((value) => (value === "wave" ? "sit" : value)),
+              waveHold(),
+            );
+          } else if (idleFor > (fine ? 80000 : 70000) && current !== "sleep" && current !== "wave")
+            setAct("sleep");
           else if (current === "sit" && (fine || Math.random() < 0.35)) {
-            const extra = (["look", "scratch", "scarf"] as Act[])[Math.floor(Math.random() * 3)] ?? "look";
+            const extra =
+              (["look", "scratch", "scarf"] as Act[])[Math.floor(Math.random() * 3)] ?? "look";
             setAct(extra);
             window.setTimeout(() => {
               if (["look", "scratch", "scarf"].includes(actRef.current)) setAct("sit");
@@ -269,7 +305,9 @@ export function SiteMascot({
 
   useEffect(() => {
     const fine = window.matchMedia("(pointer: fine)").matches;
-    const lines = [line, ...quipsFor(home)].filter((item, index, all) => item && all.indexOf(item) === index);
+    const lines = [line, ...quipsFor(home)].filter(
+      (item, index, all) => item && all.indexOf(item) === index,
+    );
     const pick = () => {
       const choices = lines.filter((item) => item !== quipRef.current);
       const next = choices[Math.floor(Math.random() * choices.length)] ?? lines[0];
@@ -319,7 +357,10 @@ export function SiteMascot({
     const vh = window.innerHeight;
     const narrow = vw <= 760 || !window.matchMedia("(pointer: fine)").matches;
     const width = Math.min(420, vw - margin * 2);
-    const left = Math.max(margin, Math.min(rect.left + rect.width / 2 - width / 2, vw - width - margin));
+    const left = Math.max(
+      margin,
+      Math.min(rect.left + rect.width / 2 - width / 2, vw - width - margin),
+    );
     if (narrow) {
       setBox({
         left: margin,
@@ -346,7 +387,10 @@ export function SiteMascot({
     if (actRef.current === "sleep") setAct("sit");
     else {
       setAct("wave");
-      window.setTimeout(() => setAct((current) => (current === "wave" ? "sit" : current)), waveHold());
+      window.setTimeout(
+        () => setAct((current) => (current === "wave" ? "sit" : current)),
+        waveHold(),
+      );
     }
     place();
   }
@@ -356,26 +400,10 @@ export function SiteMascot({
     window.setTimeout(() => {
       setChat(false);
       setClosing(false);
-      if (settingsRef.current.mode === "auto" && !readOrder(settingsRef.current.order)) setAct("sit");
+      if (settingsRef.current.mode === "auto" && !readOrder(settingsRef.current.order))
+        setAct("sit");
     }, 320);
   }
-
-  useEffect(() => {
-    if (!window.matchMedia("(pointer: fine)").matches) return;
-    const follow = (event: globalThis.MouseEvent) => {
-      const node = spot.current;
-      if (!node || actRef.current === "sleep" || actRef.current === "pet") return;
-      const rect = node.getBoundingClientRect();
-      const x = (event.clientX - (rect.left + rect.width / 2)) / 180;
-      const y = (rect.top + rect.height * 0.42 - event.clientY) / 180;
-      setGaze({
-        x: Math.max(-1, Math.min(1, x)),
-        y: Math.max(-0.75, Math.min(0.75, y)),
-      });
-    };
-    window.addEventListener("mousemove", follow);
-    return () => window.removeEventListener("mousemove", follow);
-  }, []);
 
   function onPointerDown(event: React.PointerEvent<HTMLButtonElement>) {
     if (event.button !== 0 || event.pointerType !== "mouse") return;
@@ -429,9 +457,14 @@ export function SiteMascot({
     const intent = readOrder(q);
     if (intent) window.dispatchEvent(new CustomEvent("alpen-mascot-order", { detail: intent }));
     const asked = /[?]|\b(was|wie|wo|wann|darf|gibt|regel|ip|mod|home|tpa|wer|welche)\b/i.test(q);
-    const reply = intent && !asked ? { text: mascotLine(intent), actions: [] as KiAction[] } : replyTo(q);
+    const reply =
+      intent && !asked ? { text: mascotLine(intent), actions: [] as KiAction[] } : replyTo(q);
     setText("");
-    setMsgs((list) => [...list, { role: "user", text: q }, { role: "bot", text: reply.text, actions: reply.actions }]);
+    setMsgs((list) => [
+      ...list,
+      { role: "user", text: q },
+      { role: "bot", text: reply.text, actions: reply.actions },
+    ]);
     lastTouch.current = Date.now();
   }
 
@@ -463,27 +496,31 @@ export function SiteMascot({
   }
 
   if (hidden) {
-    const restore =
-      !portalReady
-        ? null
-        : createPortal(
-            <button
-              type="button"
-              className="mascot-restore"
-              onClick={() => {
-                window.localStorage.removeItem("alpen-mascot-hidden");
-                setHidden(false);
-              }}
-            >
-              AlpenKI
-            </button>,
-            document.body,
-          );
+    const restore = !portalReady
+      ? null
+      : createPortal(
+          <button
+            type="button"
+            className="mascot-restore"
+            onClick={() => {
+              window.localStorage.removeItem("alpen-mascot-hidden");
+              setHidden(false);
+            }}
+          >
+            AlpenKI
+          </button>,
+          document.body,
+        );
     return inset ? restore : <div className="shell">{restore}</div>;
   }
 
   const mascot = (
-    <div className={`mascot-dock ${away ? "is-away" : ""}`} style={spotPos ? { left: spotPos.x, top: spotPos.y, right: "auto", bottom: "auto" } : undefined}>
+    <div
+      className={`mascot-dock ${away ? "is-away" : ""}`}
+      style={
+        spotPos ? { left: spotPos.x, top: spotPos.y, right: "auto", bottom: "auto" } : undefined
+      }
+    >
       <button type="button" className="mascot-hide" onClick={hideMascot}>
         Ausblenden
       </button>
@@ -524,7 +561,18 @@ export function SiteMascot({
               ♥
             </span>
           ) : null}
-          <MascotView act={act} gaze={act === "sleep" || act === "pet" ? { x: 0, y: 0 } : gaze} cling={dragging} />
+          <iframe
+            ref={figureRef}
+            className="mascot-3d-frame"
+            src="/alpenki-companion.html"
+            title="AlpenKI"
+            loading="eager"
+            referrerPolicy="no-referrer"
+            sandbox="allow-scripts"
+            tabIndex={-1}
+            aria-hidden="true"
+            onLoad={() => sendFigureAction(act)}
+          />
         </span>
       </button>
       {chat && box && typeof document !== "undefined"
@@ -546,7 +594,12 @@ export function SiteMascot({
                   <p className="text-sm font-semibold">AlpenKI</p>
                   <p className="text-xs text-muted">Automatischer Assistent, kein Mensch.</p>
                 </div>
-                <button type="button" className="grid size-9 place-items-center text-muted" aria-label="Schließen" onClick={closeChat}>
+                <button
+                  type="button"
+                  className="grid size-9 place-items-center text-muted"
+                  aria-label="Schließen"
+                  onClick={closeChat}
+                >
                   <X className="size-4" />
                 </button>
               </header>
@@ -568,8 +621,19 @@ export function SiteMascot({
                   send();
                 }}
               >
-                <input className="field" value={text} maxLength={200} placeholder="Frag mich oder sag: setz dich" aria-label="Nachricht eingeben" onChange={(e) => setText(e.target.value)} />
-                <button type="submit" className="grid size-11 shrink-0 place-items-center rounded-md bg-brand text-fg" aria-label="Senden">
+                <input
+                  className="field"
+                  value={text}
+                  maxLength={200}
+                  placeholder="Frag mich oder sag: setz dich"
+                  aria-label="Nachricht eingeben"
+                  onChange={(e) => setText(e.target.value)}
+                />
+                <button
+                  type="submit"
+                  className="grid size-11 shrink-0 place-items-center rounded-md bg-brand text-fg"
+                  aria-label="Senden"
+                >
                   <Send className="size-4" />
                 </button>
               </form>
