@@ -7,102 +7,19 @@ import { SITE } from "@/lib/alpen/site";
 
 type RunObstacle = { x: number; h: number; kind: "stone" | "ore" | "log" };
 
-function drawBuddy(ctx: CanvasRenderingContext2D, x: number, feet: number, t: number, air: boolean, alive: boolean) {
-  const bob = air ? 0 : Math.sin(t * 10) * 2;
-  const step = air ? 0.6 : Math.sin(t * 12);
-  ctx.save();
-  ctx.translate(x, feet + bob);
-  ctx.fillStyle = "rgba(0,0,0,0.28)";
-  ctx.beginPath();
-  ctx.ellipse(18, 4, air ? 12 : 16, 4, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.strokeStyle = "#d9a88f";
-  ctx.lineWidth = 5;
-  ctx.lineCap = "round";
-  ctx.beginPath();
-  ctx.moveTo(12, -18);
-  ctx.lineTo(12 - step * 8, -2);
-  ctx.moveTo(24, -18);
-  ctx.lineTo(24 + step * 8, -2);
-  ctx.stroke();
-  ctx.fillStyle = "#f0cbb8";
-  ctx.beginPath();
-  ctx.ellipse(18, -34, 16, 18, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = "#e1062c";
-  ctx.beginPath();
-  ctx.ellipse(18, -42, 12, 5, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillRect(26, -42, 5, 14 + Math.sin(t * 4) * 2);
-  ctx.fillStyle = "#f0cbb8";
-  ctx.beginPath();
-  ctx.arc(18, -60, 16, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.beginPath();
-  ctx.ellipse(8, -78, 5, 11, -0.3, 0, Math.PI * 2);
-  ctx.ellipse(28, -78, 5, 11, 0.3, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = "#e1062c";
-  ctx.beginPath();
-  ctx.ellipse(8, -78, 2.2, 6, -0.3, 0, Math.PI * 2);
-  ctx.ellipse(28, -78, 2.2, 6, 0.3, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = "#1a0c10";
-  if (!alive) {
-    ctx.fillRect(10, -62, 6, 2);
-    ctx.fillRect(20, -62, 6, 2);
-  } else {
-    ctx.beginPath();
-    ctx.arc(12, -60, 2.3, 0, Math.PI * 2);
-    ctx.arc(24, -60, 2.3, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = "#fff";
-    ctx.fillRect(13, -62, 1.2, 1.2);
-    ctx.fillRect(25, -62, 1.2, 1.2);
-  }
-  ctx.strokeStyle = "#6a0d22";
-  ctx.lineWidth = 1.6;
-  ctx.beginPath();
-  ctx.arc(18, -55, 5, 0.25, Math.PI - 0.25);
-  ctx.stroke();
-  const swing = air ? -0.9 : Math.sin(t * 10) * 0.8;
-  ctx.strokeStyle = "#f0cbb8";
-  ctx.lineWidth = 4;
-  ctx.beginPath();
-  ctx.moveTo(30, -38);
-  ctx.lineTo(40, -30 + swing * 10);
-  ctx.stroke();
-  ctx.save();
-  ctx.translate(40, -30 + swing * 10);
-  ctx.rotate(-0.7 + swing * 0.4);
-  ctx.strokeStyle = "#6b4423";
-  ctx.lineWidth = 3;
-  ctx.beginPath();
-  ctx.moveTo(0, 0);
-  ctx.lineTo(18, -16);
-  ctx.stroke();
-  ctx.fillStyle = "#d5dbe3";
-  ctx.fillRect(12, -22, 16, 5);
-  ctx.restore();
-  ctx.restore();
-}
-
 function drawRun(
   ctx: CanvasRenderingContext2D,
   w: number,
   h: number,
   frame: {
-    t: number;
-    lift: number;
     ground: number;
     obstacles: RunObstacle[];
     clouds: { x: number; y: number; s: number }[];
     scroll: number;
     points: number;
-    alive: boolean;
   },
 ) {
-  const { t, lift, ground, obstacles, clouds, scroll, points, alive } = frame;
+  const { ground, obstacles, clouds, scroll, points } = frame;
   const sky = ctx.createLinearGradient(0, 0, 0, h);
   sky.addColorStop(0, "#3a1424");
   sky.addColorStop(1, "#12080c");
@@ -152,7 +69,6 @@ function drawRun(
       }
     }
   }
-  drawBuddy(ctx, 92, ground - lift, t, lift > 1, alive);
   ctx.fillStyle = "#fff6f6";
   ctx.font = "700 18px sans-serif";
   ctx.fillText(String(points), 16, 28);
@@ -167,12 +83,20 @@ function freshObstacles(): RunObstacle[] {
 
 function OfflineRun() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const playerRef = useRef<HTMLDivElement>(null);
   const playingRef = useRef(false);
   const jumpRef = useRef<() => void>(() => {});
   const resetRef = useRef<() => void>(() => {});
   const [playing, setPlaying] = useState(false);
   const [score, setScore] = useState(0);
   const [over, setOver] = useState(false);
+  const [playerAct, setPlayerAct] = useState<Act>("walk");
+  const playerActRef = useRef<Act>("walk");
+  const changePlayerAct = (act: Act) => {
+    if (playerActRef.current === act) return;
+    playerActRef.current = act;
+    setPlayerAct(act);
+  };
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -187,7 +111,10 @@ function OfflineRun() {
     const state = { lift: 0, vy: 0, points: 0, alive: true, scroll: 0, obstacles: freshObstacles() };
     const jump = () => {
       if (!playingRef.current || !state.alive) return;
-      if (state.lift <= 0.6) state.vy = 11.6;
+      if (state.lift <= 0.6) {
+        state.vy = 11.6;
+        changePlayerAct("hop");
+      }
     };
     jumpRef.current = jump;
     resetRef.current = () => {
@@ -198,6 +125,7 @@ function OfflineRun() {
       state.scroll = 0;
       state.obstacles = freshObstacles();
       playingRef.current = true;
+      changePlayerAct("walk");
     };
     const onKey = (event: KeyboardEvent) => {
       if (event.code === "Space" || event.key === " ") {
@@ -208,12 +136,14 @@ function OfflineRun() {
     window.addEventListener("keydown", onKey);
     let raf = 0;
     let shown = 0;
-    const loop = (now: number) => {
-      const t = now / 1000;
+    const loop = () => {
       if (playingRef.current && state.alive) {
         state.vy -= 0.48;
         state.lift = Math.max(0, state.lift + state.vy);
-        if (state.lift === 0) state.vy = 0;
+        if (state.lift === 0) {
+          state.vy = 0;
+          changePlayerAct("walk");
+        }
         const speed = 4.1 + Math.min(3.4, state.points * 0.08);
         state.scroll += speed;
         for (const obstacle of state.obstacles) obstacle.x -= speed;
@@ -246,6 +176,7 @@ function OfflineRun() {
           playingRef.current = false;
           setPlaying(false);
           setOver(true);
+          changePlayerAct("surprise");
         }
       }
       for (const cloud of clouds) {
@@ -253,15 +184,17 @@ function OfflineRun() {
         if (cloud.x < -90) cloud.x = canvas.width + 40;
       }
       drawRun(ctx, canvas.width, canvas.height, {
-        t,
-        lift: state.lift,
         ground,
         obstacles: state.obstacles,
         clouds,
         scroll: state.scroll,
         points: state.points,
-        alive: state.alive,
       });
+      const player = playerRef.current;
+      if (player) {
+        const scale = canvas.getBoundingClientRect().height / canvas.height;
+        player.style.transform = `translate(-50%, ${-state.lift * scale}px)`;
+      }
       raf = requestAnimationFrame(loop);
     };
     raf = requestAnimationFrame(loop);
@@ -273,7 +206,17 @@ function OfflineRun() {
 
   return (
     <div className="w-full max-w-2xl text-left">
-      <canvas ref={canvasRef} width={720} height={280} className="w-full rounded-3xl border border-line bg-[#12080c]" />
+      <div className="relative">
+        <canvas ref={canvasRef} width={720} height={280} className="block w-full rounded-3xl border border-line bg-[#12080c]" />
+        <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
+          <div
+            ref={playerRef}
+            className={`offline-run-player ${playerAct === "hop" ? "is-jumping" : ""} ${playerAct === "surprise" ? "is-defeated" : ""}`}
+          >
+            <MascotView act={playerAct} gaze={{ x: 0, y: 0 }} />
+          </div>
+        </div>
+      </div>
       <div className="mt-3 flex flex-wrap items-center gap-2">
         <button
           type="button"
