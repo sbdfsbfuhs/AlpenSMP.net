@@ -1,114 +1,147 @@
 import { Pause, Play } from "lucide-react";
-import { useEffect, useId, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { roleLabel } from "@/lib/alpen/roles";
 import { SITE } from "@/lib/alpen/site";
 import { parsePublicTeamRoster, type PublicTeamMember } from "@/lib/alpen/public-team";
+import type { RideFace, TeamRide } from "./team-ride/engine";
+import "./team-ride/team-ride.css";
 
 const DEFAULT_TEAM_MEMBERS: PublicTeamMember[] = [{ minecraftName: "SwissRed", role: "owner" }];
+const ROSTER_REFRESH_MS = 30_000;
 
 export function HomeTeamShowcase() {
-  const [paused, setPaused] = useState(false);
   const [members, setMembers] = useState(DEFAULT_TEAM_MEMBERS);
   const [rosterSynced, setRosterSynced] = useState(false);
   const [teamError, setTeamError] = useState(false);
-  const [selectedMember, setSelectedMember] = useState<PublicTeamMember | null>(null);
-  const dialogId = useId();
-  const dialogTitleId = useId();
-  const dialogRef = useRef<HTMLDialogElement>(null);
+  const [paused, setPaused] = useState(false);
+  const [selected, setSelected] = useState<string | null>(null);
+  const [faces, setFaces] = useState<Record<string, RideFace>>({});
+  const [sceneState, setSceneState] = useState<"loading" | "ready" | "failed">("loading");
+  const hostRef = useRef<HTMLDivElement>(null);
+  const tagRef = useRef<HTMLDivElement>(null);
+  const rideRef = useRef<TeamRide | null>(null);
 
+  // Team aus dem Backend, laufend aktualisiert
   useEffect(() => {
     let active = true;
     const loadTeam = async () => {
       try {
-        const response = await fetch(`${SITE.fb}/publicTeamRoster.json`, {
-          cache: "no-store",
-        });
+        const response = await fetch(`${SITE.fb}/publicTeamRoster.json`, { cache: "no-store" });
         if (!response.ok)
           throw new Error(`Teamliste konnte nicht geladen werden (${response.status}).`);
         const roster = parsePublicTeamRoster(await response.json());
         if (!active) return;
         setTeamError(false);
         setRosterSynced(roster.synced);
-        if (roster.synced) {
-          setMembers(roster.members);
-          setSelectedMember((current) =>
-            current &&
-            roster.members.some((member) => member.minecraftName === current.minecraftName)
-              ? current
-              : null,
-          );
-        }
+        if (roster.synced) setMembers(roster.members);
       } catch {
         if (active) setTeamError(true);
       }
     };
-
     void loadTeam();
-    const intervalId = window.setInterval(() => void loadTeam(), 30_000);
+    const intervalId = window.setInterval(() => void loadTeam(), ROSTER_REFRESH_MS);
     return () => {
       active = false;
       window.clearInterval(intervalId);
     };
   }, []);
 
+  // 3D-Szene erst laden, wenn der Bereich in die Nähe kommt
   useEffect(() => {
-    const dialog = dialogRef.current;
-    if (!dialog) return;
-    if (selectedMember && !dialog.open) dialog.showModal();
-    else if (!selectedMember && dialog.open) dialog.close();
-  }, [selectedMember]);
+    const host = hostRef.current;
+    const tag = tagRef.current;
+    if (!host || !tag) return;
+    let active = true;
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (reduced) setPaused(true);
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (!entry?.isIntersecting) return;
+        observer.disconnect();
+        void import("./team-ride/engine")
+          .then(({ createTeamRide }) => {
+            if (!active) return;
+            rideRef.current = createTeamRide({
+              host,
+              tag,
+              paused: reduced,
+              onSelect: setSelected,
+              onFaces: setFaces,
+            });
+            setSceneState("ready");
+          })
+          .catch((error: unknown) => {
+            console.error("Team-Achterbahn konnte nicht gestartet werden:", error);
+            if (active) setSceneState("failed");
+          });
+      },
+      { rootMargin: "600px" },
+    );
+    observer.observe(host);
+    return () => {
+      active = false;
+      observer.disconnect();
+      rideRef.current?.dispose();
+      rideRef.current = null;
+    };
+  }, []);
+
+  // Team an die Szene geben. Der Intervall erkennt gewechselte Skins, auch ohne Änderung im Team.
+  useEffect(() => {
+    if (sceneState !== "ready") return;
+    const update = () =>
+      void rideRef.current?.setTeam(
+        members.map((member) => ({ name: member.minecraftName, role: roleLabel(member.role) })),
+      );
+    update();
+    const intervalId = window.setInterval(update, 60_000);
+    return () => window.clearInterval(intervalId);
+  }, [members, sceneState]);
+
+  useEffect(() => rideRef.current?.setPaused(paused), [paused, sceneState]);
+
+  const choose = useCallback((name: string | null) => {
+    setSelected(name);
+    rideRef.current?.select(name);
+  }, []);
+
+  useEffect(() => {
+    if (!selected) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") choose(null);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [selected, choose]);
 
   return (
-    <section id="home-team" className="home-team-section" aria-labelledby="home-team-title">
-      <div className="shell">
-        <div className="home-team-heading">
+    <section id="home-team" className="team-ride" aria-labelledby="home-team-title">
+      <div className="team-ride-stage" ref={hostRef}>
+        <div className="team-ride-heading">
           <p className="kicker">Das Team</p>
-          <h2 id="home-team-title" className="display mt-3 text-3xl md:text-4xl">
+          <h2 id="home-team-title" className="display mt-3 text-3xl md:text-5xl">
             Wer AlpenSMP leitet
           </h2>
+          {sceneState === "failed" ? (
+            <p className="team-ride-hint">Die 3D-Ansicht läuft in diesem Browser leider nicht.</p>
+          ) : (
+            <p className="team-ride-hint">
+              <span className="team-ride-mouse">
+                Fahr mit der Maus über jemanden, dann siehst du, wer es ist.
+              </span>
+              <span className="team-ride-touch">Tipp jemanden an, dann siehst du, wer es ist.</span>
+            </p>
+          )}
         </div>
-        <div
-          className={`home-team-ride${paused || selectedMember ? " is-paused" : ""}`}
-          role="group"
-          aria-label="Minecraft-Team-Skins auf einer Achterbahn"
-        >
-          <div className="home-team-stars" aria-hidden="true" />
-          <div className="home-team-track" aria-hidden="true">
-            <span className="home-team-track-supports" />
-          </div>
-          {members.map((member) => (
-            <button
-              key={member.minecraftName}
-              type="button"
-              className="home-team-cart"
-              aria-label={`Profil von ${member.minecraftName}, ${roleLabel(member.role)}, anzeigen`}
-              aria-haspopup="dialog"
-              aria-controls={dialogId}
-              onClick={() => setSelectedMember(member)}
-            >
-              <img
-                className="home-team-skin"
-                src={`https://mc-heads.net/body/${encodeURIComponent(member.minecraftName)}/128`}
-                alt=""
-                aria-hidden="true"
-                loading="lazy"
-                decoding="async"
-                referrerPolicy="no-referrer"
-                onError={(event) => {
-                  event.currentTarget.hidden = true;
-                }}
-              />
-              <div className="home-team-nameplate">
-                <span>{member.minecraftName}</span>
-                <small>{roleLabel(member.role)}</small>
-              </div>
-            </button>
-          ))}
+        <div className="team-ride-tag" ref={tagRef} aria-hidden="true">
+          <b />
+          <i />
+        </div>
+        {sceneState === "ready" ? (
           <button
             type="button"
-            className="home-team-motion-toggle"
+            className="team-ride-toggle"
             aria-label={paused ? "Teamfahrt abspielen" : "Teamfahrt pausieren"}
-            aria-pressed={paused}
             onClick={() => setPaused((value) => !value)}
           >
             {paused ? (
@@ -117,52 +150,49 @@ export function HomeTeamShowcase() {
               <Pause className="size-4" aria-hidden="true" />
             )}
           </button>
-        </div>
-        <p className="mt-3 min-h-5 text-sm text-muted" role="status" aria-live="polite">
+        ) : null}
+      </div>
+      <div className="shell team-ride-below">
+        <ul className="team-ride-crew" aria-label="Alle im Team">
+          {members.map((member) => {
+            const name = member.minecraftName;
+            const face = faces[name];
+            return (
+              <li key={name}>
+                <button
+                  type="button"
+                  aria-pressed={selected === name}
+                  onClick={() => choose(selected === name ? null : name)}
+                  onMouseEnter={() => rideRef.current?.highlight(name)}
+                  onMouseLeave={() => rideRef.current?.highlight(null)}
+                >
+                  {face ? (
+                    <img src={face.face} alt="" width={34} height={34} />
+                  ) : (
+                    <span className="team-ride-noface" aria-hidden="true" />
+                  )}
+                  <span>
+                    {name}
+                    <small>
+                      {roleLabel(member.role)}
+                      {face?.failed ? " · Skin nicht geladen" : ""}
+                    </small>
+                  </span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+        <p className="mt-4 min-h-5 text-sm text-muted" role="status" aria-live="polite">
           {teamError
             ? "Live-Teamdaten konnten nicht geladen werden. Die angezeigte Liste ist möglicherweise nicht aktuell."
             : rosterSynced
               ? members.length
-                ? "Neue aktive Teammitglieder erscheinen automatisch, sobald ihr verifizierter Minecraft-Name im Staff-Profil gespeichert ist."
+                ? ""
                 : "Zurzeit sind keine Teamprofile mit bestätigtem Minecraft-Namen freigegeben."
               : "Die Live-Synchronisierung wird beim nächsten Teamabgleich durch den Owner initialisiert."}
         </p>
       </div>
-      {selectedMember ? (
-        <dialog
-          ref={dialogRef}
-          id={dialogId}
-          aria-labelledby={dialogTitleId}
-          className="m-auto max-h-[calc(100dvh-2rem)] w-[min(24rem,calc(100vw-2rem))] rounded-2xl border border-line bg-surface p-5 text-fg shadow-2xl backdrop:bg-black/75"
-          onClose={() => setSelectedMember(null)}
-          onClick={(event) => {
-            if (event.target === event.currentTarget) setSelectedMember(null);
-          }}
-        >
-          <div className="mb-3 flex items-center justify-between gap-3">
-            <div>
-              <p className="kicker">{roleLabel(selectedMember.role)}</p>
-              <h3 id={dialogTitleId} className="mt-1 text-xl font-semibold">
-                {selectedMember.minecraftName}
-              </h3>
-            </div>
-            <button
-              type="button"
-              className="btn-ghost min-h-10 px-3 text-sm"
-              onClick={() => setSelectedMember(null)}
-            >
-              Schließen
-            </button>
-          </div>
-          <img
-            src={`https://mc-heads.net/body/${encodeURIComponent(selectedMember.minecraftName)}/256`}
-            alt={`Minecraft-Skin von ${selectedMember.minecraftName}`}
-            className="mx-auto max-h-[55dvh] w-full max-w-[15rem] object-contain"
-            decoding="async"
-            referrerPolicy="no-referrer"
-          />
-        </dialog>
-      ) : null}
     </section>
   );
 }
