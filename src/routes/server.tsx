@@ -1,8 +1,9 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { PageHero, Shell } from "@/components/site/shell";
 import { SiteMascot } from "@/components/site/assistant";
-import { CopyIp, MotdNotice, SiteBanner, StatusCard } from "@/components/site/live";
+import { MotdNotice, SiteBanner, StatusCard } from "@/components/site/live";
 import { BedrockJoinGuide } from "@/components/site/bedrock-join-guide";
+import { JavaJoinGuide } from "@/components/site/java-join-guide";
 import { SITE } from "@/lib/alpen/site";
 
 export const Route = createFileRoute("/server")({
@@ -30,21 +31,7 @@ function ServerPage() {
         <div className="space-y-4">
           <MotdNotice />
           <SiteBanner />
-          <article className="card p-6">
-            <h2 className="text-xl font-semibold">Java Edition</h2>
-            <ol className="mt-4 list-decimal space-y-2 pl-5 text-muted">
-              <li>Minecraft Java öffnen</li>
-              <li>Mehrspieler, dann Server hinzufügen</li>
-              <li>Adresse eintragen. Den Port lässt du leer.</li>
-              <li>Beitreten</li>
-            </ol>
-            <p className="mt-3 text-sm text-muted">
-              Der SRV-Eintrag schickt den Client auf {SITE.play}, Port {SITE.javaPort}. Den Port musst du im Java-Client nicht eintragen.
-            </p>
-            <div className="mt-5">
-              <CopyIp value={SITE.ip} label="Java" />
-            </div>
-          </article>
+          <JavaJoinGuide />
           <BedrockJoinGuide />
           <article className="card p-6">
             <h2 className="text-xl font-semibold">Team erstellen</h2>

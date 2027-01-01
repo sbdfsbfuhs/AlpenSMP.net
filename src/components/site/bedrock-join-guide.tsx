@@ -108,12 +108,12 @@ export function BedrockJoinGuide() {
         </h2>
       </div>
       <BedrockScreen step={step} />
-      <nav className="bedrock-guide-progress" aria-label="Anleitungsschritte">
+      <nav className="join-guide-progress" aria-label="Anleitungsschritte">
         {STEPS.map((item, index) => (
           <button
             key={item.title}
             type="button"
-            className={`bedrock-guide-progress-step${index === step ? " is-current" : ""}${index < step ? " is-done" : ""}`}
+            className={`join-guide-progress-step${index === step ? " is-current" : ""}${index < step ? " is-done" : ""}`}
             aria-label={`Schritt ${index + 1}: ${item.title}`}
             aria-current={index === step ? "step" : undefined}
             onClick={() => setStep(index)}
@@ -122,14 +122,14 @@ export function BedrockJoinGuide() {
           </button>
         ))}
       </nav>
-      <div className="bedrock-guide-instructions" aria-live="polite" aria-atomic="true">
-        <span className="bedrock-guide-step-label">
+      <div className="join-guide-instructions" aria-live="polite" aria-atomic="true">
+        <span className="join-guide-step-label">
           SCHRITT {step + 1} / {STEPS.length}
         </span>
         <h3>{STEPS[step].title}</h3>
         <p>{STEPS[step].description}</p>
       </div>
-      <div className="bedrock-guide-navigation">
+      <div className="join-guide-navigation">
         <button
           type="button"
           className="btn-ghost"
@@ -147,13 +147,13 @@ export function BedrockJoinGuide() {
           <ArrowRight className="size-4" aria-hidden="true" />
         </button>
       </div>
-      <div className="bedrock-guide-copy">
+      <div className="join-guide-copy">
         <p>Für das Adressfeld bitte diese Werte verwenden:</p>
         <div className="grid gap-2 sm:grid-cols-2">
           <CopyIp value={SITE.play} label="Bedrock-Adresse" compact />
           <CopyIp value={SITE.bedrockPort} label="Bedrock-Port" compact />
         </div>
-        <p className="bedrock-guide-footnote">
+        <p className="join-guide-footnote">
           Bedrock nutzt die play-Adresse direkt und ignoriert den Java-SRV-Eintrag.
         </p>
       </div>
