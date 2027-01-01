@@ -14,7 +14,7 @@ const roleSummaries: Record<Role, string> = {
   owner: "Du hast den vollständigen Zugang. Teamkonten und Rollen verwaltest du unter Accounts.",
   admin: "Du bearbeitest Teamfälle und Website-Inhalte. Rollenvergabe und einige Einstellungen bleiben dem Owner vorbehalten.",
   helper: "Deine Schwerpunkte sind Moderation, Support-Anfragen und Community-Beiträge.",
-  supporter: "Du bearbeitest Support-Anfragen und kannst Moderationsfälle einsehen.",
+  supporter: "Du bearbeitest Support-Anfragen, dokumentierst Verwarnungen und schreibst interne Team-Notizen. Banns bleiben gesperrt.",
   buildmanager: "Du betreust Builder-Zugänge und den Builder-Team-Bereich.",
   builder: "Dein Bereich umfasst Builder-Chat, Abwesenheit und Kontoeinstellungen.",
   streamer: "Dein Zugang umfasst Stream-Angaben und Kontoeinstellungen.",
@@ -43,15 +43,22 @@ function describeTab(id: string, role: Role) {
         purpose: "So bleiben Zuständigkeit, Fortschritt und Übergabe für das Team nachvollziehbar.",
       };
     case "moderation":
-      return can(role, "moderation")
-        ? {
-            description: "Suche den exakten Minecraft-Namen und wähle den passenden Treffer. Beschreibe im Grund das konkrete Verhalten und vorhandene Hinweise. Wähle 1h, 1d, 7d, 30d oder Permanent; der Bann-Leitfaden zeigt die Beispiele des Teams.",
-            purpose: "Ein konkreter Eintrag hilft dem Team, Entscheidungen einheitlich zu treffen und später nachzuvollziehen.",
-          }
-        : {
-            description: "Suche nach Spielernamen oder Grund und lies den dokumentierten Fall. Deine Rolle erlaubt hier das Nachschlagen, nicht das Anlegen von Banns oder Verwarnungen.",
-            purpose: "Du kannst frühere Entscheidungen prüfen, bevor du eine Anfrage weitergibst.",
-          };
+      if (can(role, "moderation")) {
+        return {
+          description: "Suche den exakten Minecraft-Namen und wähle den passenden Treffer. Beschreibe im Grund das konkrete Verhalten und vorhandene Hinweise. Wähle 1h, 1d, 7d, 30d oder Permanent; der Bann-Leitfaden zeigt die Beispiele des Teams.",
+          purpose: "Ein konkreter Eintrag hilft dem Team, Entscheidungen einheitlich zu treffen und später nachzuvollziehen.",
+        };
+      }
+      if (can(role, "warnings") || can(role, "notes")) {
+        return {
+          description: "Erstelle eine Verwarnung mit Spielername, konkretem Regelverstoß und Dauer (Schnellwahl: 1, 7 oder 30 Tage). Eine interne Notiz ist nur für die Team-Übergabe gedacht und wird nicht an den Spieler gesendet. Banns kannst du mit deiner Rolle nicht ausführen.",
+          purpose: "Verwarnungen halten Regelverstöße im Staff-Center nachvollziehbar fest; interne Notizen geben dem Team Kontext, ohne einen Moderationsentscheid zu ersetzen.",
+        };
+      }
+      return {
+        description: "Suche nach Spielernamen oder Grund und lies den dokumentierten Fall. Deine Rolle erlaubt hier das Nachschlagen, nicht das Anlegen von Banns oder Verwarnungen.",
+        purpose: "Du kannst frühere Entscheidungen prüfen, bevor du eine Anfrage weitergibst.",
+      };
     case "help":
       return can(role, "helpAct")
         ? {

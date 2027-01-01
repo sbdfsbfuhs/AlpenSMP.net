@@ -11,7 +11,7 @@ export function staffTabsForRole<T extends StaffTabPermission>(
 ) {
   return tabs.filter((tab) => {
     if (tab.id === "moderation") {
-      return can(role, "moderation") || can(role, "moderationRead") || can(role, "notes");
+      return can(role, "moderation") || can(role, "moderationRead") || can(role, "warnings") || can(role, "notes");
     }
     if (tab.id === "commands") return can(role, "commandsRead") || can(role, "staffCommands");
     if (tab.id === "rules") return can(role, "rulesRead") || can(role, "rulesEdit");

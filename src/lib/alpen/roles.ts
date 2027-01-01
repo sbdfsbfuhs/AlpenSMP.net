@@ -4,6 +4,7 @@ export type Role = (typeof ROLES)[number];
 export type Area =
   | "moderation"
   | "moderationRead"
+  | "warnings"
   | "notes"
   | "notesRead"
   | "help"
@@ -40,6 +41,7 @@ export type Area =
 const ALL: Area[] = [
   "moderation",
   "moderationRead",
+  "warnings",
   "notes",
   "notesRead",
   "help",
@@ -123,6 +125,7 @@ const MAP: Record<Role, Area[]> = {
   ],
   supporter: [
     "moderationRead",
+    "warnings",
     "notes",
     "notesRead",
     "help",

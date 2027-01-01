@@ -24,13 +24,15 @@ import { captureStaffLoginSideEffect } from "./staff-login-audit.ts";
 import { diffStaffTabs, staffTabsForRole } from "./staff-onboarding.ts";
 
 describe("moderation role access", () => {
-  it("allows owner, admin, and helper to moderate while supporters can only read", () => {
+  it("lets supporters write warnings and notes without granting ban permissions", () => {
     for (const role of ["owner", "admin", "helper"]) {
       assert.equal(can(role, "moderation"), true);
       assert.equal(can(role, "moderationRead"), true);
     }
     assert.equal(can("supporter", "moderation"), false);
     assert.equal(can("supporter", "moderationRead"), true);
+    assert.equal(can("supporter", "warnings"), true);
+    assert.equal(can("supporter", "notes"), true);
   });
 
   it("allows only owners and admins to edit the shared player command catalog", () => {
@@ -61,6 +63,7 @@ describe("staff onboarding area access", () => {
       staffTabsForRole("supporter", tabs).map((tab) => tab.id),
       ["moderation", "commands", "rules", "roster"],
     );
+    assert.deepEqual(staffTabsForRole("builder", tabs).map((tab) => tab.id), []);
     assert.deepEqual(
       staffTabsForRole("buildmanager", tabs).map((tab) => tab.id),
       ["roster", "users"],

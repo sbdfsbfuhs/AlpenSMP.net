@@ -36,6 +36,7 @@ const MODERATION_STAFF_LOG_ACTIONS = new Set([
 ]);
 const STAFF_LOG_ROLES = new Set(["owner", "admin", "helper", "supporter", "buildmanager", "builder", "streamer"]);
 const MODERATION_STAFF_LOG_ROLES = new Set(["owner", "admin", "helper"]);
+const WARNING_STAFF_LOG_ROLES = new Set(["owner", "admin", "helper", "supporter"]);
 const NOTE_STAFF_LOG_ROLES = new Set(["owner", "admin", "helper", "supporter"]);
 
 function canWriteStaffLogAction(action, role) {
@@ -45,6 +46,7 @@ function canWriteStaffLogAction(action, role) {
     return role === "buildmanager" && action === "Account angelegt";
   if (action === "Login") return STAFF_LOG_ROLES.has(role);
   if (action === "Notiz") return NOTE_STAFF_LOG_ROLES.has(role);
+  if (action === "Warnung") return WARNING_STAFF_LOG_ROLES.has(role);
   return MODERATION_STAFF_LOG_ACTIONS.has(action) && MODERATION_STAFF_LOG_ROLES.has(role);
 }
 

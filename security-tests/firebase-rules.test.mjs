@@ -161,6 +161,12 @@ test("staff directories reveal only the sanitized directory to active non-owner 
   await assertSucceeds(update(ref(helper, "staffDirectory/helper"), { profileColor: "#0ea5e9" }));
   await assertFails(update(ref(helper, "staffDirectory/helper"), { profileColor: "#ffffff" }));
 
+  const supporter = db("supporter-uid");
+  const supporterDirectory = await assertSucceeds(get(ref(supporter, "staffDirectory")));
+  assert.equal(supporterDirectory.child("supporter/email").exists(), false);
+  await assertSucceeds(get(ref(supporter, "presence")));
+  await assertSucceeds(set(ref(supporter, "presence/supporter"), { online: true, lastSeen: 200 }));
+
   const owner = db("owner-uid");
   await assertSucceeds(get(ref(owner, "staffUsers")));
   await assertSucceeds(get(ref(owner, "staffByUid")));
@@ -464,8 +470,10 @@ test("staff data stays blocked until the account records valid activity consent"
     set(ref(pending, "staffUsers/pending/activityConsent"), activityConsent),
   );
   await assertSucceeds(get(ref(pending, "staffDirectory")));
+  await assertSucceeds(get(ref(pending, "presence")));
   await assertSucceeds(remove(ref(pending, "staffUsers/pending/activityConsent")));
   await assertFails(get(ref(pending, "staffDirectory")));
+  await assertFails(get(ref(pending, "presence")));
   await assertFails(remove(ref(pending, "staffUsers/owner/activityConsent")));
 });
 

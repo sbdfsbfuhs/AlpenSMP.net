@@ -52,6 +52,7 @@ export function Moderation({
   user,
   note,
   ban,
+  writeWarnings,
   writeNotes,
   players,
   minecraftBans,
@@ -60,6 +61,7 @@ export function Moderation({
   user: StaffSession;
   note: (text: string) => void;
   ban: boolean;
+  writeWarnings: boolean;
   writeNotes: boolean;
   players: string[];
   minecraftBans: MinecraftBan[];
@@ -68,7 +70,9 @@ export function Moderation({
   const bans = useLive<ModItem>("bans");
   const warns = useLive<ModItem>("warns");
   const notes = useLive<ModItem>("notes");
-  const [kind, setKind] = useState<"bans" | "warns" | "notes">("bans");
+  const [kind, setKind] = useState<"bans" | "warns" | "notes">(
+    ban ? "bans" : writeWarnings ? "warns" : writeNotes ? "notes" : "bans",
+  );
   const modes = [
     ["bans", "Bans"],
     ["warns", "Warnungen"],
@@ -88,9 +92,18 @@ export function Moderation({
           ))}
         </div>
       ) : null}
+      {active === "warns" ? (
+        <p className="rounded-lg border border-line bg-surface/40 px-4 py-3 text-sm text-muted">
+          Eine Verwarnung dokumentiert einen konkreten Regelverstoß mit Grund und Dauer im Staff-Center. Sie führt selbst keinen Minecraft-Bann aus.
+        </p>
+      ) : active === "notes" ? (
+        <p className="rounded-lg border border-line bg-surface/40 px-4 py-3 text-sm text-muted">
+          Eine interne Notiz ist nur für die Team-Übergabe: kein offizieller Moderationseintrag und keine Nachricht an den Spieler.
+        </p>
+      ) : null}
       {active === "notes" ? (
         writeNotes ? <NoteForm user={user} note={note} /> : null
-      ) : ban ? (
+      ) : (active === "bans" ? ban : writeWarnings) ? (
         <ModForm
           title={active === "bans" ? "Ban" : "Warnung"}
           path={active}
@@ -217,6 +230,13 @@ function ModForm({
     if (path === "bans" && !/^\.?[A-Za-z0-9_]{1,16}$/.test(name.trim())) return setFormError("Ungültiger Minecraft-Spielername.");
     if (withDuration && !duration.trim() && !selectedBan) return setFormError("Dauer wählen.");
     if (path === "bans" && !hasMinecraftBanReason(displayedReason)) return setFormError("Bitte gib einen konkreten Bann-Grund an.");
+    if (path === "warns" && !reason.trim()) return setFormError("Bitte gib einen konkreten Grund für die Verwarnung an.");
+    if (path === "warns") {
+      const endsAt = parseDuration(duration.trim());
+      if (!/^(?:[1-9]\d*[smhdw])+$/i.test(duration.trim()) || !endsAt || endsAt <= Date.now()) {
+        return setFormError("Ungültige Dauer. Verwende zum Beispiel 1d, 7d oder 30d.");
+      }
+    }
     let updatedEndsAt: number | null = null;
     if (path === "bans" && selectedBan && duration.trim()) {
       if (selectedBanPermanent) return setFormError("Ein permanenter Bann hat keine Laufzeit, die verlängert werden kann.");
@@ -332,7 +352,9 @@ function ModForm({
     } catch (err) {
       return note(err instanceof Error ? err.message : "Speichern fehlgeschlagen");
     }
-    void logStaff(user.username, title, `${name.trim()} · ${reason.trim() || "–"}`);
+    void logStaff(user.username, title, `${name.trim()} · ${reason.trim() || "–"}`).catch((error: unknown) => {
+      note(`${title} gespeichert, aber der Audit-Eintrag ist fehlgeschlagen: ${error instanceof Error ? error.message : "unbekannter Fehler"}`);
+    });
     setName("");
     setReason("");
     setDuration("");
@@ -615,24 +637,40 @@ function ModForm({
 function NoteForm({ user, note }: { user: StaffSession; note: (text: string) => void }) {
   const [name, setName] = useState("");
   const [text, setText] = useState("");
+  const [saving, setSaving] = useState(false);
   return (
     <form
       className="card card-still p-5"
-      onSubmit={(event) => {
+      onSubmit={async (event) => {
         event.preventDefault();
-        if (!text.trim()) return note("Leer");
-        void fbPush("notes", { name: name.trim(), text: text.trim(), by: user.username, ts: Date.now() }).then(() => {
-          void logStaff(user.username, "Notiz", text.trim().slice(0, 80));
+        if (saving) return;
+        if (!text.trim()) return note("Bitte schreibe den Inhalt der internen Notiz.");
+        setSaving(true);
+        try {
+          await fbPush("notes", { name: name.trim(), text: text.trim(), by: user.username, ts: Date.now() });
+          void logStaff(user.username, "Notiz", text.trim().slice(0, 80)).catch((error: unknown) => {
+            note(`Notiz gespeichert, aber der Audit-Eintrag ist fehlgeschlagen: ${error instanceof Error ? error.message : "unbekannter Fehler"}`);
+          });
           setName("");
           setText("");
           note("Notiz gespeichert");
-        });
+        } catch (error) {
+          note(error instanceof Error ? error.message : "Notiz konnte nicht gespeichert werden.");
+        } finally {
+          setSaving(false);
+        }
       }}
     >
       <h2 className="text-lg font-semibold">Team-Notiz</h2>
-      <input className="field mt-3" placeholder="Spieler" value={name} onChange={(e) => setName(e.target.value)} />
-      <textarea className="field mt-2 min-h-24" placeholder="Notiz" value={text} onChange={(e) => setText(e.target.value)} />
-      <button className="btn-brand mt-4" type="submit">Notiz speichern</button>
+      <label className="mt-3 block text-sm font-medium">
+        Spieler (optional)
+        <input className="field mt-1" placeholder="Minecraft-Spieler" value={name} onChange={(e) => setName(e.target.value)} disabled={saving} />
+      </label>
+      <label className="mt-2 block text-sm font-medium">
+        Interne Notiz
+        <textarea className="field mt-1 min-h-24" placeholder="Sachlicher Kontext für das Team" value={text} onChange={(e) => setText(e.target.value)} disabled={saving} required />
+      </label>
+      <button className="btn-brand mt-4" type="submit" disabled={saving}>{saving ? "Speichere…" : "Notiz speichern"}</button>
     </form>
   );
 }
@@ -891,7 +929,7 @@ function List({
                   Bestätigen
                 </button>
               ) : null}
-              {write && !item.archived && !waiting ? (
+              {write && !notes && !item.archived && !waiting ? (
                 <button type="button" className="btn-ghost px-3" onClick={() => void archive(path, key, user, note)}>
                   Archiv
                 </button>
