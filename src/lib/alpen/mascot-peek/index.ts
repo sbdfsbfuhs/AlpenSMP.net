@@ -19,10 +19,6 @@ export interface MascotPeekOptions {
   /** Klick auf "Ausblenden". Ohne Angabe gibt es den Knopf nicht. */
   onHide?: () => void;
   lines?: string[];
-  /** Zeiten in Millisekunden. */
-  firstDelay?: number;
-  stay?: number;
-  pause?: number;
 }
 
 export interface MascotPeek {
@@ -39,9 +35,8 @@ export interface MascotPeek {
 const LEAN = 0.38;
 
 export function createMascotPeek(options: MascotPeekOptions): MascotPeek {
-  const { parent, onOpen, onHide, firstDelay = 2500, stay = 7500, pause = 25000 } = options;
+  const { parent, onOpen, onHide } = options;
   const lines = options.lines?.length ? options.lines : MASCOT_LINES;
-  const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
   const make = <K extends keyof HTMLElementTagNameMap>(tag: K, className: string) => {
     const element = document.createElement(tag);
     element.className = className;
@@ -87,8 +82,11 @@ export function createMascotPeek(options: MascotPeekOptions): MascotPeek {
     clear();
     root.classList.remove("is-out");
     mascot.setLean(0.12);
-    // Bei reduzierter Bewegung bleibt es bei einem einzigen Auftritt
-    if (!away && !reduced.matches) later(() => show(), pause);
+  };
+  const revealFigure = () => {
+    if (away) return;
+    root.classList.add("is-out");
+    mascot.setLean(LEAN);
   };
   const leave = () => {
     if (chatOpen) return;
@@ -96,36 +94,35 @@ export function createMascotPeek(options: MascotPeekOptions): MascotPeek {
     if (held || root.querySelector(":focus-visible")) {
       clear();
       later(leave, 1500);
-    } else rest();
-  };
-  const show = (line?: string) => {
-    if (away) return;
-    clear();
-    if (document.hidden) {
-      later(() => show(line), 3000);
       return;
     }
+    rest();
+  };
+  const show = (line?: string) => {
+    if (away || chatOpen || document.hidden) return;
+    clear();
     bubble.textContent = line ?? lines[next++ % lines.length] ?? "";
-    root.classList.add("is-out");
-    mascot.setLean(LEAN);
-    later(() => mascot.play("wave"), reduced.matches ? 0 : 450);
-    if (!reduced.matches && stay > 6500) later(() => mascot.play("wave"), 4100);
-    later(leave, stay);
+    revealFigure();
   };
 
   root.addEventListener("pointerenter", (event) => {
     held = event.pointerType === "mouse";
+    if (held) show();
   });
   root.addEventListener("pointerleave", () => {
     held = false;
+    leave();
   });
   figure.addEventListener("click", onOpen);
   bubble.addEventListener("click", onOpen);
   figure.addEventListener("focus", () => {
     if (figure.matches(":focus-visible") && !root.classList.contains("is-out")) show();
   });
+  root.addEventListener("focusout", (event) => {
+    if (event.relatedTarget instanceof Node && root.contains(event.relatedTarget)) return;
+    leave();
+  });
   mascot.setLean(0.12);
-  later(() => show(), firstDelay);
 
   return {
     show,
@@ -135,14 +132,18 @@ export function createMascotPeek(options: MascotPeekOptions): MascotPeek {
       root.classList.toggle("is-away", away);
       root.inert = away;
       if (away) rest();
-      else if (chatOpen) show();
+      else if (chatOpen) revealFigure();
       else rest();
     },
     setChatOpen(value) {
       if (value === chatOpen) return;
       chatOpen = value;
+      root.classList.toggle("is-chat-open", chatOpen);
       if (chatOpen) {
-        if (!away && !root.classList.contains("is-out")) show();
+        clear();
+        revealFigure();
+      } else if (!away && (held || root.querySelector(":focus-visible"))) {
+        show();
       } else {
         rest();
       }

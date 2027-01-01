@@ -251,9 +251,6 @@ export function SiteMascot(
           peek = createMascotPeek({
             parent,
             lines: MASCOT_LINES,
-            firstDelay: 2500,
-            stay: 7500,
-            pause: 25000,
             onOpen: () => {
               if (dragRef.current) {
                 dragRef.current = false;
