@@ -145,7 +145,13 @@ function JavaScreen({
         <div className="join-game-java-list join-game-java-list-filled">
           <div className="join-game-titlebar">Mehrspielermodus spielen</div>
           <div className="join-game-saved-server">
-            <span className="join-game-server-icon">A</span>
+            <img
+              className="join-game-server-icon"
+              src="/logo.png"
+              alt=""
+              width={40}
+              height={40}
+            />
             <span>
               <strong>AlpenSMP</strong>
               <small>
