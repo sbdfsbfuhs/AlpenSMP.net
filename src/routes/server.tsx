@@ -2,8 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { PageHero, Shell } from "@/components/site/shell";
 import { SiteMascot } from "@/components/site/assistant";
 import { MotdNotice, SiteBanner, StatusCard } from "@/components/site/live";
-import { BedrockJoinGuide } from "@/components/site/bedrock-join-guide";
-import { JavaJoinGuide } from "@/components/site/java-join-guide";
+import { ServerJoinGuide } from "@/components/site/server-join-guide";
 import { SITE } from "@/lib/alpen/site";
 
 export const Route = createFileRoute("/server")({
@@ -31,8 +30,7 @@ function ServerPage() {
         <div className="space-y-4">
           <MotdNotice />
           <SiteBanner />
-          <JavaJoinGuide />
-          <BedrockJoinGuide />
+          <ServerJoinGuide />
           <article className="card p-6">
             <h2 className="text-xl font-semibold">Team erstellen</h2>
             <p className="mt-3 text-muted">
