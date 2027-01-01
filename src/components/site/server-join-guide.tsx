@@ -284,7 +284,7 @@ function BedrockScreen({
 }
 
 export function ServerJoinGuide() {
-  const [edition, setEdition] = useState<Edition>("bedrock");
+  const [edition, setEdition] = useState<Edition>("java");
   const [step, setStep] = useState(0);
   const [typedCharacters, setTypedCharacters] = useState(0);
   const [saved, setSaved] = useState(false);
