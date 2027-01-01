@@ -1728,6 +1728,74 @@
   overflow: visible;
 }
 
+.offline-run-player {
+  position: absolute;
+  left: 15.28%;
+  bottom: 18.57%;
+  width: 13.5%;
+  transform: translate(-50%, 0);
+  pointer-events: none;
+}
+
+.offline-run-player .ground,
+.offline-run-player .stool {
+  display: none;
+}
+
+.offline-run-player .live {
+  animation: offline-run-trot 240ms ease-in-out infinite alternate;
+}
+
+.offline-run-player .foot {
+  transform-box: fill-box;
+  transform-origin: center top;
+}
+
+.offline-run-player .foot-l {
+  animation: offline-run-step 240ms ease-in-out infinite alternate;
+}
+
+.offline-run-player .foot-r {
+  animation: offline-run-step 240ms ease-in-out infinite alternate-reverse;
+}
+
+.offline-run-player .arm-r {
+  animation: offline-run-arm 240ms ease-in-out infinite alternate;
+}
+
+.offline-run-player.is-jumping .foot-l,
+.offline-run-player.is-jumping .foot-r,
+.offline-run-player.is-jumping .arm-r,
+.offline-run-player.is-defeated .live,
+.offline-run-player.is-defeated .foot-l,
+.offline-run-player.is-defeated .foot-r,
+.offline-run-player.is-defeated .arm-r {
+  animation: none;
+}
+
+.offline-run-player.is-jumping .foot-l {
+  transform: rotate(-12deg);
+}
+
+.offline-run-player.is-jumping .foot-r {
+  transform: rotate(12deg);
+}
+
+@keyframes offline-run-trot {
+  from { transform: translateY(1px) rotate(-1deg); }
+  to { transform: translateY(-2px) rotate(1deg); }
+}
+
+@keyframes offline-run-step {
+  from { transform: rotate(-13deg); }
+  to { transform: rotate(13deg); }
+}
+
+@keyframes offline-run-arm {
+  from { transform: rotate(-9deg); }
+  to { transform: rotate(9deg); }
+}
+
 .live { transform-box: fill-box; transform-origin: center bottom; animation: breathe 4.8s ease-in-out infinite; }
 .shine { opacity: 1; }
 .lid { opacity: 1; animation: blink-open 6.5s ease-in-out infinite; }
@@ -2148,6 +2216,13 @@
 
 @media (prefers-reduced-motion: reduce) {
   .live, .lid, .shine, .pupils, .scarf, .mascot-art, .head, .paw-r, .arm-r, .paw-tip, .ear-l, .tail, .zzz, .hearts, .thought {
+    animation: none;
+  }
+
+  .offline-run-player .live,
+  .offline-run-player .foot-l,
+  .offline-run-player .foot-r,
+  .offline-run-player .arm-r {
     animation: none;
   }
 
