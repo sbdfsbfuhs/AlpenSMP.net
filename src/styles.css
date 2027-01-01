@@ -2551,14 +2551,13 @@ button.join-game-menu-option,
   text-align: left;
 }
 .join-game-server-icon {
-  display: grid;
+  display: block;
   width: 2.5rem;
-  aspect-ratio: 1;
+  height: 2.5rem;
   flex: 0 0 auto;
-  place-items: center;
   border: 2px solid #09090a;
   background: var(--color-brand-deep);
-  font-size: 1.2rem;
+  object-fit: contain;
 }
 .join-game-saved-server > span:nth-child(2) {
   display: grid;

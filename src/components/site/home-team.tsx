@@ -6,12 +6,22 @@ import { parsePublicTeamRoster, type PublicTeamMember } from "@/lib/alpen/public
 import type { RideFace, TeamRide } from "./team-ride/engine";
 import "./team-ride/team-ride.css";
 
-const DEFAULT_TEAM_MEMBERS: PublicTeamMember[] = [{ minecraftName: "SwissRed", role: "owner" }];
+// Keep the last published public roster visible while the live Firebase sync loads.
+const DEFAULT_TEAM_MEMBERS: PublicTeamMember[] = [
+  { minecraftName: "SwissRed", role: "owner" },
+  { minecraftName: "YB_FOREVER", role: "admin" },
+  { minecraftName: "lazywKira", role: "helper" },
+  { minecraftName: "Reaxsis", role: "supporter" },
+  { minecraftName: "Epicleon333333", role: "buildmanager" },
+  { minecraftName: "Bexy_1", role: "builder" },
+  { minecraftName: "emy9774", role: "builder" },
+  { minecraftName: "kruemel112", role: "builder" },
+];
 const ROSTER_REFRESH_MS = 30_000;
 
 export function HomeTeamShowcase() {
   const [members, setMembers] = useState(DEFAULT_TEAM_MEMBERS);
-  const [rosterSynced, setRosterSynced] = useState(false);
+  const [rosterSynced, setRosterSynced] = useState(true);
   const [teamError, setTeamError] = useState(false);
   const [paused, setPaused] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
