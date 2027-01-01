@@ -17,6 +17,8 @@ const activityConsent = {
 };
 const ownerPublicTeamId = "00000000-0000-4000-8000-000000000001";
 const helperPublicTeamId = "00000000-0000-4000-8000-000000000002";
+const builderPublicTeamId = "00000000-0000-4000-8000-000000000003";
+const buildmanagerPublicTeamId = "00000000-0000-4000-8000-000000000004";
 const staffUids = [
   "owner-uid",
   "admin-uid",
@@ -274,6 +276,12 @@ test("public team roster reveals only approved fields and restricts writes to ow
     "~synced": true,
     [ownerPublicTeamId]: { minecraftName: "TestPlayer", role: "owner" },
     [helperPublicTeamId]: { minecraftName: "OtherPlayer", role: "helper" },
+    [builderPublicTeamId]: { minecraftName: "BuilderOne", role: "builder" },
+    [buildmanagerPublicTeamId]: { minecraftName: "ManagerOne", role: "buildmanager" },
+  }));
+  await assertFails(set(ref(owner, "publicTeamRoster"), {
+    "~synced": true,
+    [ownerPublicTeamId]: { minecraftName: "TestPlayer", role: "moderator" },
   }));
   await assertFails(set(ref(owner, "publicTeamRoster"), {
     "~synced": true,
