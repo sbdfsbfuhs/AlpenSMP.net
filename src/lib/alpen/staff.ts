@@ -36,7 +36,7 @@ import { isPermanentBan, shouldArchivePermanentBan } from "./moderation.ts";
 import {
   buildPublicTeamRoster,
   isValidPublicTeamId,
-  publicTeamMemberFromProfile,
+  publicTeamMemberFromAccount,
 } from "./public-team.ts";
 import {
   canCompleteFirstStaffPasswordSetup,
@@ -688,7 +688,12 @@ export async function syncStaffDirectory(actor: Pick<StaffSession, "role">) {
 export async function syncPublicTeamRoster(actor: Pick<StaffSession, "role">) {
   if (actor.role !== "owner") throw new Error("Nur der Owner darf die öffentliche Teamliste synchronisieren.");
   const [accounts, directory] = await Promise.all([
-    fbGet<Record<string, { uid?: string; disabled?: boolean; publicTeamId?: string }>>("staffUsers"),
+    fbGet<Record<string, {
+      uid?: string;
+      disabled?: boolean;
+      publicTeamId?: string;
+      activityConsent?: unknown;
+    }>>("staffUsers"),
     fbGet<Record<string, { role?: string; disabled?: boolean }>>("staffDirectory"),
   ]);
   const activeNames = entries(accounts)
@@ -705,7 +710,7 @@ export async function syncPublicTeamRoster(actor: Pick<StaffSession, "role">) {
       const account = accounts?.[name];
       if (
         !account ||
-        !publicTeamMemberFromProfile(directory?.[name], profiles[name]) ||
+        !publicTeamMemberFromAccount(directory?.[name], account, profiles[name]) ||
         isValidPublicTeamId(account.publicTeamId)
       ) {
         return;
@@ -726,9 +731,13 @@ async function syncPublicTeamMember(name: string) {
     fbGet<{ role?: string; disabled?: boolean }>(`staffDirectory/${encodeURIComponent(name)}`),
     fbGet<StaffProfile>(`staffChatProfiles/${encodeURIComponent(name)}`),
     fbGet<Record<string, unknown>>("publicTeamRoster"),
-    fbGet<{ uid?: string; publicTeamId?: string }>(`staffUsers/${encodeURIComponent(name)}`),
+    fbGet<{
+      uid?: string;
+      publicTeamId?: string;
+      activityConsent?: unknown;
+    }>(`staffUsers/${encodeURIComponent(name)}`),
   ]);
-  const member = publicTeamMemberFromProfile(directory, profile);
+  const member = publicTeamMemberFromAccount(directory, account, profile);
   if (rosterState?.["~synced"] !== true) {
     if (member) throw new Error("Der Owner muss die Teamliste einmal im Staff-Center initialisieren.");
     return;

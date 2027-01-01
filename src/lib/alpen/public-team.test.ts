@@ -47,6 +47,36 @@ test("public team roster includes active profiles with valid names and exposes o
   });
 });
 
+test("public team roster uses the Minecraft name from the staff account when chat profiles are stale or missing", () => {
+  const roster = buildPublicTeamRoster(
+    {
+      missing: {
+        uid: "missing-uid",
+        publicTeamId: helperTeamId,
+        activityConsent: { minecraftName: "CurrentName" },
+      },
+      stale: {
+        uid: "stale-uid",
+        publicTeamId: buildmanagerTeamId,
+        activityConsent: { minecraftName: "UpdatedName" },
+      },
+    },
+    {
+      missing: { role: "helper", disabled: false },
+      stale: { role: "buildmanager", disabled: false },
+    },
+    {
+      missing: null,
+      stale: { minecraftName: "OldName" },
+    },
+  );
+
+  assert.deepEqual(roster, {
+    [helperTeamId]: { minecraftName: "CurrentName", role: "helper" },
+    [buildmanagerTeamId]: { minecraftName: "UpdatedName", role: "buildmanager" },
+  });
+});
+
 test("public team member requires an active team role and a valid Minecraft name", () => {
   assert.equal(
     publicTeamMemberFromProfile({ role: "helper", disabled: false }, { minecraftName: "Player_1" })

@@ -14,16 +14,19 @@ export type TeamRide = {
   dispose(): void;
 };
 
-const SKIN_SOURCES = ["https://mc-heads.net/skin/", "https://minotar.net/skin/"];
 /** So oft wird nachgesehen, ob jemand seinen Skin gewechselt hat. */
-const SKIN_REFRESH_MS = 10 * 60_000;
+const SKIN_REFRESH_MS = 60_000;
 const MIN_CARTS = 3;
 
-const loadImg = src => new Promise((ok, no) => { const i = new Image(); i.crossOrigin = 'anonymous'; i.referrerPolicy = 'no-referrer'; const t = setTimeout(() => { i.src = ''; no(new Error('Zeitüberschreitung')); }, 12000); i.onload = () => { clearTimeout(t); ok(i); }; i.onerror = () => { clearTimeout(t); no(new Error('Skin nicht erreichbar')); }; i.src = src; });
+const loadImg = src => new Promise((ok, no) => { const i = new Image(); i.referrerPolicy = 'no-referrer'; const t = setTimeout(() => { i.src = ''; no(new Error('Zeitüberschreitung')); }, 12000); i.onload = () => { clearTimeout(t); ok(i); }; i.onerror = () => { clearTimeout(t); no(new Error('Skin nicht erreichbar')); }; i.src = src; });
 async function fetchSkin(name) {
   const v = Math.floor(Date.now() / SKIN_REFRESH_MS);
-  for (const u of SKIN_SOURCES) try { const canvas = normaliseSkin(await loadImg(`${u}${encodeURIComponent(name)}?v=${v}`)); return { canvas, hash: canvas.toDataURL() }; } catch {}
-  return null;
+  try {
+    const canvas = normaliseSkin(await loadImg(`/api/minecraft-skin/${encodeURIComponent(name)}?v=${v}`));
+    return { canvas, hash: canvas.toDataURL() };
+  } catch {
+    return null;
+  }
 }
 const faceOf = skin => { const f = document.createElement('canvas'); f.width = f.height = 8; const g = f.getContext('2d'); g.drawImage(skin, 8, 8, 8, 8, 0, 0, 8, 8); g.drawImage(skin, 40, 8, 8, 8, 0, 0, 8, 8); return f.toDataURL(); };
 
@@ -156,21 +159,30 @@ function label(r) {
 }
 let last = 0, seen = true, raf = 0, time = 0;
 function tick(now) {
-  raf = 0; const dt = Math.min(.05, (now - last) / 1000 || .016); last = now; if (!paused) time += dt;
+  raf = 0; if (dead || !seen || document.hidden) return;
+  const dt = Math.min(.05, (now - last) / 1000 || .016); last = now; if (!paused) time += dt;
   hover = inside ? pick() : null; host.style.cursor = hover ? 'pointer' : '';
   const f = pose(time, dt); track.sway(time); sky.material.uniforms.t.value = time; track.lamps.forEach((l, i) => l.scale.setScalar(2.5 + Math.sin(time * 5 + i * 2) * .08));
   if (!paused) { const a = snowG.attributes.position; for (let i = 0; i < SN; i++) { let y = a.getY(i) - dt * (.5 + (i % 5) * .13); if (y < -5) y = 15; a.setY(i, y); a.setX(i, a.getX(i) + Math.sin(time + i) * dt * .2); } a.needsUpdate = true; }
   renderer.render(scene, camera); label(f);
   const busy = f || jump || slow < .99 || riders.some(r => r.lift > .01);
-  if (seen && !document.hidden && (!paused || busy)) raf = requestAnimationFrame(tick);
+  if (!paused || busy) raf = requestAnimationFrame(tick);
 }
-function kick() { if (!raf && seen && !dead) { last = performance.now(); raf = requestAnimationFrame(tick); } }
+function stopFrames() { if (raf) cancelAnimationFrame(raf); raf = 0; }
+function kick() {
+  if (!raf && seen && !dead && !document.hidden) {
+    last = performance.now();
+    raf = requestAnimationFrame(tick);
+  }
+}
 
 
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.toneMapping = THREE.NoToneMapping; renderer.domElement.setAttribute('aria-hidden', 'true'); host.prepend(renderer.domElement);
 const ro = new ResizeObserver(resize); ro.observe(host);
-const io = new IntersectionObserver(([e]) => { seen = e.isIntersecting; kick(); }, { rootMargin: '100px' }); io.observe(host);
-on(document, 'visibilitychange', () => { if (!document.hidden) kick(); });
+const io = new IntersectionObserver(([e]) => { seen = e.isIntersecting; if (seen) kick(); else stopFrames(); }, { rootMargin: '100px' }); io.observe(host);
+on(document, 'visibilitychange', () => { if (document.hidden) stopFrames(); else kick(); });
+on(window, 'pagehide', stopFrames);
+on(window, 'pageshow', kick);
 
 return {
   setTeam, select,

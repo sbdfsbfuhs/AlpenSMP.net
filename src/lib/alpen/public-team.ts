@@ -1,4 +1,7 @@
-import { isValidMinecraftUsername } from "./staff-consent.ts";
+import {
+  isValidMinecraftUsername,
+  staffMinecraftNameFromConsent,
+} from "./staff-consent.ts";
 
 export const PUBLIC_TEAM_ROLES = [
   "owner",
@@ -16,7 +19,12 @@ export type PublicTeamMember = {
   role: PublicTeamRole;
 };
 
-type StaffAccount = { uid?: unknown; disabled?: unknown; [key: string]: unknown };
+type StaffAccount = {
+  uid?: unknown;
+  disabled?: unknown;
+  activityConsent?: unknown;
+  [key: string]: unknown;
+};
 type StaffDirectoryEntry = { role?: unknown; disabled?: unknown; [key: string]: unknown };
 type StaffChatProfile = { minecraftName?: unknown; [key: string]: unknown };
 
@@ -54,6 +62,18 @@ export function publicTeamMemberFromProfile(
   return { minecraftName: profile.minecraftName, role: directory.role };
 }
 
+export function publicTeamMemberFromAccount(
+  directory: StaffDirectoryEntry | null | undefined,
+  account: StaffAccount | null | undefined,
+  profile: StaffChatProfile | null | undefined,
+): PublicTeamMember | null {
+  const consentMinecraftName = staffMinecraftNameFromConsent(account?.activityConsent);
+  const resolvedProfile = consentMinecraftName
+    ? { ...(profile ?? {}), minecraftName: consentMinecraftName }
+    : profile;
+  return publicTeamMemberFromProfile(directory, resolvedProfile);
+}
+
 export function buildPublicTeamRoster(
   accounts: Record<string, StaffAccount> | null | undefined,
   directory: Record<string, StaffDirectoryEntry> | null | undefined,
@@ -66,7 +86,7 @@ export function buildPublicTeamRoster(
     if (!isStaffKey(name) || typeof account?.uid !== "string" || account.disabled === true)
       continue;
     if (!isValidPublicTeamId(account.publicTeamId)) continue;
-    const member = publicTeamMemberFromProfile(directory?.[name], profiles?.[name]);
+    const member = publicTeamMemberFromAccount(directory?.[name], account, profiles?.[name]);
     if (!member) continue;
     const normalizedMinecraftName = member.minecraftName.toLowerCase();
     if (seenMinecraftNames.has(normalizedMinecraftName)) {
