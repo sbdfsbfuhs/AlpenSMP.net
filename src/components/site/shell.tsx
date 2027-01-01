@@ -237,7 +237,7 @@ function Footer() {
       </div>
       <div className="border-t border-line">
         <div className={`${frame} flex flex-col gap-2 py-4 text-xs text-faint sm:flex-row sm:justify-between`}>
-          <span>© 2026 AlpenSMP</span>
+          <span>© {new Date().getFullYear()} AlpenSMP</span>
           <span className="flex flex-wrap gap-x-3 gap-y-1">
             <Link to="/impressum" className="hover:text-brand">Impressum</Link>
             <Link to="/datenschutz" className="hover:text-brand">Datenschutz</Link>
