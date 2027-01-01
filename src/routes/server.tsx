@@ -2,6 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { PageHero, Shell } from "@/components/site/shell";
 import { SiteMascot } from "@/components/site/assistant";
 import { CopyIp, MotdNotice, SiteBanner, StatusCard } from "@/components/site/live";
+import { BedrockJoinGuide } from "@/components/site/bedrock-join-guide";
 import { SITE } from "@/lib/alpen/site";
 
 export const Route = createFileRoute("/server")({
@@ -44,22 +45,7 @@ function ServerPage() {
               <CopyIp value={SITE.ip} label="Java" />
             </div>
           </article>
-          <article className="card p-6">
-            <h2 className="text-xl font-semibold">Bedrock Edition</h2>
-            <ol className="mt-4 list-decimal space-y-2 pl-5 text-muted">
-              <li>Minecraft Bedrock öffnen</li>
-              <li>Server hinzufügen</li>
-              <li>Adresse und Port eintragen</li>
-              <li>Beitreten</li>
-            </ol>
-            <p className="mt-3 text-sm text-muted">
-              Bedrock ignoriert den SRV-Eintrag, deshalb die play-Adresse und der Port.
-            </p>
-            <div className="mt-5 grid gap-2 sm:grid-cols-2">
-              <CopyIp value={SITE.play} label="Bedrock" />
-              <CopyIp value={SITE.bedrockPort} label="Port" />
-            </div>
-          </article>
+          <BedrockJoinGuide />
           <article className="card p-6">
             <h2 className="text-xl font-semibold">Team erstellen</h2>
             <p className="mt-3 text-muted">
