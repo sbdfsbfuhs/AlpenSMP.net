@@ -8,19 +8,23 @@ import {
 
 const swissRedTeamId = "00000000-0000-4000-8000-000000000001";
 const helperTeamId = "00000000-0000-4000-8000-000000000002";
+const buildmanagerTeamId = "00000000-0000-4000-8000-000000000003";
+const builderTeamId = "00000000-0000-4000-8000-000000000004";
 
-test("public team roster includes active verified profiles and exposes only game name and role", () => {
+test("public team roster includes active profiles with valid names and exposes only names and roles", () => {
   const roster = buildPublicTeamRoster(
     {
       swissred: { uid: "owner-uid", publicTeamId: swissRedTeamId, email: "private@example.test" },
       helper: { uid: "helper-uid", publicTeamId: helperTeamId },
-      builder: { uid: "builder-uid" },
+      buildmanager: { uid: "buildmanager-uid", publicTeamId: buildmanagerTeamId },
+      builder: { uid: "builder-uid", publicTeamId: builderTeamId },
       paused: { uid: "paused-uid", disabled: true },
       unlinked: { uid: "unlinked-uid" },
     },
     {
       swissred: { role: "owner", disabled: false },
       helper: { role: "helper", disabled: false },
+      buildmanager: { role: "buildmanager", disabled: false },
       builder: { role: "builder", disabled: false },
       paused: { role: "admin", disabled: false },
       unlinked: { role: "supporter", disabled: false },
@@ -28,6 +32,7 @@ test("public team roster includes active verified profiles and exposes only game
     {
       swissred: { minecraftName: "SwissRed" },
       helper: { minecraftName: "HelperOne" },
+      buildmanager: { minecraftName: "BuildmanagerOne" },
       builder: { minecraftName: "BuilderOne" },
       paused: { minecraftName: "PausedOne" },
       unlinked: null,
@@ -37,10 +42,12 @@ test("public team roster includes active verified profiles and exposes only game
   assert.deepEqual(roster, {
     [swissRedTeamId]: { minecraftName: "SwissRed", role: "owner" },
     [helperTeamId]: { minecraftName: "HelperOne", role: "helper" },
+    [buildmanagerTeamId]: { minecraftName: "BuildmanagerOne", role: "buildmanager" },
+    [builderTeamId]: { minecraftName: "BuilderOne", role: "builder" },
   });
 });
 
-test("public team member requires an active public role and a verified Minecraft name", () => {
+test("public team member requires an active team role and a valid Minecraft name", () => {
   assert.equal(
     publicTeamMemberFromProfile({ role: "helper", disabled: false }, { minecraftName: "Player_1" })
       ?.minecraftName,
@@ -50,8 +57,15 @@ test("public team member requires an active public role and a verified Minecraft
     publicTeamMemberFromProfile(
       { role: "builder", disabled: false },
       { minecraftName: "Player_1" },
-    ),
-    null,
+    )?.role,
+    "builder",
+  );
+  assert.equal(
+    publicTeamMemberFromProfile(
+      { role: "buildmanager", disabled: false },
+      { minecraftName: "Player_2" },
+    )?.role,
+    "buildmanager",
   );
   assert.equal(
     publicTeamMemberFromProfile({ role: "helper", disabled: true }, { minecraftName: "Player_1" }),

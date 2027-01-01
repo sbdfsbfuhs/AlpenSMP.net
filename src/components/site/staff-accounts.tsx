@@ -13,6 +13,7 @@ import {
   setStaffPaused,
   setStaffRole,
   syncMinecraftStaffActivity,
+  syncPublicTeamRoster,
   syncStaffDirectory,
   type ModItem,
   type StaffSession,
@@ -91,6 +92,7 @@ export function Accounts({ note, actor }: { note: (text: string) => void; actor:
   const [duplicateAuthName, setDuplicateAuthName] = useState(false);
   const [duplicateStaffName, setDuplicateStaffName] = useState(false);
   const [syncingDirectory, setSyncingDirectory] = useState(false);
+  const [syncingPublicRoster, setSyncingPublicRoster] = useState(false);
   const [search, setSearch] = useState("");
   const [accountFilter, setAccountFilter] = useState<"all" | "active" | "paused">("all");
   const accountRows = entries(users).sort(([first], [second]) => first.localeCompare(second, "de"));
@@ -338,6 +340,35 @@ export function Accounts({ note, actor }: { note: (text: string) => void; actor:
                   }}
                 >
                   {syncingDirectory ? "Synchronisiere …" : "Teamverzeichnis jetzt synchronisieren"}
+                </button>
+              </div>
+            </details>
+          ) : null}
+          {actor.role === "owner" ? (
+            <details className="card card-still overflow-hidden">
+              <summary className="cursor-pointer p-4">
+                <span className="block font-semibold">Homepage-Team aktualisieren</span>
+                <span className="mt-1 block text-sm text-muted">Nur die öffentliche Teamliste wird geändert.</span>
+              </summary>
+              <div className="space-y-3 border-t border-line p-4 sm:p-5">
+                <p className="text-sm text-muted">
+                  Veröffentlicht Minecraft-Namen und Rollen aktiver Teamkonten mit gültigem Minecraft-Namen. Interne Team- und Chatprofile werden nicht entfernt.
+                </p>
+                <button
+                  type="button"
+                  className="btn-ghost"
+                  disabled={syncingPublicRoster}
+                  onClick={() => {
+                    setSyncingPublicRoster(true);
+                    void syncPublicTeamRoster(actor)
+                      .then((count) => note(`Homepage-Team aktualisiert (${count} öffentliche Profile).`))
+                      .catch((error) =>
+                        note(error instanceof Error ? error.message : "Homepage-Team konnte nicht aktualisiert werden."),
+                      )
+                      .finally(() => setSyncingPublicRoster(false));
+                  }}
+                >
+                  {syncingPublicRoster ? "Homepage-Team wird aktualisiert …" : "Homepage-Team jetzt aktualisieren"}
                 </button>
               </div>
             </details>

@@ -1,6 +1,14 @@
 import { isValidMinecraftUsername } from "./staff-consent.ts";
 
-export const PUBLIC_TEAM_ROLES = ["owner", "admin", "helper", "supporter", "streamer"] as const;
+export const PUBLIC_TEAM_ROLES = [
+  "owner",
+  "admin",
+  "helper",
+  "supporter",
+  "buildmanager",
+  "builder",
+  "streamer",
+] as const;
 export type PublicTeamRole = (typeof PUBLIC_TEAM_ROLES)[number];
 
 export type PublicTeamMember = {
