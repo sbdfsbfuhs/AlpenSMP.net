@@ -51,6 +51,16 @@ export function Shell({ children }: { children: ReactNode }) {
     }
     return () => seen.disconnect();
   }, [path]);
+  useEffect(() => {
+    if (path !== "/") return;
+    const hero = document.querySelector<HTMLElement>(".home-year-recap");
+    if (!hero) return;
+    const observer = new IntersectionObserver(([entry]) => {
+      hero.classList.toggle("is-offscreen", !entry.isIntersecting);
+    });
+    observer.observe(hero);
+    return () => observer.disconnect();
+  }, [path]);
   const locked = Boolean(
     notice?.is_active && notice.lockdown && !path.startsWith("/team") && path !== "/ki-transparenz",
   );

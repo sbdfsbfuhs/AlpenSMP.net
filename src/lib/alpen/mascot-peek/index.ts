@@ -177,6 +177,7 @@ export function createMascotPeek(options: MascotPeekOptions): MascotPeek {
       away = value;
       root.classList.toggle("is-away", away);
       root.inert = away;
+      mascot.setAway(away);
       if (away) rest();
       else if (chatOpen) revealFigure();
       else {

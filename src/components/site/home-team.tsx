@@ -78,14 +78,24 @@ export function HomeTeamShowcase() {
               onSelect: setSelected,
               onFaces: setFaces,
             });
-            setSceneState("ready");
+            void rideRef.current.ready
+              .then(() => {
+                if (!active) return;
+                if (rideRef.current?.isSoftware) setPaused(true);
+                setSceneState("ready");
+              })
+              .catch((error: unknown) => {
+                if (!active) return;
+                console.error("Team-Achterbahn konnte nicht vorbereitet werden:", error);
+                setSceneState("failed");
+              });
           })
           .catch((error: unknown) => {
             console.error("Team-Achterbahn konnte nicht gestartet werden:", error);
             if (active) setSceneState("failed");
           });
       },
-      { rootMargin: "600px" },
+      { rootMargin: "200px" },
     );
     observer.observe(host);
     return () => {
@@ -99,13 +109,25 @@ export function HomeTeamShowcase() {
   // Team an die Szene geben. Der Intervall erkennt gewechselte Skins, auch ohne Änderung im Team.
   useEffect(() => {
     if (sceneState !== "ready") return;
+    let active = true;
     const update = () =>
-      void rideRef.current?.setTeam(
-        members.map((member) => ({ name: member.minecraftName, role: roleLabel(member.role) })),
-      );
+      void rideRef.current
+        ?.setTeam(
+          members.map((member) => ({ name: member.minecraftName, role: roleLabel(member.role) })),
+        )
+        .catch((error: unknown) => {
+          if (!active) return;
+          console.error("Team-Achterbahn konnte die Teamdaten nicht laden.", error);
+          rideRef.current?.dispose();
+          rideRef.current = null;
+          setSceneState("failed");
+        });
     update();
     const intervalId = window.setInterval(update, 60_000);
-    return () => window.clearInterval(intervalId);
+    return () => {
+      active = false;
+      window.clearInterval(intervalId);
+    };
   }, [members, sceneState]);
 
   useEffect(() => rideRef.current?.setPaused(paused), [paused, sceneState]);

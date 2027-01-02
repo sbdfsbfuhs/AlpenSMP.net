@@ -63,45 +63,57 @@ export function frame(s, out = {}) {
 const SHIFT = table.findIndex(([p]) => p.x > -15.2) / SAMPLES * LEN - 37.06;
 const fr = (s, side, up) => { const f = frame(s); return f.p.addScaledVector(f.s, side).addScaledVector(f.u, up); };
 
-function sweep(batch, side, y0, y1, w, color, s0, s1, step = .2) {
+const makeChunker = () => {
+  let start = performance.now();
+  return function* checkpoint(force = false) {
+    if (!force && performance.now() - start < 6) return;
+    yield;
+    start = performance.now();
+  };
+};
+function* sweepSteps(batch, side, y0, y1, w, color, s0, s1, checkpoint, step = .2) {
   const ring = s => { const f = frame(s), q = (a, b) => f.p.clone().addScaledVector(f.s, side + a).addScaledVector(f.u, b); return { v: [q(-w, y1), q(w, y1), q(w, y0), q(-w, y0)], f: { u: f.u.clone(), s: f.s.clone() } }; };
   const c = lin(color), n = Math.ceil((s1 - s0) / step); let A = ring(s0);
-  for (let i = 1; i <= n; i++) { const B = ring(s0 + (s1 - s0) * i / n); [[0, 1, A.f.u, B.f.u, 1], [1, 2, A.f.s, B.f.s, 1], [2, 3, A.f.u, B.f.u, -1], [3, 0, A.f.s, B.f.s, -1]].forEach(([a, b, na, nb, g]) => { const k = batch.p.length / 3, L = (s1 - s0) / n; [[A.v[a], na, 0, 0], [A.v[b], na, 0, 1], [B.v[b], nb, 1, 1], [B.v[a], nb, 1, 0]].forEach(([p, nn, x, y]) => { batch.p.push(p.x, p.y, p.z); batch.n.push(nn.x * g, nn.y * g, nn.z * g); batch.u.push((i + x) * L, y * .25); batch.c.push(...c); }); batch.i.push(k, k + 1, k + 2, k, k + 2, k + 3); }); A = B; }
+  for (let i = 1; i <= n; i++) { const B = ring(s0 + (s1 - s0) * i / n); [[0, 1, A.f.u, B.f.u, 1], [1, 2, A.f.s, B.f.s, 1], [2, 3, A.f.u, B.f.u, -1], [3, 0, A.f.s, B.f.s, -1]].forEach(([a, b, na, nb, g]) => { const k = batch.p.length / 3, L = (s1 - s0) / n; [[A.v[a], na, 0, 0], [A.v[b], na, 0, 1], [B.v[b], nb, 1, 1], [B.v[a], nb, 1, 0]].forEach(([p, nn, x, y]) => { batch.p.push(p.x, p.y, p.z); batch.n.push(nn.x * g, nn.y * g, nn.z * g); batch.u.push((i + x) * L, y * .25); batch.c.push(...c); }); batch.i.push(k, k + 1, k + 2, k, k + 2, k + 3); }); A = B; yield* checkpoint(); }
 }
 function glowTexture() { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'), r = g.createRadialGradient(64, 64, 2, 64, 64, 64); r.addColorStop(0, 'rgba(255,190,90,.85)'); r.addColorStop(.25, 'rgba(255,140,50,.34)'); r.addColorStop(1, 'rgba(255,90,30,0)'); g.fillStyle = r; g.fillRect(0, 0, 128, 128); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; }
 export const glowMat = new THREE.SpriteMaterial({ map: glowTexture(), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, fog: false });
 
-export function buildTrack(scene) {
+export function* buildTrackChunks(scene) {
+  const checkpoint = makeChunker();
   const ss = THREE.MathUtils.smoothstep, wood = new Batch((p, n) => .46 + .54 * ss(p.y, GROUND - 1, 6) - (n.y < -.5 ? .12 : 0)), stone = new Batch(), snow = new Batch(), iron = new Batch(), glow = new Batch(), rail = new Batch();
   const tone = () => { const k = .84 + rnd() * .3, w = rnd() * .05; return lin('#eeb474').map((v, i) => v * k * (1 + (i === 0 ? w : -w))); };
   // Schienen + Längsträger
-  for (const s of [-.82, .82]) { sweep(rail, s, 0, .17, .11, '#e1062c', 0, LEN); sweep(rail, s, -.05, .01, .17, '#8f0a20', 0, LEN); }
-  for (let s = 0; s < LEN - 1; s += 1.02) for (const z of [-.95, .95, 0]) wood.beam(fr(s, z, -.43), fr(s + 1.06, z, -.43), .3, .26, tone());
+  for (const s of [-.82, .82]) { yield* sweepSteps(rail, s, 0, .17, .11, '#e1062c', 0, LEN, checkpoint); yield* sweepSteps(rail, s, -.05, .01, .17, '#8f0a20', 0, LEN, checkpoint); }
+  for (let s = 0; s < LEN - 1; s += 1.02) for (const z of [-.95, .95, 0]) { wood.beam(fr(s, z, -.43), fr(s + 1.06, z, -.43), .3, .26, tone()); yield* checkpoint(); }
   // Schwellen, leicht ungleichmässig wie von Hand gebaut
-  for (let s = .2, k = 0; s < LEN; s += .46, k++) { const e = 1.32 + rnd() * .16, j = (rnd() - .5) * .05; wood.beam(fr(s + j, -e, -.16), fr(s - j, e, -.16), .2, .31, tone(), V(0, 1, 0), (rnd() - .5) * .07); }
+  for (let s = .2, k = 0; s < LEN; s += .46, k++) { const e = 1.32 + rnd() * .16, j = (rnd() - .5) * .05; wood.beam(fr(s + j, -e, -.16), fr(s - j, e, -.16), .2, .31, tone(), V(0, 1, 0), (rnd() - .5) * .07); yield* checkpoint(); }
   // Gerüst
   const bents = []; for (let s = 1; s < LEN; s += 2.75) bents.push(s);
   const LV = 2.6, legs = [];
   for (const s of bents) {
-    const f = frame(s, {}), L = {}; for (const sd of [-1, 1]) { const top = f.p.clone().addScaledVector(f.s, sd * 1.02).addScaledVector(f.u, -.55), dh = top.y - GROUND, bot = V(top.x + f.s.x * sd * dh * .055, GROUND, top.z + f.s.z * sd * dh * .055); L[sd] = { top, bot, at: y => top.clone().lerp(bot, (top.y - y) / dh) }; wood.beam(bot, top.clone().add(V(0, .12, 0)), .4, .4, tone(), V(0, 0, 1)); stone.at(bot.x, GROUND + .12, bot.z, .86, .6, .86, '#a89c9a'); stone.at(bot.x, GROUND - .25, bot.z, 1.14, .4, 1.14, '#8d8280'); snow.at(bot.x + .06, GROUND + .46, bot.z + .05, .74, .09, .74, '#fff3f2'); }
+    const f = frame(s, {}), L = {}; for (const sd of [-1, 1]) { const top = f.p.clone().addScaledVector(f.s, sd * 1.02).addScaledVector(f.u, -.55), dh = top.y - GROUND, bot = V(top.x + f.s.x * sd * dh * .055, GROUND, top.z + f.s.z * sd * dh * .055); L[sd] = { top, bot, at: y => top.clone().lerp(bot, (top.y - y) / dh) }; wood.beam(bot, top.clone().add(V(0, .12, 0)), .4, .4, tone(), V(0, 0, 1)); stone.at(bot.x, GROUND + .12, bot.z, .86, .6, .86, '#a89c9a'); stone.at(bot.x, GROUND - .25, bot.z, 1.14, .4, 1.14, '#8d8280'); snow.at(bot.x + .06, GROUND + .46, bot.z + .05, .74, .09, .74, '#fff3f2'); yield* checkpoint(); }
     legs.push(L); wood.beam(L[-1].top.clone().addScaledVector(f.s, -.45).add(V(0, .02, 0)), L[1].top.clone().addScaledVector(f.s, .45).add(V(0, .02, 0)), .34, .34, tone());
+    yield* checkpoint();
   }
   const levels = []; for (let y = GROUND + 1.9; y < 10; y += LV) levels.push(y);
   const bolt = p => iron.at(p.x, p.y, p.z, .11, .11, .11, '#3a2a28');
-  legs.forEach((L, i) => {
+  for (let i = 0; i < legs.length; i++) {
+    const L = legs[i];
     const N = legs[i + 1];
     for (const y of levels) {
       if (y < L[1].top.y - .5) { wood.beam(L[-1].at(y), L[1].at(y), .24, .2, tone()); const y2 = Math.min(y + LV, L[1].top.y - .1); if (y2 - y > .9) wood.beam(L[-1].at(y), L[1].at(y2), .17, .15, tone()); }
-      if (!N) continue;
-      for (const sd of [-1, 1]) {
+      if (N) for (const sd of [-1, 1]) {
         const o = frame(bents[i]).s.clone().multiplyScalar(sd * .25), A = L[sd], B = N[sd], ya = y < A.top.y - .35, yb = y < B.top.y - .35;
         if (ya && yb) { const a = A.at(y).add(o), b = B.at(y).add(o), x = b.clone().sub(a).normalize().multiplyScalar(.28); wood.beam(a.clone().sub(x), b.clone().add(x), .26, .16, tone()); if (sd > 0) { bolt(a.clone().addScaledVector(o, .4)); } }
         const yt = y + LV, o2 = o.clone().multiplyScalar(.62); // Andreaskreuze
         if (ya && yt < B.top.y + .2) wood.beam(A.at(y).add(o2), B.at(Math.min(yt, B.top.y)).add(o2), .19, .13, tone());
         if (yb && yt < A.top.y + .2) wood.beam(A.at(Math.min(yt, A.top.y)).add(o2), B.at(y).add(o2), .19, .13, tone());
+        yield* checkpoint();
       }
+      yield* checkpoint();
     }
-  });
+  }
   // Laternen
   const lamps = [];
   for (let s = 2.1, k = 0; s < LEN - 2; s += 4.3, k++) {
@@ -112,26 +124,34 @@ export function buildTrack(scene) {
     for (const x of [-.18, .18]) for (const z of [-.18, .18]) { const q = m(x, .28, z); iron.at(q.x, q.y, q.z, .07, .46, .07, '#2b1c1c'); }
     snow.at(b.x, b.y + .69, b.z + .02, .24, .06, .24, '#fff3f2');
     const g = new THREE.Sprite(glowMat); g.position.copy(m(0, .28, .2)); g.scale.setScalar(2.5); scene.add(g); lamps.push(g);
+    yield* checkpoint();
   }
   // Wimpelketten in den Alpen-Farben
   const pennants = [], cols = ['#e1062c', '#fff3ec', '#f0a62c', '#e1062c', '#f6ded8', '#2f7a50'], tri = new THREE.BufferGeometry(); tri.setAttribute('position', new THREE.Float32BufferAttribute([-.2, 0, 0, 0, -.56, 0, .2, 0, 0], 3)); tri.setAttribute('normal', new THREE.Float32BufferAttribute([0, 0, 1, 0, 0, 1, 0, 0, 1], 3));
   const rope = new Batch(), inst = [];
-  legs.forEach((L, i) => {
-    const s = bents[i], N = legs[i + 2]; if (!N || !(i % 2 === 0) || !((s > 30 + SHIFT && s < 47 + SHIFT) || s > 71 + SHIFT || s < 24 + SHIFT)) return;
+  for (let i = 0; i < legs.length; i++) {
+    const L = legs[i];
+    const s = bents[i], N = legs[i + 2]; if (!N || !(i % 2 === 0) || !((s > 30 + SHIFT && s < 47 + SHIFT) || s > 71 + SHIFT || s < 24 + SHIFT)) continue;
     const o = frame(s).s.clone().multiplyScalar(.5), a = L[1].top.clone().add(o).add(V(0, -.25, 0)), b = N[1].top.clone().add(o).add(V(0, -.25, 0)), pt = t => a.clone().lerp(b, t).add(V(0, -Math.sin(Math.PI * t) * .85, 0));
-    for (let k = 0; k < 12; k++) rope.beam(pt(k / 12), pt((k + 1) / 12), .055, .055, '#f3e3d2');
-    for (let k = 0; k < 7; k++) { const t = (k + .5) / 7; inst.push({ p: pt(t), yaw: -Math.atan2(b.z - a.z, b.x - a.x), c: cols[(k + i) % cols.length], ph: rnd() * 6 }); }
-  });
-  const im = new THREE.InstancedMesh(tri, new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: .9 }), inst.length); inst.forEach((q, i) => im.setColorAt(i, new THREE.Color(q.c))); im.castShadow = true; im.frustumCulled = false; scene.add(im);
+    for (let k = 0; k < 12; k++) { rope.beam(pt(k / 12), pt((k + 1) / 12), .055, .055, '#f3e3d2'); yield* checkpoint(); }
+    for (let k = 0; k < 7; k++) { const t = (k + .5) / 7; inst.push({ p: pt(t), yaw: -Math.atan2(b.z - a.z, b.x - a.x), c: cols[(k + i) % cols.length], ph: rnd() * 6 }); yield* checkpoint(); }
+  }
+  const im = new THREE.InstancedMesh(tri, new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: .9 }), inst.length);
+  for (let i = 0; i < inst.length; i++) { im.setColorAt(i, new THREE.Color(inst[i].c)); yield* checkpoint(); }
+  im.castShadow = true; im.frustumCulled = false; scene.add(im);
   const d = new THREE.Object3D();
-  scene.add(rail.mesh(M.rail, false), wood.mesh(M.wood, false), stone.mesh(M.stone, false), snow.mesh(M.ground, false), iron.mesh(M.metal, false), glow.mesh(M.glow, false, false), rope.mesh(M.cloth, false));
+  for (const [batch, material, cast, receive] of [[rail, M.rail, false, true], [wood, M.wood, false, true], [stone, M.stone, false, true], [snow, M.ground, false, true], [iron, M.metal, false, true], [glow, M.glow, false, false], [rope, M.cloth, false, true]]) {
+    scene.add(batch.mesh(material, cast, receive));
+    yield* checkpoint(true);
+  }
   return { lamps, sway(t) { inst.forEach((q, i) => { d.position.copy(q.p); d.rotation.set(Math.sin(t * 2.1 + q.ph) * .22 + .1, q.yaw, Math.sin(t * 1.3 + q.ph) * .06, 'YXZ'); d.updateMatrix(); im.setMatrixAt(i, d.matrix); }); im.instanceMatrix.needsUpdate = true; } };
 }
 
 /* ---------- Alpenlandschaft ---------- */
 function h2(x, z) { const s = Math.sin(x * 127.1 + z * 311.7) * 43758.5453; return s - Math.floor(s); }
 function vn(x, z) { const a = Math.floor(x), b = Math.floor(z), f = x - a, g = z - b, u = f * f * (3 - 2 * f), v = g * g * (3 - 2 * g); return (h2(a, b) * (1 - u) + h2(a + 1, b) * u) * (1 - v) + (h2(a, b + 1) * (1 - u) + h2(a + 1, b + 1) * u) * v; }
-export function buildLandscape(scene) {
+export function* buildLandscapeChunks(scene) {
+  const checkpoint = makeChunker();
   const g = new Batch(), trees = new Batch(), glow = new Batch(), wood = new Batch(), stone = new Batch();
   const peaks = [[-46, 21, 17], [-30, 16, 13], [-16, 17.5, 14], [-1, 9, 12], [14, 5.5, 13], [29, 7.5, 14], [45, 14, 16], [60, 16, 15], [-62, 18, 15]];
   const H = (x, z) => { let m = 0; for (const [px, ph, pw] of peaks) m = Math.max(m, ph * Math.max(0, 1 - Math.hypot((x - px) / pw, (z + 44) / 17) ** .92)); return Math.round(m + (vn(x * .22, z * .22) - .4) * 4.2 * Math.min(1, m / 5) + vn(x * .6, z * .6) * 1.3); };
@@ -139,37 +159,53 @@ export function buildLandscape(scene) {
   for (let ix = -66; ix <= 66; ix++) for (let iz = 0; iz < 24; iz++) {
     const x = ix * S, z = -25 - iz * S, h = H(x, z), low = Math.min(H(x, z + S), H(x + S, z), H(x - S, z)), top = GROUND + h * S, line = 6.2 + vn(x * .3, z * .3) * 4;
     const dh = Math.max(1, h - low + 1), col = h > line ? '#c99aa6' : h > line - 2.4 ? '#5d3643' : h > 2 ? '#3f212c' : '#8c626e', k = .86 + h2(ix, iz) * .22;
-    g.at(x, top - S / 2, z, S, S, S, lin(col, k)); if (dh > 1) g.at(x, top - S - (dh - 1) * S / 2, z, S, (dh - 1) * S, S, lin(h > line + 3 ? '#a8768a' : '#40222d', k));
+    g.at(x, top - S / 2, z, S, S, S, lin(col, k)); if (dh > 1) g.at(x, top - S - (dh - 1) * S / 2, z, S, (dh - 1) * S, S, lin(h > line + 3 ? '#a8768a' : '#40222d', k)); yield* checkpoint();
   }
-  for (let ix = -60; ix <= 60; ix++) for (let iz = -9; iz < 24; iz++) { const x = ix, z = -iz - .5, h = Math.floor(vn(x * .12, z * .13) * 2.6 - .5) * .25 * (z < -6 ? 1 + (-z - 6) * .1 : .5); g.at(x, GROUND - .95 + Math.max(0, h), z, 1, 1, 1, lin('#94646f', .8 + h2(ix, iz) * .12)); }
+  for (let ix = -60; ix <= 60; ix++) for (let iz = -9; iz < 24; iz++) { const x = ix, z = -iz - .5, h = Math.floor(vn(x * .12, z * .13) * 2.6 - .5) * .25 * (z < -6 ? 1 + (-z - 6) * .1 : .5); g.at(x, GROUND - .95 + Math.max(0, h), z, 1, 1, 1, lin('#94646f', .8 + h2(ix, iz) * .12)); yield* checkpoint(); }
   // Linke Seite für sehr breite Bildschirme: Boden und Bergkette laufen um den Bildrand herum
-  for (let x = -61.5; x > -84; x -= 2) for (let z = -24; z < 30; z += 2) g.at(x, GROUND - .95 + Math.max(0, Math.floor(vn(x * .12, z * .13) * 2.6 - .5) * .12), z, 2, 1, 2, lin('#94646f', .8 + h2(x, z) * .12));
-  for (let x = -60; x < -18; x += 2) for (let z = 10; z < 30; z += 2) g.at(x + .5, GROUND - .95, z, 2, 1, 2, lin('#94646f', .8 + h2(x, z) * .12));
+  for (let x = -61.5; x > -84; x -= 2) for (let z = -24; z < 30; z += 2) { g.at(x, GROUND - .95 + Math.max(0, Math.floor(vn(x * .12, z * .13) * 2.6 - .5) * .12), z, 2, 1, 2, lin('#94646f', .8 + h2(x, z) * .12)); yield* checkpoint(); }
+  for (let x = -60; x < -18; x += 2) for (let z = 10; z < 30; z += 2) { g.at(x + .5, GROUND - .95, z, 2, 1, 2, lin('#94646f', .8 + h2(x, z) * .12)); yield* checkpoint(); }
   const Q = 2.3, L = (x, z) => { let m = 0; for (const [pz, ph, pw] of [[-34, 19, 17], [-14, 14, 14], [4, 18, 16], [24, 15, 15], [44, 18, 16]]) m = Math.max(m, ph * Math.max(0, 1 - Math.hypot((z - pz) / pw, (x + 100) / 20) ** .92)); return Math.round(m / 2 + vn(x * .3, z * .3) * 1.6); };
-  for (let x = -84; x > -114; x -= Q) for (let z = -54; z < 52; z += Q) { const h = L(x, z), k = .86 + h2(x, z) * .22; g.at(x, GROUND + h * Q / 2 - 1, z, Q, h * Q + 2, Q, lin(h > 5 ? '#c99aa6' : h > 3 ? '#5d3643' : '#3f212c', k)); }
+  for (let x = -84; x > -114; x -= Q) for (let z = -54; z < 52; z += Q) { const h = L(x, z), k = .86 + h2(x, z) * .22; g.at(x, GROUND + h * Q / 2 - 1, z, Q, h * Q + 2, Q, lin(h > 5 ? '#c99aa6' : h > 3 ? '#5d3643' : '#3f212c', k)); yield* checkpoint(); }
   // Fichten mit Schnee
-  const spruce = (x, z, s) => { const y = GROUND - .4, n = 5 + Math.floor(h2(x, z) * 3); trees.at(x, y + .8 * s, z, .42 * s, 1.8 * s, .42 * s, '#3a2018'); for (let i = 0; i < n; i++) { const w = (2.9 - i * (2.5 / n)) * s, yy = y + (1.25 + i * .78) * s, c = .75 + h2(x + i, z) * .4; trees.at(x, yy, z, w, .44 * s, w, lin('#1b4233', c)); trees.at(x, yy + .33 * s, z, w * .72, .34 * s, w * .72, lin('#235240', c)); for (let q = 0; q < 4; q++) { const a = h2(x + q, z + i) * 1.4 - .7, sx = [a, a, .42, -.42][q], sz = [.42, -.42, a, a][q]; g.at(x + sx * w * .8, yy + .25 * s, z + sz * w * .8, w * .3, .1 * s, w * .3, '#d9b3bb'); } } trees.at(x, y + (1.1 + n * .78) * s, z, .34 * s, .6 * s, .34 * s, '#1b4233'); g.at(x, y + (1.45 + n * .78) * s, z, .24 * s, .16 * s, .24 * s, '#d9b3bb'); };
-  [[-26, -17, 1.5], [-21.5, -13, 1.2], [-31, -21, 1.9], [-15, -16, 1.35], [-10, -13.5, 1.05], [-5.5, -18, 1.5], [-1, -14, 1.1], [3.4, -19, 1.5], [14.5, -12, 1.05], [18.5, -15, 1.35], [21.5, -18.5, 1.7], [25, -12.5, 1.1], [28.5, -20, 1.9], [33, -17, 1.5], [-37, -18, 1.7], [38, -21, 1.8], [-18.5, -21, 1.7], [0.8, -21, 1.6], [-43, -15, 1.6], [-50, -19, 1.9], [-49, -9, 1.3], [-58, -12, 1.8], [-66, -5, 1.6], [-63, -17, 2], [-74, 2, 1.9], [-70, 9, 1.5]].forEach(t => spruce(...t));
+  function* spruce(x, z, s) { const y = GROUND - .4, n = 5 + Math.floor(h2(x, z) * 3); trees.at(x, y + .8 * s, z, .42 * s, 1.8 * s, .42 * s, '#3a2018'); for (let i = 0; i < n; i++) { const w = (2.9 - i * (2.5 / n)) * s, yy = y + (1.25 + i * .78) * s, c = .75 + h2(x + i, z) * .4; trees.at(x, yy, z, w, .44 * s, w, lin('#1b4233', c)); trees.at(x, yy + .33 * s, z, w * .72, .34 * s, w * .72, lin('#235240', c)); for (let q = 0; q < 4; q++) { const a = h2(x + q, z + i) * 1.4 - .7, sx = [a, a, .42, -.42][q], sz = [.42, -.42, a, a][q]; g.at(x + sx * w * .8, yy + .25 * s, z + sz * w * .8, w * .3, .1 * s, w * .3, '#d9b3bb'); yield* checkpoint(); } yield* checkpoint(); } trees.at(x, y + (1.1 + n * .78) * s, z, .34 * s, .6 * s, .34 * s, '#1b4233'); g.at(x, y + (1.45 + n * .78) * s, z, .24 * s, .16 * s, .24 * s, '#d9b3bb'); }
+  for (const t of [[-26, -17, 1.5], [-21.5, -13, 1.2], [-31, -21, 1.9], [-15, -16, 1.35], [-10, -13.5, 1.05], [-5.5, -18, 1.5], [-1, -14, 1.1], [3.4, -19, 1.5], [14.5, -12, 1.05], [18.5, -15, 1.35], [21.5, -18.5, 1.7], [25, -12.5, 1.1], [28.5, -20, 1.9], [33, -17, 1.5], [-37, -18, 1.7], [38, -21, 1.8], [-18.5, -21, 1.7], [0.8, -21, 1.6], [-43, -15, 1.6], [-50, -19, 1.9], [-49, -9, 1.3], [-58, -12, 1.8], [-66, -5, 1.6], [-63, -17, 2], [-74, 2, 1.9], [-70, 9, 1.5]]) { yield* spruce(...t); yield* checkpoint(); }
   // Berghütte
   const cx = 9.4, cz = -12.5, cy = GROUND + 2.5, hut = (x, y, z, w, h, d, c, b = wood) => b.at(cx + x, cy + y, cz + z, w, h, d, c);
-  [[12, 10.5, 0], [10.4, 8.8, .9], [8.8, 7.2, 1.8]].forEach(([w, d, y]) => g.at(cx, GROUND + y + .1, cz, w, 1, d, '#8c5f6b'));
-  hut(0, .5, 0, 5.6, 1.3, 4.4, '#9a8d8b', stone); for (let i = 0; i < 6; i++) hut(0, 1.33 + i * .36, 0, 5.3 + (i % 2) * .08, .34, 4.1 + (i % 2) * .08, i % 2 ? '#8b5230' : '#a5653a');
-  for (let i = 0; i < 9; i++) hut(0, 3.5 + i * .3, 0, 5.2 - i * .6, .3, 4.1, i % 2 ? '#8b5230' : '#a5653a');
-  for (const sd of [-1, 1]) for (let i = 0; i < 11; i++) { const x = sd * (3.25 - i * .3), y = 3.05 + i * .3; hut(x, y, .1, .5, .34, 5.5, '#4a2719'); hut(x, y + .27, .1, .46, .26, 5.7, '#ecc9d0', g); }
+  for (const [w, d, y] of [[12, 10.5, 0], [10.4, 8.8, .9], [8.8, 7.2, 1.8]]) { g.at(cx, GROUND + y + .1, cz, w, 1, d, '#8c5f6b'); yield* checkpoint(); }
+  hut(0, .5, 0, 5.6, 1.3, 4.4, '#9a8d8b', stone); for (let i = 0; i < 6; i++) { hut(0, 1.33 + i * .36, 0, 5.3 + (i % 2) * .08, .34, 4.1 + (i % 2) * .08, i % 2 ? '#8b5230' : '#a5653a'); yield* checkpoint(); }
+  for (let i = 0; i < 9; i++) { hut(0, 3.5 + i * .3, 0, 5.2 - i * .6, .3, 4.1, i % 2 ? '#8b5230' : '#a5653a'); yield* checkpoint(); }
+  for (const sd of [-1, 1]) for (let i = 0; i < 11; i++) { const x = sd * (3.25 - i * .3), y = 3.05 + i * .3; hut(x, y, .1, .5, .34, 5.5, '#4a2719'); hut(x, y + .27, .1, .46, .26, 5.7, '#ecc9d0', g); yield* checkpoint(); }
   hut(0, 6.4, .1, .6, .3, 5.75, '#ecc9d0', g); hut(1.5, 5.9, -1, .7, 1.7, .7, '#8f8280', stone); hut(1.5, 6.8, -1, .8, .16, .8, '#ecc9d0', g);
   hut(0, 4.35, 2.08, .85, .8, .08, [1.5, .8, .26], glow); hut(0, 4.35, 2.14, .09, .8, .06, '#4a2a1c'); hut(0, 4.35, 2.14, .85, .09, .06, '#4a2a1c');
-  hut(0, 3.38, 2.45, 4.9, .14, .8, '#5d3322'); hut(0, 3.95, 2.82, 4.9, .1, .1, '#6d3d27'); for (let i = 0; i < 15; i++) hut(-2.38 + i * .34, 3.68, 2.82, .1, .5, .07, '#6d3d27');
-  for (const x of [-1.7, 1.7]) { hut(x, 2.35, 2.1, .95, .95, .08, [1.5, .8, .26], glow); hut(x, 2.35, 2.17, .09, .95, .06, '#4a2a1c'); hut(x, 2.35, 2.17, .95, .09, .06, '#4a2a1c'); for (const q of [-1, 1]) hut(x + q * .68, 2.35, 2.14, .36, 1.02, .08, '#b30d28'); hut(x, 1.75, 2.22, 1.3, .24, .26, '#4a2a1c'); for (let i = 0; i < 5; i++) hut(x - .5 + i * .25, 1.94, 2.24, .17, .17, .17, i % 2 ? '#e1062c' : '#fff3ec', g); }
+  hut(0, 3.38, 2.45, 4.9, .14, .8, '#5d3322'); hut(0, 3.95, 2.82, 4.9, .1, .1, '#6d3d27'); for (let i = 0; i < 15; i++) { hut(-2.38 + i * .34, 3.68, 2.82, .1, .5, .07, '#6d3d27'); yield* checkpoint(); }
+  for (const x of [-1.7, 1.7]) { hut(x, 2.35, 2.1, .95, .95, .08, [1.5, .8, .26], glow); hut(x, 2.35, 2.17, .09, .95, .06, '#4a2a1c'); hut(x, 2.35, 2.17, .95, .09, .06, '#4a2a1c'); for (const q of [-1, 1]) hut(x + q * .68, 2.35, 2.14, .36, 1.02, .08, '#b30d28'); hut(x, 1.75, 2.22, 1.3, .24, .26, '#4a2a1c'); for (let i = 0; i < 5; i++) hut(x - .5 + i * .25, 1.94, 2.24, .17, .17, .17, i % 2 ? '#e1062c' : '#fff3ec', g); yield* checkpoint(); }
   hut(0, 1.95, 2.1, 1, 1.7, .1, '#4a2a1c'); hut(.3, 1.9, 2.18, .1, .1, .1, '#f0a62c');
   hut(2.68, 2.35, 0, .08, .95, .95, [1.5, .8, .26], glow); hut(-2.68, 2.35, 0, .08, .95, .95, [1.5, .8, .26], glow);
   const sp = new THREE.Sprite(glowMat); sp.position.set(cx, cy + 2.4, cz + 2.7); sp.scale.set(8, 4.5, 1); scene.add(sp);
-  scene.add(g.mesh(M.ground, false, false), trees.mesh(M.ground, false, false), wood.mesh(M.wood, false, false), stone.mesh(M.stone, false, false), glow.mesh(M.glow, false, false));
+  for (const [batch, material] of [[g, M.ground], [trees, M.ground], [wood, M.wood], [stone, M.stone], [glow, M.glow]]) { scene.add(batch.mesh(material, false, false)); yield* checkpoint(true); }
 }
 
 /* ---------- Wagen ---------- */
 const PAL = [['#eaa52c', '#b06d12', '#f7c865'], ['#dd0f31', '#8c0a20', '#f54a60'], ['#efe2d5', '#b89e90', '#ffffff'], ['#2f7d55', '#184a33', '#4fa777'], ['#3a79b8', '#1f4a78', '#63a0d8'], ['#4b4450', '#2a242f', '#6d6474'], ['#c4562a', '#7d3013', '#e57c4a']];
 const EDEL = ['....#....', '.#..#..#.', '..#.#.#..', '..#####..', '####o####', '..#####..', '..#.#.#..', '.#..#..#.', '....#....'];
 const PEAK = ['....#....', '...###...', '...###...', '..##.##..', '.##.#.##.', '.#.###.#.', '#########'];
+let sharedWheelGeometry;
+function wheelGeometryForBuild() {
+  if (!sharedWheelGeometry) {
+    const wheel = new Batch();
+    for (let i = 0; i < 2; i++) wheel.box(new THREE.Matrix4().makeRotationZ(i * Math.PI / 4), .36, .36, .17, i ? '#1b1518' : '#241b1f');
+    wheel.at(0, 0, 0, .14, .14, .2, '#c79a4a');
+    sharedWheelGeometry = wheel.mesh(M.metal).geometry;
+  } else {
+    for (let i = 0; i < 6; i++) rnd();
+  }
+  return sharedWheelGeometry;
+}
+export function getWheelGeometry() {
+  if (!sharedWheelGeometry) throw new Error('Wagenrad-Geometrie wurde noch nicht erstellt.');
+  return sharedWheelGeometry;
+}
 export function buildCart(i) {
   const [c, dk, lt] = PAL[i % PAL.length], g = new THREE.Group(), b = new Batch((p, n) => n.y < -.5 ? .6 : 1), m = new Batch(), gl = new Batch(), cream = '#ffe2a8', inn = '#33181c', seat = i % 2 ? '#7a1626' : '#8d2433';
   b.px(-25, 25, 8, 10, -19, 19, dk);
@@ -191,7 +227,7 @@ export function buildCart(i) {
   for (const z of [-17, 17]) { m.px(3, 4.8, 23, 34, z - .9, z + .9, '#cfc7cb'); m.px(2.6, 5.2, 21, 24, z - 1.4, z + 1.4, '#6b5f66'); } m.px(3, 4.8, 33, 34.8, -17.9, 17.9, '#e9e3e6'); for (const z of [-8.7, 8.7]) m.px(2.7, 5.1, 32.7, 35.1, z - 5.5, z + 5.5, '#2b2024');
   // Fahrwerk: Räder oben auf der Schiene, Gegenräder darunter
   m.px(-22, 22, 5.5, 8, -9, 9, '#2a2124'); const wheels = [];
-  for (const x of [-15, 15]) { m.px(x - 7, x + 7, 5, 8, -15.5, 15.5, '#3a2f33'); for (const z of [-13.1, 13.1]) for (const q of [-4, 4]) { const wg = new Batch(); for (let a = 0; a < 2; a++) wg.box(new THREE.Matrix4().makeRotationZ(a * Math.PI / 4), .36, .36, .17, a ? '#1b1518' : '#241b1f'); wg.at(0, 0, 0, .14, .14, .2, '#c79a4a'); const w = wg.mesh(M.metal); w.position.set((x + q) / 16, 5.4 / 16, z / 16); g.add(w); wheels.push(w); } for (const s of [-1, 1]) { m.px(x - 2, x + 2, -3.5, 6, s > 0 ? 15.6 : -17.2, s > 0 ? 17.2 : -15.6, '#3a2f33'); } }
+  for (const x of [-15, 15]) { m.px(x - 7, x + 7, 5, 8, -15.5, 15.5, '#3a2f33'); for (const z of [-13.1, 13.1]) for (const q of [-4, 4]) { wheelGeometryForBuild(); wheels.push(new THREE.Vector3((x + q) / 16, 5.4 / 16, z / 16)); } for (const s of [-1, 1]) { m.px(x - 2, x + 2, -3.5, 6, s > 0 ? 15.6 : -17.2, s > 0 ? 17.2 : -15.6, '#3a2f33'); } }
   m.px(-33, -26, 9, 11, -1.5, 1.5, '#2a2124');
   g.add(b.mesh(M.paint), m.mesh(M.metal), gl.mesh(M.glow, false, false)); g.userData.wheels = wheels; return g;
 }

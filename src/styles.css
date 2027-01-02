@@ -3244,6 +3244,13 @@ button.join-game-menu-option,
     linear-gradient(145deg, #15231b, #0d1511 68%);
 }
 
+.home-year-recap.is-offscreen,
+.home-year-recap.is-offscreen::before,
+.home-year-recap.is-offscreen::after,
+.home-year-recap.is-offscreen * {
+  animation-play-state: paused;
+}
+
 html[data-season="newyear"] .home-year-recap {
   background:
     radial-gradient(ellipse at 11% 18%, rgb(119 203 232 / 13%), transparent 30%),
@@ -6161,14 +6168,12 @@ html[data-season="halloween"] {
 }
 @keyframes season-bulb-twinkle {
   0%, 100% {
-    opacity: 0.6;
-    filter: drop-shadow(0 0 2px var(--bulb-color));
-    transform: scale(0.92);
+    opacity: 0.78;
+    transform: scale(0.94);
   }
   50% {
     opacity: 1;
-    filter: drop-shadow(0 0 8px var(--bulb-color));
-    transform: scale(1.1);
+    transform: scale(1.06);
   }
 }
 @keyframes bulb-glow { from { opacity: 0.35; } to { opacity: 1; } }

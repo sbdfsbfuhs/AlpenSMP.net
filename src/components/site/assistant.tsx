@@ -256,100 +256,113 @@ export function SiteMascot(
     let onFigureEnter: ((event: PointerEvent) => void) | null = null;
     let onPointerDown: ((event: PointerEvent) => void) | null = null;
     let stopDrag: (() => void) | null = null;
+    let idleCallback = 0;
+    let idleTimeout = 0;
     setPeekFailed(false);
 
-    void import("@/lib/alpen/mascot-peek")
-      .then(({ createMascotPeek, MASCOT_LINES }) => {
-        if (cancelled || !parent.isConnected) return;
+    const start = () => {
+      if (cancelled || !parent.isConnected) return;
+      void import("@/lib/alpen/mascot-peek")
+        .then(({ createMascotPeek, MASCOT_LINES }) => {
+          if (cancelled || !parent.isConnected) return;
 
-        try {
-          peek = createMascotPeek({
-            parent,
-            lines: MASCOT_LINES,
-            onOpen: () => {
-              if (dragRef.current) {
-                dragRef.current = false;
-                return;
-              }
-              openRef.current();
-            },
-            onHide: () => hideRef.current(),
-          });
-          peekRef.current = peek;
-          if (awayRef.current) peek.setAway(true);
-          if (chatRef.current) peek.setChatOpen(true);
-          sendFigureAction(actRef.current);
+          try {
+            peek = createMascotPeek({
+              parent,
+              lines: MASCOT_LINES,
+              onOpen: () => {
+                if (dragRef.current) {
+                  dragRef.current = false;
+                  return;
+                }
+                openRef.current();
+              },
+              onHide: () => hideRef.current(),
+            });
+            peekRef.current = peek;
+            if (awayRef.current) peek.setAway(true);
+            if (chatRef.current) peek.setChatOpen(true);
+            sendFigureAction(actRef.current);
 
-          figure = parent.querySelector<HTMLButtonElement>(".mascot-peek-figure");
-          if (figure) {
-            onFigureEnter = (event) => {
-              if (event.pointerType === "mouse") petRef.current();
+            figure = parent.querySelector<HTMLButtonElement>(".mascot-peek-figure");
+            if (figure) {
+              onFigureEnter = (event) => {
+                if (event.pointerType === "mouse") petRef.current();
+              };
+              figure.addEventListener("pointerenter", onFigureEnter);
+            }
+
+            onPointerDown = (event) => {
+              if (event.button !== 0 || event.pointerType !== "mouse") return;
+              const target = event.target;
+              if (!(target instanceof Element)) return;
+              const node = target.closest<HTMLButtonElement>(".mascot-peek-figure");
+              if (!node) return;
+
+              const width = node.offsetWidth;
+              const height = node.offsetHeight;
+              const startX = event.clientX;
+              const startY = event.clientY;
+              dragRef.current = false;
+              lastTouch.current = Date.now();
+
+              const move = (moveEvent: PointerEvent) => {
+                if (Math.hypot(moveEvent.clientX - startX, moveEvent.clientY - startY) > 4) {
+                  dragRef.current = true;
+                  setDragging(true);
+                }
+                const x = moveEvent.clientX - width * 0.5;
+                const y = moveEvent.clientY - height * 0.22;
+                setSpotPos({
+                  x: Math.min(window.innerWidth - 28, Math.max(-width + 36, x)),
+                  y: Math.min(window.innerHeight - 24, Math.max(-8, y)),
+                });
+                if (chatRef.current) requestAnimationFrame(() => place());
+              };
+              const stop = () => {
+                window.removeEventListener("pointermove", move);
+                window.removeEventListener("pointerup", end);
+                window.removeEventListener("pointercancel", end);
+                stopDrag = null;
+              };
+              const end = () => {
+                stop();
+                setDragging(false);
+                if (dragRef.current) {
+                  lastTouch.current = Date.now();
+                  setAct("sit");
+                }
+              };
+
+              stopDrag?.();
+              stopDrag = stop;
+              window.addEventListener("pointermove", move);
+              window.addEventListener("pointerup", end);
+              window.addEventListener("pointercancel", end);
             };
-            figure.addEventListener("pointerenter", onFigureEnter);
+            parent.addEventListener("pointerdown", onPointerDown);
+          } catch (error) {
+            console.error("AlpenKI-Figur konnte nicht gestartet werden.", error);
+            setPeekFailed(true);
           }
-
-          onPointerDown = (event) => {
-            if (event.button !== 0 || event.pointerType !== "mouse") return;
-            const target = event.target;
-            if (!(target instanceof Element)) return;
-            const node = target.closest<HTMLButtonElement>(".mascot-peek-figure");
-            if (!node) return;
-
-            const width = node.offsetWidth;
-            const height = node.offsetHeight;
-            const startX = event.clientX;
-            const startY = event.clientY;
-            dragRef.current = false;
-            lastTouch.current = Date.now();
-
-            const move = (moveEvent: PointerEvent) => {
-              if (Math.hypot(moveEvent.clientX - startX, moveEvent.clientY - startY) > 4) {
-                dragRef.current = true;
-                setDragging(true);
-              }
-              const x = moveEvent.clientX - width * 0.5;
-              const y = moveEvent.clientY - height * 0.22;
-              setSpotPos({
-                x: Math.min(window.innerWidth - 28, Math.max(-width + 36, x)),
-                y: Math.min(window.innerHeight - 24, Math.max(-8, y)),
-              });
-              if (chatRef.current) requestAnimationFrame(() => place());
-            };
-            const stop = () => {
-              window.removeEventListener("pointermove", move);
-              window.removeEventListener("pointerup", end);
-              window.removeEventListener("pointercancel", end);
-              stopDrag = null;
-            };
-            const end = () => {
-              stop();
-              setDragging(false);
-              if (dragRef.current) {
-                lastTouch.current = Date.now();
-                setAct("sit");
-              }
-            };
-
-            stopDrag?.();
-            stopDrag = stop;
-            window.addEventListener("pointermove", move);
-            window.addEventListener("pointerup", end);
-            window.addEventListener("pointercancel", end);
-          };
-          parent.addEventListener("pointerdown", onPointerDown);
-        } catch (error) {
-          console.error("AlpenKI-Figur konnte nicht gestartet werden.", error);
+        })
+        .catch((error: unknown) => {
+          if (cancelled) return;
+          console.error("AlpenKI-Figur konnte nicht geladen werden.", error);
           setPeekFailed(true);
-        }
-      })
-      .catch((error: unknown) => {
-        if (cancelled) return;
-        console.error("AlpenKI-Figur konnte nicht geladen werden.", error);
-        setPeekFailed(true);
-      });
+        });
+    };
+    const requestIdle = window.requestIdleCallback;
+    if (typeof requestIdle === "function") {
+      idleCallback = requestIdle.call(window, start, { timeout: 1500 });
+    } else {
+      idleTimeout = window.setTimeout(start, 250);
+    }
 
     return () => {
       cancelled = true;
+      if (idleCallback) window.cancelIdleCallback(idleCallback);
+      if (idleTimeout) window.clearTimeout(idleTimeout);
       if (onPointerDown) parent.removeEventListener("pointerdown", onPointerDown);
       if (figure && onFigureEnter) figure.removeEventListener("pointerenter", onFigureEnter);
       stopDrag?.();

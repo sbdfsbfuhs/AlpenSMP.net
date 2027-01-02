@@ -4,6 +4,7 @@ export interface Mascot {
   stop(): void;
   rotate(rad: number): void;
   setLean(rad: number): void;
+  setAway(away: boolean): void;
   dispose(): void;
 }
 export function createMascot(options: {
