@@ -38,7 +38,7 @@ export function createTeamRide(opts: {
   onFaces(faces: Record<string, RideFace>): void;
 }): TeamRide {
 const { host, tag } = opts;
-const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
 let dead = false;
 
 const scene = new THREE.Scene(); scene.fog = new THREE.Fog('#571425', 34, 100);
@@ -53,7 +53,7 @@ sky.frustumCulled = false; sky.renderOrder = -10; scene.add(sky);
 
 scene.add(new THREE.HemisphereLight('#ffc6c0', '#5a1526', 1.35));
 const key = new THREE.DirectionalLight('#ffdcae', 3.1); key.position.set(17, 22, 22); key.target.position.set(1, 2, 0); key.castShadow = true;
-key.shadow.mapSize.set(2048, 2048); Object.assign(key.shadow.camera, { left: -24, right: 24, top: 16, bottom: -16, near: 2, far: 75 }); key.shadow.bias = -.0006; key.shadow.normalBias = .035; key.shadow.intensity = .8; scene.add(key, key.target);
+key.shadow.mapSize.set(1024, 1024); Object.assign(key.shadow.camera, { left: -24, right: 24, top: 16, bottom: -16, near: 2, far: 75 }); key.shadow.bias = -.0006; key.shadow.normalBias = .035; key.shadow.intensity = .8; scene.add(key, key.target);
 const rim = new THREE.DirectionalLight('#ff4a58', 1.5); rim.position.set(-14, 9, -18); scene.add(rim);
 
 const track = buildTrack(scene); buildLandscape(scene);
@@ -82,10 +82,10 @@ async function setTeam(list) {
   const keepPin = pinned && pinned.m.name, keepList = listed && listed.m.name;
   carts.forEach(disposeCart); carts = []; riders = []; hover = null;
   for (let i = 0; i < Math.max(MIN_CARTS, Math.ceil(list.length / 2)); i++) {
-    const cart = buildCart(i); cart.traverse(o => o.frustumCulled = false); carts.push(cart); scene.add(cart);
+    const cart = buildCart(i); carts.push(cart); scene.add(cart);
     for (const k of [0, 1]) {
       const n = i * 2 + k, m = list[n]; if (!m) continue;
-      const p = buildPlayer(known.get(m.name).canvas), solo = n === list.length - 1 && k === 0; p.rotation.y = Math.PI / 2; p.scale.setScalar(1.1); p.position.set(-10 / 16, 23 / 16, (solo ? 0 : k ? -8.7 : 8.7) / 16); p.traverse(o => o.frustumCulled = false);
+      const p = buildPlayer(known.get(m.name).canvas), solo = n === list.length - 1 && k === 0; p.rotation.y = Math.PI / 2; p.scale.setScalar(1.1); p.position.set(-10 / 16, 23 / 16, (solo ? 0 : k ? -8.7 : 8.7) / 16);
       const hit = new THREE.Mesh(hitGeo, hitMat); hit.position.set(0, .85, .1); p.add(hit); cart.add(p);
       const r = { m, p, hit, cart, ph: n * 1.7, up: 0, style: n % 4, lift: 0 }; hit.userData.r = r; riders.push(r);
     }
@@ -102,7 +102,7 @@ function select(name) { const r = name ? find(name) : null; if (r === pinned) re
 /* ----- Kamera & Grösse ----- */
 let W = 1, H = 1, visMid = 50; const v = new THREE.Vector3();
 function resize() {
-  W = host.clientWidth; H = host.clientHeight; if (!W || !H) return; renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2)); renderer.setSize(W, H); const a = W / H; camera.aspect = a;
+  W = host.clientWidth; H = host.clientHeight; if (!W || !H) return; renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.25)); renderer.setSize(W, H); const a = W / H; camera.aspect = a;
   const narrow = THREE.MathUtils.clamp((1.35 - a) / .75, 0, 1); const wide = THREE.MathUtils.clamp((a - 2) / 1, 0, 1);
   // Breite Bildschirme: näher heran statt mehr Umgebung zeigen
   camera.fov = 2 * Math.atan(Math.tan((24 + narrow * 9) * Math.PI / 360) * Math.min(1, (2 / a) ** .45)) * 180 / Math.PI;

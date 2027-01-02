@@ -124,7 +124,7 @@ export function buildTrack(scene) {
   });
   const im = new THREE.InstancedMesh(tri, new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: .9 }), inst.length); inst.forEach((q, i) => im.setColorAt(i, new THREE.Color(q.c))); im.castShadow = true; im.frustumCulled = false; scene.add(im);
   const d = new THREE.Object3D();
-  scene.add(rail.mesh(M.rail), wood.mesh(M.wood), stone.mesh(M.stone), snow.mesh(M.ground), iron.mesh(M.metal), glow.mesh(M.glow, false, false), rope.mesh(M.cloth));
+  scene.add(rail.mesh(M.rail, false), wood.mesh(M.wood, false), stone.mesh(M.stone, false), snow.mesh(M.ground, false), iron.mesh(M.metal, false), glow.mesh(M.glow, false, false), rope.mesh(M.cloth, false));
   return { lamps, sway(t) { inst.forEach((q, i) => { d.position.copy(q.p); d.rotation.set(Math.sin(t * 2.1 + q.ph) * .22 + .1, q.yaw, Math.sin(t * 1.3 + q.ph) * .06, 'YXZ'); d.updateMatrix(); im.setMatrixAt(i, d.matrix); }); im.instanceMatrix.needsUpdate = true; } };
 }
 
@@ -163,7 +163,7 @@ export function buildLandscape(scene) {
   hut(0, 1.95, 2.1, 1, 1.7, .1, '#4a2a1c'); hut(.3, 1.9, 2.18, .1, .1, .1, '#f0a62c');
   hut(2.68, 2.35, 0, .08, .95, .95, [1.5, .8, .26], glow); hut(-2.68, 2.35, 0, .08, .95, .95, [1.5, .8, .26], glow);
   const sp = new THREE.Sprite(glowMat); sp.position.set(cx, cy + 2.4, cz + 2.7); sp.scale.set(8, 4.5, 1); scene.add(sp);
-  scene.add(g.mesh(M.ground, false), trees.mesh(M.ground, false), wood.mesh(M.wood, false), stone.mesh(M.stone, false), glow.mesh(M.glow, false, false));
+  scene.add(g.mesh(M.ground, false, false), trees.mesh(M.ground, false, false), wood.mesh(M.wood, false, false), stone.mesh(M.stone, false, false), glow.mesh(M.glow, false, false));
 }
 
 /* ---------- Wagen ---------- */
