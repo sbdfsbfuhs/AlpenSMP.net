@@ -73,6 +73,19 @@ function BotReply({
   );
 }
 
+function ThinkingDots({ chat = false }: { chat?: boolean }) {
+  return (
+    <span
+      className={`mascot-thinking-dots ${chat ? "ki-thinking-dots" : ""}`}
+      aria-hidden="true"
+    >
+      <i />
+      <i />
+      <i />
+    </span>
+  );
+}
+
 export function SiteMascot(
   { inset = false }: {
     line: string;
@@ -97,6 +110,7 @@ export function SiteMascot(
   } | null>(null);
   const [text, setText] = useState("");
   const [msgs, setMsgs] = useState<Msg[]>([{ role: "bot", text: STARTER }]);
+  const [thinking, setThinking] = useState(false);
   const [hidden, setHidden] = useState(false);
   const [away, setAway] = useState(false);
   const [portalReady, setPortalReady] = useState(false);
@@ -115,6 +129,7 @@ export function SiteMascot(
     if (action) peekRef.current?.play(action);
   }, []);
   const dragRef = useRef(false);
+  const sendingRef = useRef(false);
   const chatRef = useRef(false);
   const awayRef = useRef(false);
   awayRef.current = away;
@@ -459,19 +474,27 @@ export function SiteMascot(
 
   function send(raw?: string) {
     const q = (raw ?? text).trim();
-    if (!q) return;
+    if (!q || sendingRef.current) return;
     const intent = readOrder(q);
     if (intent) window.dispatchEvent(new CustomEvent("alpen-mascot-order", { detail: intent }));
     const asked = /[?]|\b(was|wie|wo|wann|darf|gibt|regel|ip|mod|home|tpa|wer|welche)\b/i.test(q);
-    const reply =
-      intent && !asked ? { text: mascotLine(intent), actions: [] as KiAction[] } : replyTo(q);
+    sendingRef.current = true;
+    setThinking(true);
     setText("");
     setMsgs((list) => [
       ...list,
       { role: "user", text: q },
-      { role: "bot", text: reply.text, actions: reply.actions },
     ]);
     lastTouch.current = Date.now();
+    window.requestAnimationFrame(() => {
+      window.requestAnimationFrame(() => {
+        const reply =
+          intent && !asked ? { text: mascotLine(intent), actions: [] as KiAction[] } : replyTo(q);
+        setMsgs((list) => [...list, { role: "bot", text: reply.text, actions: reply.actions }]);
+        sendingRef.current = false;
+        setThinking(false);
+      });
+    });
   }
 
   useEffect(() => {
@@ -580,6 +603,11 @@ export function SiteMascot(
                     <BotReply key={i} text={msg.text} actions={msg.actions} scroller={logRef} />
                   ),
                 )}
+                {thinking ? (
+                  <div className="ki-bot" role="status" aria-label="AlpenKI denkt nach">
+                    <ThinkingDots chat />
+                  </div>
+                ) : null}
               </div>
               <form
                 className="flex gap-2 border-t border-line p-3"
