@@ -562,8 +562,6 @@ function Home() {
         </div>
       </section>
 
-      <HomeTeamShowcase />
-
       <SiteMascot home="index" line="Frag mich nach der IP oder den Regeln." />
 
       <section className="border-y border-line bg-bg-raised py-14 md:py-16">
@@ -758,6 +756,8 @@ function Home() {
           </section>
         </article>
       </section>
+
+      <HomeTeamShowcase />
     </Shell>
   );
 }
