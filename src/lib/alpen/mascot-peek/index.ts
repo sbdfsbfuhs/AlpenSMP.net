@@ -49,6 +49,7 @@ export function createMascotPeek(options: MascotPeekOptions): MascotPeek {
   figure.setAttribute("aria-label", "AlpenKI öffnen");
   const bubble = make("button", "mascot-peek-bubble");
   bubble.type = "button";
+  bubble.setAttribute("aria-label", "AlpenKI öffnen");
   root.append(figure, bubble);
   if (onHide) {
     const hide = make("button", "mascot-peek-hide");
@@ -72,15 +73,51 @@ export function createMascotPeek(options: MascotPeekOptions): MascotPeek {
   let chatOpen = false;
   let held = false;
   let timers: number[] = [];
+  let thoughtTimer = 0;
+  let thoughtEndTimer = 0;
   const clear = () => {
     timers.forEach((id) => window.clearTimeout(id));
     timers = [];
   };
   const later = (run: () => void, ms: number) => timers.push(window.setTimeout(run, ms));
+  const clearThought = () => {
+    window.clearTimeout(thoughtTimer);
+    window.clearTimeout(thoughtEndTimer);
+    thoughtTimer = 0;
+    thoughtEndTimer = 0;
+    root.classList.remove("is-thinking");
+  };
+  const scheduleThought = () => {
+    window.clearTimeout(thoughtTimer);
+    if (away || chatOpen || held || document.hidden) return;
+    thoughtTimer = window.setTimeout(() => {
+      thoughtTimer = 0;
+      if (away || chatOpen || held || document.hidden || root.querySelector(":focus-visible")) {
+        scheduleThought();
+        return;
+      }
+
+      const dots = document.createElement("span");
+      dots.className = "mascot-thinking-dots";
+      dots.setAttribute("aria-hidden", "true");
+      for (let index = 0; index < 3; index += 1) {
+        dots.append(document.createElement("i"));
+      }
+      bubble.replaceChildren(dots);
+      bubble.setAttribute("aria-label", "AlpenKI denkt nach");
+      root.classList.add("is-thinking");
+      thoughtEndTimer = window.setTimeout(() => {
+        root.classList.remove("is-thinking");
+        thoughtEndTimer = 0;
+        scheduleThought();
+      }, 1800);
+    }, 14000 + Math.random() * 16000);
+  };
 
   const rest = () => {
     clear();
     root.classList.remove("is-out");
+    clearThought();
     mascot.setLean(0.12);
   };
   const revealFigure = () => {
@@ -97,11 +134,14 @@ export function createMascotPeek(options: MascotPeekOptions): MascotPeek {
       return;
     }
     rest();
+    scheduleThought();
   };
   const show = (line?: string) => {
     if (away || chatOpen || document.hidden) return;
     clear();
+    clearThought();
     bubble.textContent = line ?? lines[next++ % lines.length] ?? "";
+    bubble.removeAttribute("aria-label");
     revealFigure();
   };
 
@@ -122,7 +162,13 @@ export function createMascotPeek(options: MascotPeekOptions): MascotPeek {
     if (event.relatedTarget instanceof Node && root.contains(event.relatedTarget)) return;
     leave();
   });
+  const onVisibilityChange = () => {
+    if (document.hidden) clearThought();
+    else scheduleThought();
+  };
+  document.addEventListener("visibilitychange", onVisibilityChange);
   mascot.setLean(0.12);
+  scheduleThought();
 
   return {
     show,
@@ -133,7 +179,10 @@ export function createMascotPeek(options: MascotPeekOptions): MascotPeek {
       root.inert = away;
       if (away) rest();
       else if (chatOpen) revealFigure();
-      else rest();
+      else {
+        rest();
+        scheduleThought();
+      }
     },
     setChatOpen(value) {
       if (value === chatOpen) return;
@@ -141,16 +190,20 @@ export function createMascotPeek(options: MascotPeekOptions): MascotPeek {
       root.classList.toggle("is-chat-open", chatOpen);
       if (chatOpen) {
         clear();
+        clearThought();
         revealFigure();
       } else if (!away && (held || root.querySelector(":focus-visible"))) {
         show();
       } else {
         rest();
+        scheduleThought();
       }
     },
     play: (name) => mascot.play(name),
     dispose() {
       clear();
+      clearThought();
+      document.removeEventListener("visibilitychange", onVisibilityChange);
       mascot.dispose();
       root.remove();
     },

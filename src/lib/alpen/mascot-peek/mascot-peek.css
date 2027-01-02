@@ -1,15 +1,22 @@
 .mascot-peek { --size: 1; position: fixed; z-index: 40; right: 0; bottom: 0; width: min(100vw, 400px); height: calc(360px * var(--size)); overflow: hidden; pointer-events: none; }
 .mascot-peek-mount { position: fixed; z-index: 40; right: 0; bottom: 0; width: min(100vw, 400px); height: 360px; pointer-events: none; }
 .mascot-peek-mount > .mascot-peek { position: absolute; inset: 0; width: 100%; height: 100%; }
-.mascot-peek-figure { position: absolute; right: calc(-8px * var(--size)); bottom: calc(-34px * var(--size)); width: calc(210px * var(--size)); height: calc(280px * var(--size)); padding: 0; border: 0; background: none; cursor: pointer; transform-origin: 50% 88%; transform: translate(38%, 10%) rotate(8deg); transition: transform 0.26s cubic-bezier(0.23, 1, 0.32, 1); }
+.mascot-peek-figure { position: absolute; right: calc(-8px * var(--size)); bottom: calc(-34px * var(--size)); width: calc(210px * var(--size)); height: calc(280px * var(--size)); padding: 0; border: 0; background: none; cursor: pointer; transform-origin: 50% 88%; transform: translate(26%, 8%) rotate(8deg); transition: transform 0.26s cubic-bezier(0.23, 1, 0.32, 1); }
 .mascot-peek-figure canvas { display: block; }
-.mascot-peek.is-out .mascot-peek-figure { transform: translate(0, 0) rotate(-2deg); }
+.mascot-peek.is-out .mascot-peek-figure { transform: translate(-8%, 0) rotate(-2deg); }
 .mascot-peek.is-away .mascot-peek-figure { transform: translate(125%, 6%) rotate(8deg); }
 .mascot-peek-bubble { position: absolute; right: calc(74px * var(--size)); bottom: calc(226px * var(--size)); width: max-content; max-width: 232px; border: 0; text-align: left; font-family: inherit; text-wrap: balance; padding: 11px 15px 12px; border-radius: 14px 14px 4px 14px; background: #fff6f6; color: #1c0c10; font-weight: 700; font-size: 15px; line-height: 1.35; cursor: pointer; opacity: 0; visibility: hidden; transform: translateY(8px) scale(0.95); transform-origin: 100% 100%; transition: opacity 0.18s cubic-bezier(0.23, 1, 0.32, 1), transform 0.18s cubic-bezier(0.23, 1, 0.32, 1), visibility 0s 0.18s; }
 .mascot-peek-bubble::after { content: ""; position: absolute; right: 0; top: calc(100% - 1px); border: solid transparent; border-width: 0 0 15px 17px; border-right: 0 solid; border-top: 13px solid #fff6f6; border-bottom: 0; }
 .mascot-peek.is-out .mascot-peek-bubble { opacity: 1; visibility: visible; transform: none; transition: opacity 0.18s cubic-bezier(0.23, 1, 0.32, 1), transform 0.18s cubic-bezier(0.23, 1, 0.32, 1), visibility 0s; }
 .mascot-peek-hide { position: absolute; right: calc(150px * var(--size)); bottom: 14px; min-height: 32px; padding: 4px 12px; border: 1px solid #4a1f29; border-radius: 99px; background: #14080b; color: #fff6f6; font: inherit; font-weight: 700; font-size: 13px; cursor: pointer; opacity: 0; visibility: hidden; pointer-events: none; transition: opacity 0.18s cubic-bezier(0.23, 1, 0.32, 1), visibility 0s 0.18s; }
-.mascot-peek-figure, .mascot-peek.is-out .mascot-peek-bubble { pointer-events: auto; }
+.mascot-peek-figure, .mascot-peek.is-out .mascot-peek-bubble, .mascot-peek.is-thinking .mascot-peek-bubble { pointer-events: auto; }
+.mascot-peek.is-thinking .mascot-peek-bubble { opacity: 1; visibility: visible; transform: none; transition: opacity 0.18s cubic-bezier(0.23, 1, 0.32, 1), transform 0.18s cubic-bezier(0.23, 1, 0.32, 1), visibility 0s; }
+.mascot-thinking-dots { display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-width: 34px; min-height: 16px; }
+.mascot-thinking-dots i { width: 6px; height: 6px; border-radius: 50%; background: currentColor; animation: mascot-thinking-pulse 0.9s ease-in-out infinite; }
+.mascot-thinking-dots i:nth-child(2) { animation-delay: 0.14s; }
+.mascot-thinking-dots i:nth-child(3) { animation-delay: 0.28s; }
+@keyframes mascot-thinking-pulse { 0%, 60%, 100% { opacity: 0.38; transform: translateY(0); } 30% { opacity: 1; transform: translateY(-3px); } }
+.ki-thinking-dots { justify-content: flex-start; }
 .mascot-peek.is-out.is-chat-open .mascot-peek-bubble { opacity: 0; visibility: hidden; transform: translateY(8px) scale(0.95); pointer-events: none; transition: none; }
 .mascot-peek-mount.is-drag .mascot-peek-figure { cursor: grabbing; }
 .mascot-peek:hover .mascot-peek-hide, .mascot-peek:focus-within .mascot-peek-hide { opacity: 1; visibility: visible; pointer-events: auto; transition: opacity 0.18s cubic-bezier(0.23, 1, 0.32, 1), visibility 0s; }
@@ -18,5 +25,5 @@
 .mascot-peek-fallback button { min-height: 40px; padding: 8px 12px; border: 1px solid #4a1f29; border-radius: 999px; background: #14080b; color: #fff6f6; font: inherit; font-weight: 700; cursor: pointer; }
 .mascot-peek-fallback button:focus-visible { outline: 2px solid #ffc1c7; outline-offset: 3px; }
 @media (hover: none) { .mascot-peek-hide { visibility: hidden; pointer-events: none; } .mascot-peek.is-out .mascot-peek-hide { opacity: 1; visibility: visible; pointer-events: auto; } }
-@media (max-width: 760px) { .mascot-peek { --size: 0.78; } .mascot-peek-figure { transform: translate(12%, 4%) rotate(6deg); } .mascot-peek.is-out .mascot-peek-figure { transform: translate(0, 0) rotate(-2deg); } }
-@media (prefers-reduced-motion: reduce) { .mascot-peek *, .mascot-peek.is-out * { transition: none !important; } }
+@media (max-width: 760px) { .mascot-peek { --size: 0.78; } .mascot-peek-figure { transform: translate(20%, 6%) rotate(6deg); } .mascot-peek.is-out .mascot-peek-figure { transform: translate(0, 0) rotate(-2deg); } }
+@media (prefers-reduced-motion: reduce) { .mascot-peek *, .mascot-peek.is-out *, .mascot-thinking-dots i { transition: none !important; animation: none !important; } }
