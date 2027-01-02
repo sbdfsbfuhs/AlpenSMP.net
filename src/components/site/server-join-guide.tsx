@@ -1,6 +1,6 @@
 import { ArrowLeft, ArrowRight, Check, Monitor, Smartphone } from "lucide-react";
 import { useEffect, useState } from "react";
-import { CopyIp } from "@/components/site/live";
+import { CopyIp, useServerStatus } from "@/components/site/live";
 import { SITE } from "@/lib/alpen/site";
 
 type Edition = "java" | "bedrock";
@@ -77,12 +77,14 @@ function JavaScreen({
   step,
   fields,
   complete,
+  serverIcon,
   onAdvance,
   onComplete,
 }: {
   step: number;
   fields: FieldValue[];
   complete: boolean;
+  serverIcon?: string;
   onAdvance: () => void;
   onComplete: () => void;
 }) {
@@ -147,8 +149,8 @@ function JavaScreen({
           <div className="join-game-saved-server">
             <img
               className="join-game-server-icon"
-              src="/logo.png"
-              alt=""
+              src={serverIcon ?? "/logo.png"}
+              alt="Live-Server-Icon von AlpenSMP"
               width={40}
               height={40}
             />
@@ -290,6 +292,7 @@ function BedrockScreen({
 }
 
 export function ServerJoinGuide() {
+  const { status } = useServerStatus();
   const [edition, setEdition] = useState<Edition>("java");
   const [step, setStep] = useState(0);
   const [typedCharacters, setTypedCharacters] = useState(0);
@@ -405,6 +408,7 @@ export function ServerJoinGuide() {
             step={step}
             fields={fields}
             complete={complete}
+            serverIcon={status?.icon}
             onAdvance={advance}
             onComplete={() => setComplete(true)}
           />

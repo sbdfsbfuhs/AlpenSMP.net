@@ -15,6 +15,7 @@ export type ServerStatus = {
   version: string;
   software: string;
   motd: string[];
+  icon?: string;
 };
 
 export type HistoryPoint = { t: number; n: number };

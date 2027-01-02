@@ -27,7 +27,14 @@ export async function fetchStatus(): Promise<ServerStatus> {
     version?: string;
     software?: string;
     motd?: { clean?: string[] };
+    icon?: unknown;
   };
+  const icon =
+    typeof data.icon === "string" &&
+    data.icon.length <= 100_000 &&
+    /^data:image\/png;base64,[A-Za-z0-9+/]+={0,2}$/.test(data.icon)
+      ? data.icon
+      : undefined;
   return {
     online: Boolean(data.online),
     players: data.players?.online ?? 0,
@@ -35,6 +42,7 @@ export async function fetchStatus(): Promise<ServerStatus> {
     version: data.version || SITE.version,
     software: data.software || "Paper",
     motd: data.motd?.clean?.filter(Boolean) ?? [],
+    ...(icon ? { icon } : {}),
   };
 }
 
