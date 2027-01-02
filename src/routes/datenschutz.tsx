@@ -80,9 +80,22 @@ function PrivacyPage() {
           Werbetracking eingesetzt.
         </p>
         <p>
-          Die konkrete Aufbewahrungsdauer und die betroffenen Verarbeitungsorte der Vercel-Logs sind
-          aus dem Website-Repository nicht ersichtlich. Sie hängen auch von den tatsächlich
-          verwendeten Vercel-Einstellungen ab; eine feste Frist wird deshalb nicht behauptet.{" "}
+          Der zuletzt geprüfte Live-Aufruf weist Vercels Edge-Standort Frankfurt (fra1) und die
+          Funktionsregion iad1 (Washington, D.C., USA) aus. Statische Inhalte werden über das
+          globale Vercel-Netzwerk ausgeliefert; technische Zugriffsdaten können daher in die USA
+          übermittelt und dort verarbeitet werden. Vercels{" "}
+          <a
+            className="text-brand underline"
+            href="https://vercel.com/legal/dpa"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            DPA
+          </a>{" "}
+          sieht für erforderliche Drittlandübermittlungen Standardvertragsklauseln (SCC) vor. Laut
+          Vercel gilt sie für Pro- und Enterprise-Kunden; ob sie für den Vertrag dieses Projekts
+          gilt, ist aus öffentlichen Angaben nicht verifizierbar. Die konkrete Aufbewahrungsdauer
+          der Vercel-Logs ist weiterhin nicht aus dem Website-Repository ersichtlich.{" "}
           <a
             className="text-brand underline"
             href="https://vercel.com/legal/privacy-notice"
