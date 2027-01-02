@@ -32,7 +32,7 @@ export interface MascotPeek {
   dispose(): void;
 }
 
-const LEAN = 0.38;
+const LEAN = 0.55;
 
 export function createMascotPeek(options: MascotPeekOptions): MascotPeek {
   const { parent, onOpen, onHide } = options;
@@ -118,7 +118,7 @@ export function createMascotPeek(options: MascotPeekOptions): MascotPeek {
     clear();
     root.classList.remove("is-out");
     clearThought();
-    mascot.setLean(0.12);
+    mascot.setLean(0.45);
   };
   const revealFigure = () => {
     if (away) return;
@@ -167,7 +167,7 @@ export function createMascotPeek(options: MascotPeekOptions): MascotPeek {
     else scheduleThought();
   };
   document.addEventListener("visibilitychange", onVisibilityChange);
-  mascot.setLean(0.12);
+  mascot.setLean(0.45);
   scheduleThought();
 
   return {
