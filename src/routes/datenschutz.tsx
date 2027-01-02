@@ -92,10 +92,14 @@ function PrivacyPage() {
           >
             DPA
           </a>{" "}
-          sieht für erforderliche Drittlandübermittlungen Standardvertragsklauseln (SCC) vor. Laut
-          Vercel gilt sie für Pro- und Enterprise-Kunden; ob sie für den Vertrag dieses Projekts
-          gilt, ist aus öffentlichen Angaben nicht verifizierbar. Die konkrete Aufbewahrungsdauer
-          der Vercel-Logs ist weiterhin nicht aus dem Website-Repository ersichtlich.{" "}
+          sieht für erforderliche Drittlandübermittlungen Standardvertragsklauseln (SCC) vor. Im
+          Vercel-Dashboard wird für das Team derzeit der Hobby-Plan angezeigt. Abschnitt 1 des
+          veröffentlichten DPA beschränkt dessen Geltung auf Pro- und Enterprise-Kunden; es wird
+          durch Vertragsabschluss oder separate Unterzeichnung verbindlich. Der angezeigte
+          Hobby-Plan fällt nicht darunter. Eine separate DPA-Unterzeichnung oder abweichende
+          Vereinbarung konnte ich im Dashboard nicht feststellen; daher ist die Geltung der darin
+          enthaltenen SCC für dieses Projekt nicht belegt. Die konkrete Aufbewahrungsdauer der
+          Vercel-Logs ist weiterhin nicht aus dem Website-Repository ersichtlich.{" "}
           <a
             className="text-brand underline"
             href="https://vercel.com/legal/privacy-notice"
@@ -621,7 +625,7 @@ function PrivacyPage() {
           Tagesfrist. Diese Erklärung wird angepasst, wenn sich die tatsächliche Datenbearbeitung
           ändert.
         </p>
-        <p className="text-xs text-faint">Stand: 19. November 2026</p>
+        <p className="text-xs text-faint">Stand: 2. Januar 2027</p>
       </section>
       <LegalLinks />
     </LegalArticle>
