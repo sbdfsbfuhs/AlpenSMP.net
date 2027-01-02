@@ -2181,6 +2181,10 @@ function Desk({
                   user={displayedUser}
                   note={note}
                   ban={can(shown, "moderation") && can(real, "moderation")}
+                  writeWarnings={
+                    (can(shown, "moderation") || can(shown, "warnings")) &&
+                    (can(real, "moderation") || can(real, "warnings"))
+                  }
                   writeNotes={can(shown, "notes") && can(real, "notes")}
                   players={minecraftPlayers}
                   minecraftBans={minecraftBans}

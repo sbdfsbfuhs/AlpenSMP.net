@@ -350,6 +350,12 @@ test("staff log actions are restricted to roles that can perform them", () => {
   );
   assert.doesNotThrow(() =>
     policy.createStaffLogEntry(
+      { action: "Warnung" },
+      { username: "supporter", role: "supporter" },
+    ),
+  );
+  assert.doesNotThrow(() =>
+    policy.createStaffLogEntry(
       { action: "Login" },
       { username: "builder", role: "builder" },
     ),
@@ -366,6 +372,14 @@ test("staff log actions are restricted to roles that can perform them", () => {
     () =>
       policy.createStaffLogEntry(
         { action: "Ban" },
+        { username: "supporter", role: "supporter" },
+      ),
+    /invalid_staff_log/,
+  );
+  assert.throws(
+    () =>
+      policy.createStaffLogEntry(
+        { action: "Minecraft-Bann" },
         { username: "supporter", role: "supporter" },
       ),
     /invalid_staff_log/,

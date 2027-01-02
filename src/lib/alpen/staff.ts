@@ -285,10 +285,19 @@ async function firebaseRaw(path: string, method: string, body?: unknown, query?:
   if (!res.ok) {
     if (!token)
       throw new Error("Bitte neu anmelden. Die Sitzung ist abgelaufen.");
-    if (res.status === 401 || res.status === 403)
+    if (res.status === 401 || res.status === 403) {
+      const requiresStaffAccessChecks = ["staffDirectory", "presence"].some(
+        (root) => path === root || path.startsWith(`${root}/`),
+      );
+      if (requiresStaffAccessChecks) {
+        throw new Error(
+          `Firebase blockt ${method} ${path}. Diese Daten erfordern ein aktives Staff-Konto, eine verifizierte persönliche E-Mail, die aktuelle Aktivitäts-Einwilligung und ein gültiges freigegebenes Gerät. Bitte melde dich auf einem freigegebenen Gerät neu an; falls der Fehler bleibt, Staff-Zuordnung und veröffentlichte Firebase-Regeln prüfen lassen.`,
+        );
+      }
       throw new Error(
         `Firebase blockt ${method} ${path}. Bitte prüfe die Regeln und die Rollenberechtigung dieses Staff-Kontos.`,
       );
+    }
     throw new Error("Speichern fehlgeschlagen");
   }
   if (res.status === 204) return null;
